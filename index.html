@@ -269,7 +269,7 @@ details.fold summary small{margin-left:auto;color:var(--mut);font-weight:600;fon
     <input class="search" id="tSearch" type="search" placeholder="🔍 Tìm đề: tên lớp, ngày, mã bài…">
     <div class="seg" id="tSeg"></div>
     <div id="itemList"></div>
-    <p class="ver">MB Chấm · bản 01/12 (V22.7) · đọc phiếu v7, khung trả lời v6</p>
+    <p class="ver">MB Chấm · bản 01/12 (V22.8) · đọc phiếu v7, khung trả lời v6</p>
   </section>
 
   <section class="view" id="v-res">
@@ -1259,9 +1259,10 @@ function cmtRich(qs, pts, max, extra){
   const MDN = {NB:'nhận biết', TH:'thông hiểu', VD:'vận dụng', VDC:'vận dụng cao'}, PN = {TN:'trắc nghiệm', DS:'đúng – sai', TLN:'trả lời ngắn'};
   const s10 = max ? pts/max*10 : 0, bad = qs.filter(q=> !q.ok), blank = qs.filter(q=> q.blank), wrong = bad.filter(q=> !q.blank), L = [], add = (k, i, t)=> L.push({k, i, t});
   const cq = a=> a.length === 1 ? 'câu ' + a[0] : 'câu ' + a.slice(0, -1).join(', ') + ' và ' + a[a.length - 1];
+  const who = String(extra.name || '').replace(/\s+/g, ' ').trim(), hi = who ? who + ' ơi! ' : '';   // V22.8: nhận được tên học sinh (phiếu in sẵn tên, SBD có trong danh sách) thì gọi tên ở bong bóng đầu
   const TN = cmtTone(qs, s10), tone = TN.tone, why = TN.why, isS = tone === 'strict', T = (s, c, w)=> isS ? s : tone === 'warm' ? w : c;   // T(nghiêm khắc, ôn hoà, tích cực)
   if(blank.length === qs.length){
-    add('open', '⚠️', 'Em để trống toàn bộ phần chấm máy — như vậy là bỏ phí cả bài kiểm tra.'); add('goal', '✏️', 'Lần sau phải làm hết: đọc kĩ đề, loại trừ phương án sai; đoán có căn cứ vẫn hơn bỏ trống.'); return cmtPack(L, 'low', TN); }
+    add('open', '⚠️', hi + 'Em để trống toàn bộ phần chấm máy — như vậy là bỏ phí cả bài kiểm tra.'); add('goal', '✏️', 'Lần sau phải làm hết: đọc kĩ đề, loại trừ phương án sai; đoán có căn cứ vẫn hơn bỏ trống.'); return cmtPack(L, 'low', TN); }
   // 1. Mở đầu theo giọng và mức điểm
   const nOk = qs.filter(q=> q.ok).length, n = qs.length, mood = s10 >= 9 ? 'great' : s10 >= 8 ? 'good' : s10 >= 6.5 ? 'fair' : s10 >= 5 ? 'pass' : s10 >= 3 ? 'grow' : 'low';
   const easy = qs.filter(q=> q.md === 'NB' || q.md === 'TH'), easyLost = easy.filter(q=> !q.ok && (!q.pt || q.got/q.pt < 0.5)).length;
@@ -1290,7 +1291,7 @@ function cmtRich(qs, pts, max, extra){
   const dgOk = [...new Set(qs.filter(q=> q.ok && q.dg).map(q=> q.dg))].filter(d=> !bad.some(q=> q.dg === d));
   if(good.length < 2 && dgOk.length && bad.length) good.push(`làm tốt dạng “${dgOk[0]}”`);
   const gl = isS && why === 'low' ? (nOk ? `Em mới làm đúng ${nOk} câu — chưa đủ, nhưng chứng tỏ em làm được nếu chịu học.` : '') : isS ? (good.length ? `Ghi nhận: em ${good[0]}, nhưng như vậy là chưa đủ.` : '') : good.length ? T('', 'Điểm mạnh: em ', 'Điểm mạnh nổi bật: em ') + good.slice(0, 2).join('; ') + '.' : nOk ? `Em làm đúng ${nOk}/${n} câu.` : '';
-  const opK = isS ? (why === 'low' ? (pts > 0 ? 'low' : 'zero') : why) : mood, o = pick(OPEN[tone][opK]); add('open', o[0], o[1] + ` Em được ${f(pts)}/${f(max)} điểm${extra.tl ? ' phần chấm máy' : ''}.` + (gl ? '\n✅ ' + gl : ''));
+  const opK = isS ? (why === 'low' ? (pts > 0 ? 'low' : 'zero') : why) : mood, o = pick(OPEN[tone][opK]); add('open', o[0], hi + o[1] + ` Em được ${f(pts)}/${f(max)} điểm${extra.tl ? ' phần chấm máy' : ''}.` + (gl ? '\n✅ ' + gl : ''));
   const R = [];   // các dòng của bong bóng thứ hai
   // Xem lại câu — gom theo dạng
   if(wrong.length){ const G = new Map(); wrong.forEach(q=>{ const k = q.dg || ''; if(!G.has(k)) G.set(k, []); G.get(k).push(q.n); });
@@ -1318,7 +1319,13 @@ function cmtRich(qs, pts, max, extra){
   R.push(pick(T(['🔥 Bạn bè làm được thì em cũng làm được — bài sau hãy chứng minh điều đó!', '💪 Thầy cô không cần lời hứa, chỉ cần thấy bài sau của em khác hẳn.', '🏁 Em đủ khả năng làm tốt hơn nhiều — bài sau hãy cho thầy cô thấy điều đó!'],
     ['🌱 Từng bước một, em sẽ tiến bộ — thầy cô tin em làm được.', '🌱 Xem lại kĩ các câu trên, bài sau em sẽ làm tốt hơn.'],
     bad.length ? ['🚀 Cứ giữ phong độ này, em sẽ còn tiến xa hơn nữa!', '🌟 Thầy cô rất vui với kết quả của em — cố thêm chút nữa nhé!'] : ['🏆 Trọn điểm! Thầy cô rất tự hào về em.', '🌟 Hoàn hảo! Hãy giữ vững phong độ này nhé.'])));
-  const r0 = R[0], ri = r0.slice(0, r0.indexOf(' ')); add(wrong.length ? 'fix' : 'goal', ri, [r0.slice(r0.indexOf(' ') + 1), ...R.slice(1)].join('\n'));
+  if(bad.length){   // V22.8 (thầy yêu cầu 01/12): bong bóng thứ hai ghi hết các câu sai kèm dạng toán, rồi đáp án đúng của từng câu
+    const nm = q=> typeof q.n === 'number' ? 'Câu ' + q.n : String(q.n).charAt(0).toUpperCase() + String(q.n).slice(1), byN = (a, b)=> (typeof a.n === 'number' ? a.n : 1e9) - (typeof b.n === 'number' ? b.n : 1e9);
+    const B2 = bad.slice().sort(byN), note = q=> q.blank ? ' (bỏ trống)' : q.part === 'DS' && q.subBad ? ` (sai ${q.subBad}/${q.sub || 4} ý)` : '';
+    const lines = ['Em đã làm sai câu:'].concat(B2.map(q=> '• ' + nm(q) + note(q) + (q.dg ? ': ' + q.dg : '')));
+    const K = B2.filter(q=> q.key); if(K.length) lines.push('Đáp án đúng phải là:', ...K.map(q=> '• ' + nm(q) + ': ' + String(q.key).replace(/^-/, '−')));
+    add('fix', '🔍', lines.join('\n')); }
+  else { const r0 = R[0], ri = r0.slice(0, r0.indexOf(' ')); add('goal', ri, [r0.slice(r0.indexOf(' ') + 1), ...R.slice(1)].join('\n')); }
   // Gửi phụ huynh: việc cụ thể ở nhà theo đúng bài của con (câu sai, dạng sai) — không nói chung chung
   const wn = wrong.concat(blank).map(q=> q.n).sort((a, b)=> a - b), wq = wn.length ? (wn.length > 4 ? 'câu ' + wn.slice(0, 4).join(', ') + '…' : cq(wn)) : 'các câu chưa làm được';
   const dgs = [...new Set(bad.filter(q=> q.dg).map(q=> q.dg))].slice(0, 2), dgT = dgs.length ? ' (dạng ' + dgs.map(d=> '“' + d + '”').join(', ') + ')' : '';
@@ -1367,19 +1374,21 @@ function cmtPanel(canvas, cm, sc){ if(!cm || !cm.lines || !cm.lines.length){ can
   return c; }
 /* thông tin từng câu cho nhận xét — bài ôn luyện (khung trả lời) */
 function wsCmtInfo(test, picks){ const Q = {}, qn = lab=> parseInt(String(lab)) || 0;
-  picks.forEach(p=>{ const r = test.rows[p.k], n = qn(r.lab); if(!n) return; const q = Q[n] || (Q[n] = {n, part:r.t ? 'TLN' : r.n === 2 ? 'DS' : 'TN', ok:true, blank:true, sub:0, subBad:0, pt:0, got:0});
+  picks.forEach(p=>{ const r = test.rows[p.k], n = qn(r.lab); if(!n) return; const q = Q[n] || (Q[n] = {n, part:r.t ? 'TLN' : r.n === 2 ? 'DS' : 'TN', ok:true, blank:true, sub:0, subBad:0, pt:0, got:0, ks:[]});
+    q.ks.push(r.t ? String(r.key || '') : r.n === 2 ? (String(r.lab).slice(-1) + ') ' + (r.key || '?')) : String(r.key || ''));   // V22.8: đáp án đúng ghi trong bong bóng nhận xét
     const ok = p.rok != null ? p.rok : p.ok; if(p.pk.state !== 'blank') q.blank = false;
     if(q.part === 'DS'){ q.sub++; if(!ok) q.subBad++; } if(!ok) q.ok = false; q.pt += r.pt; if(ok && !r.t) q.got += r.pt; });
-  return Object.values(Q).map(q=>{ if(q.part === 'TLN' && q.ok) q.got = q.pt; const m = (test.qs||[])[q.n - 1] || {}; q.md = m.md || ''; q.dg = m.dg || ''; return q; }).sort((a, b)=> a.n - b.n); }
+  return Object.values(Q).map(q=>{ if(q.part === 'TLN' && q.ok) q.got = q.pt; const m = (test.qs||[])[q.n - 1] || {}; q.md = m.md || ''; q.dg = m.dg || '';
+    q.key = q.part === 'TLN' ? q.ks.join('').trim() : q.part === 'DS' ? q.ks.join(', ') : q.ks[0] || ''; delete q.ks; return q; }).sort((a, b)=> a.n - b.n); }
 /* thông tin từng câu cho nhận xét — bài định kỳ (phiếu trả lời đề thi); dạng, mức độ lấy theo câu tương ứng của đề gốc */
 function examCmtInfo(ex, r, g){ const v = g.v, M = v.map || null, Qm = M && ex.qmeta ? ex.qmeta[M.root] : null, cont = ex.cont !== 0, out = []; let n = 0;
   const meta = (part, i)=>{ if(!Qm) return {}; if(part === 'TN') return (Qm.tn||[])[(M.tn[i]||0) - 1] || {}; if(part === 'DS') return (Qm.ds||[])[((M.ds[i]||{}).q||0) - 1] || {}; return (Qm.tln||[])[(M.tln[i]||0) - 1] || {}; };
-  [...v.tn].forEach((k, i)=>{ n++; out.push(Object.assign({n, part:'TN', ok:g.tn[i], blank:!r.tn[i] || r.tn[i] === '?', pt:ex.p.TN, got:g.tn[i] ? ex.p.TN : 0}, meta('TN', i))); });
+  [...v.tn].forEach((k, i)=>{ n++; out.push(Object.assign({n, part:'TN', ok:g.tn[i], blank:!r.tn[i] || r.tn[i] === '?', pt:ex.p.TN, got:g.tn[i] ? ex.p.TN : 0, key:k}, meta('TN', i))); });
   if(!cont) n = 0;
   for(let q = 0; q < v.ds.length/4; q++){ n++; const bad = [0, 1, 2, 3].filter(j=> !g.ds[q*4 + j]).length, bl = [0, 1, 2, 3].every(j=> !r.ds[q*4 + j] || r.ds[q*4 + j] === '?');
-    out.push(Object.assign({n, part:'DS', ok:!bad, blank:bl, sub:4, subBad:bad, pt:4*ex.p.DSy, got:(4 - bad)*ex.p.DSy}, meta('DS', q))); }
+    out.push(Object.assign({n, part:'DS', ok:!bad, blank:bl, sub:4, subBad:bad, pt:4*ex.p.DSy, got:(4 - bad)*ex.p.DSy, key:[0, 1, 2, 3].map(j=> 'abcd'[j] + ') ' + (v.ds[q*4 + j] || '?')).join(', ')}, meta('DS', q))); }
   if(!cont) n = 0;
-  v.tln.forEach((k, i)=>{ n++; out.push(Object.assign({n, part:'TLN', ok:g.tl[i], blank:!String((r.tln||[])[i]||'').trim(), pt:ex.p.TLN, got:g.tl[i] ? ex.p.TLN : 0}, meta('TLN', i))); });
+  v.tln.forEach((k, i)=>{ n++; out.push(Object.assign({n, part:'TLN', ok:g.tl[i], blank:!String((r.tln||[])[i]||'').trim(), pt:ex.p.TLN, got:g.tl[i] ? ex.p.TLN : 0, key:String(k || '')}, meta('TLN', i))); });
   return out; }
 /* ===== Ảnh gửi phụ huynh: cắt đúng phần bài làm, nắn thẳng (theo khung đã nhận khi chấm), làm trắng giấy; trên cùng ghi tên + điểm to, dưới là nhận xét ===== */
 function warpCrop(src, map, x0, y0, x1, y1, outW){   // map(x mm, y mm) → [x, y] trên ảnh src; trả về ảnh chữ nhật thẳng (x0..x1, y0..y1 mm)
@@ -1445,9 +1454,9 @@ function cmtEdit(rec, onSaved){ if(!rec) return; const sh = $('sheet'); let L = 
   draw(); sh.classList.add('on'); sh.onclick = ev=>{ if(ev.target === sh) sheetClose(); }; }
 function makeRecord(canvas, f){
   if(f.kind==='exam'){ const g = gradeExam(f.ex, f.r), st = f.ex.students[f.r.sbd], warn = (f.r.warnings||[]).filter(w=> !(pendSrc && pendSrc.sbdManual && /^Số báo danh/.test(w))); if(!st) warn.unshift('SBD ' + (f.r.sbd || '?') + ' không có trong danh sách');
-    const cm = cmtRich(examCmtInfo(f.ex, f.r, g), g.pts, g.max, {tl:!!f.ex.tl});   // nhận xét động viên (bong bóng chat dưới ảnh)
+    const cm = cmtRich(examCmtInfo(f.ex, f.r, g), g.pts, g.max, {tl:!!f.ex.tl, name:st ? st.name : ''});   // nhận xét động viên (bong bóng chat dưới ảnh)
     return {kind:'exam', exId:f.ex.id, sbd:f.r.sbd, name:st ? st.name : '', made:f.r.made, tn:f.r.tn, ds:f.r.ds, tln:f.r.tln||[], pts:g.pts, max:g.max, c:g.c, warn, cmt:cm ? cm.text : '', cm, at:Date.now(), ...recImg(()=> examParentImg(canvas, f, g, st, cm), ()=> cmtPanel(examAnnotate(canvas, f.r, f.ex, g), cm))}; }
-  const r = f.r, cm = cmtRich(wsCmtInfo(r.test, r.picks), r.pts, r.max, {tl:(r.test.qs||[]).some(q=> q.k === 'TL')}); return {kind:'ws', ok:true, id:r.id, name:r.test.name || '', ...(r.test.hs ? {hs:r.test.hs} : {}), cmt:cm ? cm.text : '', cm, qa:r.picks.map(p=> p.ok ? 'o' : p.pk.state==='ok' ? 'x' : '-').join(''), stt:(pendSrc && pendSrc.f === f && pendSrc.stt) || undefined, pts:r.pts, max:r.max, right:r.right, total:r.total, warn:r.warn||[], at:Date.now(), ...recImg(()=> wsParentImg(canvas, r, cm), ()=> cmtPanel(wakAnnotate(canvas, r), cm))};
+  const r = f.r, cm = cmtRich(wsCmtInfo(r.test, r.picks), r.pts, r.max, {tl:(r.test.qs||[]).some(q=> q.k === 'TL'), name:r.test.hs ? r.test.hs.ten : ''}); return {kind:'ws', ok:true, id:r.id, name:r.test.name || '', ...(r.test.hs ? {hs:r.test.hs} : {}), cmt:cm ? cm.text : '', cm, qa:r.picks.map(p=> p.ok ? 'o' : p.pk.state==='ok' ? 'x' : '-').join(''), stt:(pendSrc && pendSrc.f === f && pendSrc.stt) || undefined, pts:r.pts, max:r.max, right:r.right, total:r.total, warn:r.warn||[], at:Date.now(), ...recImg(()=> wsParentImg(canvas, r, cm), ()=> cmtPanel(wakAnnotate(canvas, r), cm))};
 }
 // bỏ một bản ghi đã lưu (đúng đối tượng đó) khỏi danh sách kết quả
 function unkeep(rec){ if(!rec) return; if(rec.kind==='exam'){ const a = xres[rec.exId] || [], i = a.indexOf(rec); if(i >= 0){ a.splice(i, 1); saveX(); } } else { const i = results.indexOf(rec); if(i >= 0){ results.splice(i, 1); saveResults(); } } }
@@ -1769,7 +1778,7 @@ function recAutoCm(rec){ let qs = null;   // nhận xét tự động tính lạ
   const tm = tlMaxOf(rec), has = tm > 0 && rec.tl != null, T = recTot(rec);
   if(has){ const t = rec.kind === 'exam' ? null : pickTest(rec.id), q0 = ((t && t.qs) || []).find(q=> q.k === 'TL') || {};   // câu tự luận tính như một câu: chưa trọn điểm thì vào “cần xem lại”, lời khuyên phụ huynh
     qs = qs.concat([{n:'tự luận', part:'TL', ok:rec.tl >= tm - 1e-9, blank:false, pt:tm, got:rec.tl, md:q0.md || '', dg:q0.dg || ''}]); }
-  const cm = cmtRich(qs, T.pts, T.max, {tl:tm > 0 && !has}); if(!cm) return null;
+  const cm = cmtRich(qs, T.pts, T.max, {tl:tm > 0 && !has, name:rec.kind === 'exam' ? rec.name : rec.hs ? rec.hs.ten : ''}); if(!cm) return null;
   if(has){ const q = rec.tl/tm, sc = fmtVN(rec.tl) + '/' + fmtVN(tm) + ' điểm';
     cm.lines[0].t += '\n✍️ Tự luận ' + sc + (q >= 0.8 ? ': trình bày tốt.' : q >= 0.5 ? ': cần trình bày đủ các bước.' : ': còn yếu, cần xem lại lời giải mẫu.');
     if(rec.tl === 0 && rec.pts > 0){ const ph = cm.lines.find(l=> l.k === 'parent'); if(ph) ph.t += ' Tự luận 0 điểm: điểm số của con là nhờ may mắn, hay do thời gian không đủ?'; }   // có điểm chấm máy mà tự luận 0
