@@ -6,7 +6,7 @@
 export function createHero(THREE, opts = {}){
   const D = Math.PI/180;
   const GIRL = opts.style === 'girl', ANI = {}; let api_texs = [];
-  const C = Object.assign(GIRL ? {skin:0xffe9da, hair:0x7a4630, coat:0xff8cc6, coat2:0xff6fb3, pants:0xffffff, boots:0xff5fa2, cape:0xffc4e2, hat:0xff4f9a, gold:0xffd36a, white:0xfff4fa, blade:0xffe27a, dark:0x3a1d2c, cheek:0xff8fb4, ribbon:0xff4f9a, iris:0xa04a8a}
+  const C = Object.assign(GIRL ? {skin:0xffe9da, hair:0x7a4630, coat:0xffa3cf, coat2:0xf78bc1, pants:0xffffff, boots:0xff5fa2, cape:0xfff6ee, hat:0xff4f9a, gold:0xffd36a, white:0xfff4fa, blade:0xffe27a, dark:0x3a1d2c, cheek:0xff8fb4, ribbon:0xff4f9a, iris:0xa04a8a}
     : {skin:0xffd6b0, hair:0x3a2618, coat:0x2f6fe0, coat2:0x2457b8, pants:0x2a2f4a, boots:0x6b3f22, cape:0xd9363e, hat:0x2b2f6b, gold:0xf2c14e, white:0xf4f1e6, blade:0x9ff3ff, dark:0x15151c, cheek:0xff9a9a}, opts.colors || {});
   if(opts.hairColor != null) C.hair = opts.hairColor;
   const HS = opts.hair || (GIRL ? 'g0' : 'b0'), HATON = GIRL || !opts.noHat;   // kiểu tóc, có đội mũ không
@@ -264,33 +264,51 @@ export function createHero(THREE, opts = {}){
   skin('hat', [{g:Sp(0.13, 12, 8), m:M4(0.17, 0.02, 0, 1.35, 0.95, 0.55, 0, 0, -0.35), c:C.ribbon}, {g:Sp(0.13, 12, 8), m:M4(-0.17, 0.02, 0, 1.35, 0.95, 0.55, 0, 0, 0.35), c:C.ribbon},
     {g:Sp(0.07, 8, 6), m:M4(0.17, 0.02, 0.05, 0.8, 0.6, 0.4), c:0xff86bd}, {g:Sp(0.07, 8, 6), m:M4(-0.17, 0.02, 0.05, 0.8, 0.6, 0.4), c:0xff86bd}, {g:Sp(0.065, 8, 6), m:M4(0, 0.02, 0.03), c:C.gold}]);
   skin('hatTip', [{g:Bx(0.07, 0.3, 0.03), m:M4(0.06, -0.15, -0.02, 1, 1, 1, 0, 0, 0.25), c:C.ribbon}, {g:Bx(0.07, 0.28, 0.03), m:M4(-0.06, -0.14, -0.02, 1, 1, 1, 0, 0, -0.25), c:C.ribbon}]);
-  function flowers(list, R){ const out = [], cols = [0xfff4e0, 0xffd6ec, 0xfff0a0];
-    list.forEach(([fx, fy], i)=>{ const fz = Math.sqrt(Math.max(0, R*R - fx*fx)) + 0.006, ry = Math.atan2(fx, fz), c = cols[i % 3];
-      for(let k = 0; k < 5; k++){ const a = k/5*Math.PI*2, dx = Math.cos(a)*0.026, dy = Math.sin(a)*0.026; out.push({g:Sp(0.017, 6, 4), m:M4(fx + dx*Math.cos(ry), fy + dy, fz - dx*Math.sin(ry), 1, 1, 0.5, 0, ry, 0), c}); }
-      out.push({g:Sp(0.013, 6, 4), m:M4(fx, fy, fz + 0.006, 1, 1, 0.6, 0, ry, 0), c:0xf2b84e}); }); return out; }
-  // váy hồng: thân áo, cổ thuỷ thủ trắng, nơ ngực, đai lưng, chân váy xoè có diềm ren
+  // ---- trang phục nét vector: mặt cong trơn nhiều đoạn, mảng màu phẳng, viền rõ; không còn áo choàng ----
+  // bề mặt xoay quanh trục đứng: R(t, a) bán kính, Y(t, a) độ cao (t: 0 trên → 1 dưới), nối mép đường may cho bóng mượt
+  function revolve(R, Y, sa = 56, st = 12){
+    const pos = [], idx = [];
+    for(let j = 0; j <= st; j++){ const t = j/st; for(let i = 0; i <= sa; i++){ const a = i/sa*Math.PI*2, r = R(t, a); pos.push(Math.sin(a)*r, Y(t, a), Math.cos(a)*r); } }
+    for(let j = 0; j < st; j++) for(let i = 0; i < sa; i++){ const p = j*(sa + 1) + i, q = p + sa + 1; idx.push(p, q, p + 1, q, q + 1, p + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const n = g.attributes.normal; for(let j = 0; j <= st; j++){ const p = j*(sa + 1), q = p + sa; const x = n.getX(p) + n.getX(q), y = n.getY(p) + n.getY(q), z = n.getZ(p) + n.getZ(q), l = Math.hypot(x, y, z) || 1; n.setXYZ(p, x/l, y/l, z/l); n.setXYZ(q, x/l, y/l, z/l); }
+    return g; }
+  // nơ vẽ bằng đường cong Bézier rồi ép dày (2 cánh, 2 đuôi, nút giữa); ry = π để quay ra sau lưng
+  const EXT = {depth:0.024, bevelEnabled:true, bevelSize:0.011, bevelThickness:0.011, bevelSegments:2, curveSegments:10};
+  const lobeG = ()=>{ const sh = new THREE.Shape(); sh.moveTo(0, 0.026); sh.bezierCurveTo(0.05, 0.095, 0.155, 0.085, 0.155, 0); sh.bezierCurveTo(0.155, -0.085, 0.05, -0.095, 0, -0.026); sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, EXT); g.translate(0, 0, -0.012); return g; };
+  const tailG = ()=>{ const sh = new THREE.Shape(); sh.moveTo(-0.018, 0); sh.lineTo(0.022, 0); sh.bezierCurveTo(0.04, -0.06, 0.06, -0.11, 0.072, -0.17); sh.lineTo(0.047, -0.148); sh.lineTo(0.024, -0.178); sh.bezierCurveTo(0.016, -0.11, 0.002, -0.055, -0.018, 0); sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, EXT); g.translate(0, 0, -0.012); return g; };
+  const bow = (x, y, z, s, col, ry = 0, tails = true)=>{ const k = new THREE.Color(col).multiplyScalar(0.86).getHex(), out = [];
+    [0, Math.PI].forEach(r=>{ out.push({g:lobeG(), m:M4(x, y, z, s, s, s, 0, ry + r, -0.12), c:col}); if(tails) out.push({g:tailG(), m:M4(x, y - 0.02*s, z - 0.01, s, s, s, 0, ry + r, 0.22), c:col}); });
+    out.push({g:Sp(0.04, 16, 12), m:M4(x, y, z + (ry ? -0.012 : 0.012)*s, s, s*0.95, s*0.6), c:k}); return out; };
+  // thân áo: đường viền tiện tròn từ eo lên vai
+  const bodice = [[0.302, -0.24], [0.306, -0.12], [0.322, 0.04], [0.33, 0.14], [0.305, 0.23], [0.24, 0.3], [0.13, 0.345], [0.001, 0.36]].map(([x, y])=> new THREE.Vector2(x, y));
   skin('chest', [
-    {g:Cy(0.3, 0.33, 0.46, 16), m:M4(0, 0, 0), c:C.coat}, {g:Sp(0.3, 16, 8), m:M4(0, 0.2, 0, 1, 0.45, 0.9), c:C.coat},
-    {g:Cy(0.33, 0.38, 0.07, 18), m:M4(0, 0.22, -0.01), c:C.white}, {g:Bx(0.5, 0.2, 0.04), m:M4(0, 0.13, -0.28, 1, 1, 1, 0.2, 0, 0), c:C.white},
-    {g:Sp(0.075, 8, 6), m:M4(0.085, 0.1, 0.31, 1.3, 0.9, 0.5, 0, 0, -0.35), c:C.ribbon}, {g:Sp(0.075, 8, 6), m:M4(-0.085, 0.1, 0.31, 1.3, 0.9, 0.5, 0, 0, 0.35), c:C.ribbon}, {g:Sp(0.04, 6, 4), m:M4(0, 0.1, 0.34), c:C.gold},
-    {g:Sp(0.03, 6, 4), m:M4(0, -0.06, 0.32), c:C.white}, {g:Sp(0.03, 6, 4), m:M4(0, -0.16, 0.33), c:C.white}]);
-  skin('chest', [
+    {g:new THREE.LatheGeometry(bodice, 40), m:M4(0, 0, 0, 1, 1, 0.92), c:C.coat},
     // cổ áo Peter Pan bo tròn
-    ...[-1, 1].map(d=> ({g:Sp(0.13, 16, 10), m:M4(d*0.12, 0.2, 0.24, 1.25, 0.5, 0.55, 0.35, 0, -d*0.35), c:C.white})),
-    // hoa thêu nhỏ trên thân áo
-    ...flowers([[-0.2, 0.0], [0.19, 0.04], [-0.12, -0.15], [0.14, -0.13], [-0.24, -0.18], [0.25, -0.16]], 0.315)], mat, 0);
-  skin('spine', [{g:Cy(0.31, 0.32, 0.22, 16), m:M4(0, 0, 0), c:C.coat}, {g:Cy(0.335, 0.335, 0.085, 16), m:M4(0, -0.07, 0), c:C.ribbon}]);
-  const dots = []; for(let i = 0; i < 10; i++){ const a = i/10*Math.PI*2 + 0.3, y = -0.16 - (i % 2)*0.17, r = 0.5 + (i % 2)*0.12; dots.push({g:Sp(0.035, 6, 4), m:M4(Math.sin(a)*r, y, Math.cos(a)*r, 1, 1, 0.5, 0, a, 0), c:C.white}); }
-  skin('hips', [{g:Cy(0.33, 0.76, 0.56, 22), m:M4(0, -0.17, 0), c:C.coat}, {g:Cy(0.6, 0.8, 0.14, 22), m:M4(0, -0.39, 0), c:C.coat2},
-    {g:new THREE.TorusGeometry(0.78, 0.055, 6, 32), m:M4(0, -0.46, 0, 1, 1, 1, Math.PI/2, 0, 0), c:C.white}, {g:Cy(0.68, 0.72, 0.1, 22), m:M4(0, -0.48, 0), c:C.white}, ...dots]);
-  // chân: tất trắng, giày búp bê hồng có quai
+    ...[-1, 1].map(d=> ({g:Sp(0.13, 22, 12), m:M4(d*0.12, 0.2, 0.24, 1.25, 0.5, 0.55, 0.35, 0, -d*0.35), c:C.white})),
+    ...bow(0, 0.1, 0.318, 0.8, C.ribbon),
+    {g:Cy(0.026, 0.026, 0.014, 20), m:M4(0, -0.05, 0.302, 1, 1, 1, Math.PI/2, 0, 0), c:C.white}, {g:Cy(0.026, 0.026, 0.014, 20), m:M4(0, -0.15, 0.297, 1, 1, 1, Math.PI/2, 0, 0), c:C.white}]);
+  // eo: đai lưng (màu theo ô Áo choàng trong Trang bị) + nơ lớn sau lưng
+  skin('spine', [{g:Cy(0.305, 0.31, 0.22, 40), m:M4(0, 0, 0, 1, 1, 0.94), c:C.coat}, {g:Cy(0.322, 0.322, 0.085, 40), m:M4(0, -0.07, 0, 1, 1, 0.94), c:C.cape},
+    ...bow(0, -0.065, -0.315, 0.95, C.cape, Math.PI, false)]);
+  // chân váy chuông: loe dần, 8 nếp mềm, một đường viền trắng gần gấu, váy lót trắng mép vỏ sò ló ra dưới gấu
+  const skR = t=> 0.31 + 0.47*(0.5*t + 0.5*t*t), skW = (t, a)=> 1 + 0.055*Math.pow(t, 1.6)*Math.cos(8*a), skY = t=> 0.13 - 0.6*t;
+  skin('hips', [
+    {g:revolve((t, a)=> skR(t)*skW(t, a), t=> skY(t)), c:C.coat},
+    {g:revolve((u, a)=>{ const t = 0.83 + 0.07*u; return skR(t)*skW(t, a)*1.012 + 0.004; }, u=> skY(0.83 + 0.07*u), 56, 2), c:C.white},
+    {g:revolve((t)=> 0.6 + 0.17*t, (t, a)=> -0.36 - 0.2*t - 0.042*Math.pow(t, 6)*Math.abs(Math.sin(8*a)), 64, 6), c:C.white},
+    {g:new THREE.CircleGeometry(0.74, 40), m:M4(0, -0.47, 0, 1, 1, 1, Math.PI/2, 0, 0), c:C.coat2}]);
+  // chân: tất trắng, giày búp bê có quai
   ['L', 'R'].forEach(s=>{
-    skin('thigh' + s, [{g:Ca(0.1, 0.24), m:M4(0, -0.2, 0), c:C.skin}]);
-    skin('shin' + s, [{g:Sp(0.1, 10, 8), m:M4(0, 0, 0), c:C.skin}, {g:Cy(0.11, 0.1, 0.32, 12), m:M4(0, -0.22, 0), c:C.white}, {g:new THREE.TorusGeometry(0.11, 0.03, 6, 14), m:M4(0, -0.07, 0, 1, 1, 1, Math.PI/2, 0, 0), c:0xffb3d6}]);
-    skin('foot' + s, [{g:Ca(0.11, 0.18, 10), m:M4(0, 0.04, 0.07, 1, 0.7, 1, Math.PI/2, 0, 0), c:C.boots}, {g:Bx(0.2, 0.03, 0.05), m:M4(0, 0.1, 0.02), c:C.boots}, {g:Sp(0.035, 6, 4), m:M4(0, 0.1, 0.2), c:C.gold}]);
-    skin('arm' + s, [{g:Sp(0.16, 12, 10), m:M4(0, -0.02, 0, 1, 0.9, 1), c:C.coat}, {g:Cy(0.13, 0.15, 0.05, 12), m:M4(0, -0.13, 0), c:C.white}, {g:Ca(0.08, 0.16), m:M4(0, -0.2, 0), c:C.skin}]);
-    skin('fore' + s, [{g:Sp(0.08, 8, 6), m:M4(0, 0, 0), c:C.skin}, {g:Ca(0.075, 0.14), m:M4(0, -0.12, 0), c:C.skin}, {g:new THREE.TorusGeometry(0.08, 0.025, 6, 14), m:M4(0, -0.22, 0, 1, 1, 1, Math.PI/2, 0, 0), c:0xffb3d6}]);
-    skin('hand' + s, [{g:Sp(0.105, 12, 8), m:M4(0, -0.05, 0), c:C.skin}]);
+    skin('thigh' + s, [{g:Ca(0.1, 0.24, 16), m:M4(0, -0.2, 0), c:C.skin}]);
+    skin('shin' + s, [{g:Sp(0.1, 16, 12), m:M4(0, 0, 0), c:C.skin}, {g:Cy(0.11, 0.1, 0.32, 20), m:M4(0, -0.22, 0), c:C.white}, {g:To(0.11, 0.026, 10, 24), m:M4(0, -0.07, 0, 1, 1, 1, Math.PI/2, 0, 0), c:C.white}]);
+    skin('foot' + s, [{g:Ca(0.11, 0.18, 16), m:M4(0, 0.04, 0.07, 1, 0.7, 1, Math.PI/2, 0, 0), c:C.boots}, {g:Bx(0.2, 0.03, 0.05), m:M4(0, 0.1, 0.02), c:C.boots}, {g:Cy(0.03, 0.03, 0.014, 16), m:M4(0, 0.1, 0.05, 1, 1, 1, Math.PI/2, 0, 0), c:C.white}]);
+    // tay áo bồng, viền tay áo trắng
+    skin('arm' + s, [{g:Sp(0.16, 22, 14), m:M4(0, -0.03, 0, 1, 0.88, 1), c:C.coat}, {g:To(0.13, 0.026, 10, 28), m:M4(0, -0.13, 0, 1, 1, 1, Math.PI/2, 0, 0), c:C.white}, {g:Ca(0.078, 0.16, 16), m:M4(0, -0.2, 0), c:C.skin}]);
+    skin('fore' + s, [{g:Sp(0.078, 16, 12), m:M4(0, 0, 0), c:C.skin}, {g:Ca(0.074, 0.14, 16), m:M4(0, -0.12, 0), c:C.skin}]);
+    skin('hand' + s, [{g:Sp(0.105, 16, 12), m:M4(0, -0.05, 0), c:C.skin}]);
   });
   // gậy phép: cán trắng sọc hồng, đầu ngôi sao vàng phát sáng trong vòng tròn, viên ngọc tim
   const stripes = []; for(let i = 0; i < 5; i++) stripes.push({g:Cy(0.042, 0.042, 0.05, 8), m:M4(0, 0, 0.12 + i*0.2, 1, 1, 1, Math.PI/2, 0, 0), c:C.ribbon});
@@ -302,13 +320,10 @@ export function createHero(THREE, opts = {}){
   const heartG = new THREE.ExtrudeGeometry(heart, {depth:0.03, bevelEnabled:true, bevelSize:0.012, bevelThickness:0.012, bevelSegments:1});
   const bladeMesh = new THREE.Mesh(merge([{g:starG, m:M4(0, 0, 1.4, 1, 1, 1, 0, Math.PI/2, 0), c:C.blade}, {g:heartG, m:M4(0.05, 0, 1.4, 1, 1, 1, 0, Math.PI/2, 0), c:0xff5fa8}, {g:heartG.clone(), m:M4(-0.05, 0, 1.4, 1, 1, 1, 0, -Math.PI/2, 0), c:0xff5fa8}]), glow);
   B.weapon.add(bladeMesh); meshes.push(bladeMesh); addOutline(bladeMesh, 0.025);
-  // áo choàng voan hồng, viền vỏ sò + dải nơ sau cổ
-  skin('cape1', [{g:Bx(0.58, 0.38, 0.04), m:M4(0, -0.18, 0), c:C.cape}]);
-  skin('cape2', [{g:Bx(0.62, 0.38, 0.04), m:M4(0, -0.18, 0), c:C.cape}]);
-  skin('cape3', [{g:Bx(0.66, 0.24, 0.04), m:M4(0, -0.12, 0), c:C.cape}, ...[-0.25, -0.083, 0.083, 0.25].map(x=> ({g:new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI*2, 0, Math.PI/2), m:M4(x, -0.24, 0, 1, 1, 0.25, Math.PI, 0, 0), c:C.cape}))]);
-  skin('scarf1', [{g:Bx(0.1, 0.3, 0.03), m:M4(0, -0.14, 0), c:C.ribbon}]);
-  skin('scarf2', [{g:Bx(0.1, 0.26, 0.03), m:M4(0, -0.12, 0), c:C.ribbon}, {g:Co(0.07, 0.1, 3), m:M4(0, -0.27, 0, 1, 1, 0.3, Math.PI, 0, 0), c:C.ribbon}]);
   }
+  // vũ khí cất đi khi đi lại/đứng yên, chỉ hiện lúc đánh hoặc tung kĩ năng (bật/tắt bằng opts.sheathe, mặc định: nhân vật nữ)
+  const SHEATHE = opts.sheathe ?? GIRL, wpn = new THREE.Group(); [...B.weapon.children].forEach(c=> wpn.add(c)); B.weapon.add(wpn);
+  let wpnS = SHEATHE ? 0 : 1, wpnHold = false, wpnLeft = 0; if(SHEATHE){ wpn.scale.setScalar(0.001); wpn.visible = false; }
   const weaponTip = new THREE.Object3D(); weaponTip.position.set(0, 0, 1.6); B.weapon.add(weaponTip);
   const weaponMid = new THREE.Object3D(); weaponMid.position.set(0, 0, 0.8); B.weapon.add(weaponMid);
 
@@ -319,6 +334,7 @@ export function createHero(THREE, opts = {}){
     armL:[6, 0, 14], foreL:[-30, 0, 0], handL:[0, 0, 0], armR:[-28, 0, -26], foreR:[-50, 0, 0], handR:[0, 0, 0], weapon:[45, 0, 0],
     thighL:[0, 0, 3], shinL:[0, 0, 0], footL:[0, 0, 0], thighR:[0, 0, -3], shinR:[0, 0, 0], footR:[0, 0, 0],
     cape1:[10, 0, 0], cape2:[6, 0, 0], cape3:[5, 0, 0], scarf1:[18, 20, 0], scarf2:[12, 0, 0]};
+  if(SHEATHE) Object.assign(REST, {armR:[6, 0, -14], foreR:[-30, 0, 0]});
   const EASE = {lin:t=> t, io:t=> t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2, in:t=> t*t*t, out:t=> 1 - Math.pow(1 - t, 3), sm:t=> t*t*(3 - 2*t),
     back:t=>{ const c1 = 1.9, c3 = c1 + 1; return 1 + c3*Math.pow(t - 1, 3) + c1*Math.pow(t - 1, 2); }, snap:t=> 1 - Math.pow(1 - t, 5)};
   const _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -465,8 +481,11 @@ export function createHero(THREE, opts = {}){
       A.run.timeScale = 0.75 + speedS*0.45;
       if(cur) A[cur].setEffectiveWeight(curW); if(prev) A[prev].setEffectiveWeight(prevW);
       Object.keys(A).forEach(k=>{ if(k !== cur && k !== prev && !['idle', 'run', 'think'].includes(k)) A[k].setEffectiveWeight(0); });
+      if(SHEATHE){ if(wpnHold || (cur && /^(attack|skill)/.test(cur))) wpnLeft = 0.45; else wpnLeft = Math.max(0, wpnLeft - dt);
+        wpnS += ((wpnLeft > 0 ? 1 : 0) - wpnS)*Math.min(1, dt*(wpnLeft > 0 ? 22 : 9)); wpn.visible = wpnS > 0.02; wpn.scale.setScalar(Math.max(0.001, wpnS)); }
       mixer.update(dt);
     },
+    holdWeapon(on){ wpnHold = !!on; },
     dispose(){ meshes.forEach(m=> m.geometry.dispose()); api_texs.forEach(t=> t.dispose()); mixer.stopAllAction(); }
   };
   api.update(0);

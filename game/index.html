@@ -2469,7 +2469,7 @@ function labPortalIn(K){ const p = K.G.position, a = Math.atan2(-p.z, -p.x), x =
   const lab = textSprite('🔭 Phòng thực hành đo đạc', {screen:0.026, color:'#9ff6ff'}); lab.position.set(x, G.position.y + 4.3, z); world.add(G, lab);
   W._labIn = {labK:'in', G, labTxt:'🔭 Vào phòng thực hành đo đạc'}; }
 function labGkDetach(){ const K = LAB.gk; if(K && K.G.parent === player){ player.remove(K.G); disposeObj(K.G); } }
-function labReset(){ LAB.exam = null; if(!LAB.on) return; labSightOff(); labTapeClear(); labGkDetach(); LAB.on = false; LAB.carry = false; hero.bones.weapon.visible = true; labHud(); }
+function labReset(){ LAB.exam = null; if(!LAB.on) return; labSightOff(); labTapeClear(); labGkDetach(); LAB.on = false; LAB.carry = false; hero.bones.weapon.visible = true; hero.holdWeapon?.(false); labHud(); }
 function buildLab(){
   labGkDetach(); clearWorld(); W = Object.assign({}, WORLDS[6], {name:'Phòng thực hành đo đạc', wl:-100, fogR:[180, 820], amp:0.6}); grade = 10;
   skyMat.uniforms.top.value.set(W.sky); skyMat.uniforms.hor.value.set(W.fog); skyMat.uniforms.bot.value.set(W.ground[1]).lerp(new THREE.Color(W.fog), 0.5); skyMat.uniforms.sunCol.value.set(W.sunC); skyMat.uniforms.cloudCol.value.set(W.cloud || 0xfffaf0); skyMat.uniforms.dim.value = 0;
@@ -2814,7 +2814,7 @@ function labNear(){ if(!LAB.on){ return W._labIn && W._labIn.G.position.distance
 function labAct(M){ if(M.labK === 'in') labEnter(); else if(M.labK === 'back') labExit(); else if(M.labK === 'npc') labOpenNpc(); else if(M.labK === 'gk') labSightOn(); }
 function labUpdate(dt, t){
   if(W._labIn){ const d = W._labIn.G.userData.disc; if(d) d.material.opacity = 0.25 + 0.15*Math.sin(t*0.004); }
-  if(!LAB.on) return; hero.bones.weapon.visible = !LAB.sheath;
+  if(!LAB.on) return; hero.bones.weapon.visible = !LAB.sheath; hero.holdWeapon?.(!LAB.sheath);
   // không vào trong chân núi
   { const dx = player.position.x - LAB_MT.x, dz = player.position.z - LAB_MT.z, d = Math.hypot(dx, dz); if(d < LAB_MT.r){ player.position.x = LAB_MT.x + dx/d*LAB_MT.r; player.position.z = LAB_MT.z + dz/d*LAB_MT.r; } }
   { const S = labSc(), dx = player.position.x - S.tree.x, dz = player.position.z - S.tree.z, d = Math.hypot(dx, dz), rr = 0.6; if(d < rr && d > 1e-3){ player.position.x = S.tree.x + dx/d*rr; player.position.z = S.tree.z + dz/d*rr; } }
