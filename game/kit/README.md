@@ -6,6 +6,6 @@
 - `girl_face.webp`, `girl_face_joy.webp`: mặt cắt từ tranh vẽ tay của game (game-concept), dán lên mặt nhân vật 3D.
 - `girl.vrm`: bé gái anh Định nặn bằng **VRoid Studio** 2.17.1 (VRM 1.0, ~31 nghìn tam giác). Bản trong game đã làm nhẹ bằng `tools/vrm/slim_vrm.py`
   (ảnh PNG → WebP, bỏ ảnh đại diện, chỉ giữ 14 hình biến dạng mặt mà biểu cảm dùng): 11,9 MB → 3,4 MB, hình như cũ.
-  Mẫu do anh Định giữ bản quyền. File VRM nói chung, xuất ra file VRM (0.x hoặc 1.0). Có file này thì game dùng bé gái VRoid (vrm.js),
+  Mẫu do anh Định giữ bản quyền. Nạp được VRM 0.x lẫn 1.0. Có file này thì game dùng bé gái VRoid (vrm.js),
   tự gắn 14 động tác ở trên, tô toon, viền, biểu cảm và tóc đung đưa; không có thì dùng bé gái hero3d.js như cũ. Thêm `?vrm=0` vào địa chỉ game để xem bản cũ.
   Nên xuất nhẹ: khoảng 20 nghìn tam giác trở xuống, ảnh gộp 1024, file dưới 6 MB.
