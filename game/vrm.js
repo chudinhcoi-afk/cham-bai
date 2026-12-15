@@ -25,14 +25,16 @@ const EXP_NAME = {joy:'happy', sorrow:'sad', fun:'relaxed', blink_l:'blinkLeft',
    NẠP FILE (một lần khi mở game) → "mẫu" dùng chung; mỗi nhân vật là một bản sao của mẫu
    ===================================================================================== */
 // src: đường dẫn (mặc định kit/girl.vrm) hoặc ArrayBuffer. Trả về null nếu chưa có file.
-export async function loadVRM(THREE, rig, src = KIT + 'girl.vrm'){
+// opts.haTay: số độ hạ cánh tay (mặc định lấy ở kit/girl.json, không có thì HA_TAY)
+export async function loadVRM(THREE, rig, src = KIT + 'girl.vrm', opts = {}){
   let buf = src;
+  if(opts.haTay == null){ try{ const r = await fetch(KIT + 'girl.json', {cache:'no-cache'}); if(r.ok){ const j = await r.json(); if(typeof j.haTay === 'number') opts = {...opts, haTay:j.haTay}; } }catch(e){} }
   if(typeof src === 'string'){ const r = await fetch(src, {cache:'no-cache'}); if(!r.ok) return null; buf = await r.arrayBuffer(); }
   const gltf = await new GLTFLoader().parseAsync(buf, KIT);
-  return buildTemplate(THREE, rig, gltf);
+  return buildTemplate(THREE, rig, gltf, opts);
 }
 
-function buildTemplate(THREE, rig, gltf){
+function buildTemplate(THREE, rig, gltf, opts = {}){
   const P = gltf.parser, J = P.json, X = J.extensions || {}, v1 = X.VRMC_vrm, v0 = X.VRM;
   if(!v1 && !v0) throw new Error('không phải file VRM');
   const scene = gltf.scene, root = new THREE.Group(), inner = new THREE.Group();
@@ -131,10 +133,11 @@ function buildTemplate(THREE, rig, gltf){
   slot.scale.setScalar(1.32/hs); hand.add(slot); root.updateMatrixWorld(true);
 
   // ---- chuyển 14 động tác KayKit sang khung VRM (nướng sẵn); chỗ cầm gậy theo bàn tay KayKit ----
-  const clips = retarget(THREE, rig, root, HB, [['handslotr', slot]]);
+  const haTay = Math.max(0, Math.min(60, opts.haTay ?? HA_TAY));
+  const clips = retarget(THREE, rig, root, HB, [['handslotr', slot]], haTay*Math.PI/180);
 
   root.updateMatrixWorld(true);
-  return {root, HB, EXPS, SPR, COL, clips, outlines, slot, rig, tris:countTris(scene), v:v1 ? 1 : 0, meta:v1?.meta || v0?.meta || {}};
+  return {root, HB, EXPS, SPR, COL, clips, outlines, slot, rig, haTay, tris:countTris(scene), v:v1 ? 1 : 0, meta:v1?.meta || v0?.meta || {}};
 }
 
 function countTris(o){ let n = 0; o.traverse(m=>{ if(m.isMesh && !m.userData.olOf){ const g = m.geometry; n += (g.index ? g.index.count : g.attributes.position.count)/3; } }); return n; }
@@ -147,8 +150,8 @@ function srcRig(THREE, rig){
 }
 
 // Chuyển động tác: với mỗi xương, lấy độ xoay (trong toạ độ thế giới) so với tư thế chữ T của KayKit, áp lên xương VRM ở tư thế chữ T của nó.
-const ARM_DOWN = 16*Math.PI/180;
-function retarget(THREE, rig, root, HB, extra = []){
+const HA_TAY = 40;   // độ khép tay mặc định
+function retarget(THREE, rig, root, HB, extra = [], armDown = HA_TAY*Math.PI/180){
   const {root:sr, B} = srcRig(THREE, rig);
   const pairs = [];
   for(const [s, t] of Object.entries(MAP)){ const tb = [t].flat().map(n=> HB[n]).find(Boolean); if(tb && B[s]) pairs.push({s:B[s], t:tb}); }
@@ -157,10 +160,23 @@ function retarget(THREE, rig, root, HB, extra = []){
   const Q = ()=> new THREE.Quaternion();
   const srcRest = new Map(pairs.map(p=> [p.s, p.s.getWorldQuaternion(Q())]));
   const tgtRest = new Map(pairs.map(p=> [p.t, p.t.getWorldQuaternion(Q())]));
-  // KayKit người tròn nên tay dang rộng; bé gái mảnh hơn nên hạ cả cánh tay xuống một chút (xoay quanh trục trước–sau)
-  for(const [side, sg] of [['leftUpperArm', -1], ['rightUpperArm', 1]]){ const ua = HB[side]; if(!ua) continue;
-    const r = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sg*ARM_DOWN);
-    ua.traverse(o=>{ if(tgtRest.has(o)) tgtRest.get(o).premultiply(r); }); }
+  // KayKit người tròn nên lúc đứng tay dang rộng và đưa ra sau; bé gái mảnh hơn nên xoay cả cánh tay về phía buông thõng cạnh người
+  // (đo ở động tác đứng, rồi áp cùng độ chỉnh đó cho mọi động tác). armDown: số độ xoay, tối đa đến khi tay buông thẳng.
+  if(armDown > 0 && rig.clips.idle){
+    for(const r of rig.bones){ B[r.n].quaternion.fromArray(r.q); B[r.n].position.fromArray(r.t); }
+    for(const tr of rig.clips.idle.tracks){ const node = B[tr.name.slice(2, tr.name.lastIndexOf('.'))]; if(node && tr.name.endsWith('.quaternion')) node.quaternion.fromArray(tr.values, 0).normalize(); }
+    sr.updateMatrixWorld(true);
+    for(const [side, sx, src, lo] of [['leftUpperArm', 1, 'upperarml', 'leftLowerArm'], ['rightUpperArm', -1, 'upperarmr', 'rightLowerArm']]){
+      const ua = HB[side], la = HB[lo], sb = B[src]; if(!ua || !la || !sb) continue;
+      const Di = sb.getWorldQuaternion(Q()).multiply(srcRest.get(sb).clone().invert());
+      const d0 = la.getWorldPosition(new THREE.Vector3()).sub(ua.getWorldPosition(new THREE.Vector3())).normalize().applyQuaternion(Di);
+      const d1 = new THREE.Vector3(0.24*sx, -1, 0.1).normalize();
+      const full = d0.angleTo(d1); if(full < 1e-3) continue;
+      const rw = new THREE.Quaternion().setFromAxisAngle(d0.clone().cross(d1).normalize(), Math.min(full, armDown));
+      const r = Di.clone().invert().multiply(rw).multiply(Di);
+      ua.traverse(o=>{ if(tgtRest.has(o)) tgtRest.get(o).premultiply(r); });
+    }
+  }
   const tByObj = new Map(pairs.map(p=> [p.t, p]));
   // thứ tự cha trước con trong khung VRM, kèm xương không gắn động tác nằm giữa (cổ, vai…)
   const order = []; HB.hips.traverse(o=>{ if(!o.isMesh && o.isObject3D) order.push(o); });
