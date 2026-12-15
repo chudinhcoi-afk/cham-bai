@@ -26,9 +26,12 @@ const EXP_NAME = {joy:'happy', sorrow:'sad', fun:'relaxed', blink_l:'blinkLeft',
    ===================================================================================== */
 // src: đường dẫn (mặc định kit/girl.vrm) hoặc ArrayBuffer. Trả về null nếu chưa có file.
 // opts.haTay: số độ hạ cánh tay (mặc định lấy ở kit/girl.json, không có thì HA_TAY)
+// opts.dungYen: 'chongCam' (mặc định: đứng thẳng chống cằm suy nghĩ) hoặc 'kaykit' (dáng đứng cũ); cũng đọc ở kit/girl.json
 export async function loadVRM(THREE, rig, src = KIT + 'girl.vrm', opts = {}){
   let buf = src;
-  if(opts.haTay == null){ try{ const r = await fetch(KIT + 'girl.json', {cache:'no-cache'}); if(r.ok){ const j = await r.json(); if(typeof j.haTay === 'number') opts = {...opts, haTay:j.haTay}; } }catch(e){} }
+  if(opts.haTay == null || opts.dungYen == null){ try{ const r = await fetch(KIT + 'girl.json', {cache:'no-cache'}); if(r.ok){ const j = await r.json();
+    if(opts.haTay == null && typeof j.haTay === 'number') opts = {...opts, haTay:j.haTay};
+    if(opts.dungYen == null && typeof j.dungYen === 'string') opts = {...opts, dungYen:j.dungYen}; } }catch(e){} }
   if(typeof src === 'string'){ const r = await fetch(src, {cache:'no-cache'}); if(!r.ok) return null; buf = await r.arrayBuffer(); }
   const gltf = await new GLTFLoader().parseAsync(buf, KIT);
   return buildTemplate(THREE, rig, gltf, opts);
@@ -135,9 +138,11 @@ function buildTemplate(THREE, rig, gltf, opts = {}){
   // ---- chuyển 14 động tác KayKit sang khung VRM (nướng sẵn); chỗ cầm gậy theo bàn tay KayKit ----
   const haTay = Math.max(0, Math.min(60, opts.haTay ?? HA_TAY));
   const clips = retarget(THREE, rig, root, HB, [['handslotr', slot]], haTay*Math.PI/180);
+  // đứng yên: đứng thẳng, tay phải chống cằm suy nghĩ (opts.dungYen = 'kaykit' để giữ dáng đứng cũ)
+  if(opts.dungYen !== 'kaykit' && HB.rightLowerArm && HB.rightHand && HB.leftLowerArm && HB.leftHand){ clips.idleK = clips.idle; clips.idle = thinkPose(THREE, root, HB, clips.idle); }
 
   root.updateMatrixWorld(true);
-  return {root, HB, EXPS, SPR, COL, clips, outlines, slot, rig, haTay, tris:countTris(scene), v:v1 ? 1 : 0, meta:v1?.meta || v0?.meta || {}};
+  return {root, HB, EXPS, SPR, COL, clips, outlines, slot, rig, haTay, dungYen:opts.dungYen === 'kaykit' ? 'kaykit' : 'chongCam', tris:countTris(scene), v:v1 ? 1 : 0, meta:v1?.meta || v0?.meta || {}};
 }
 
 function countTris(o){ let n = 0; o.traverse(m=>{ if(m.isMesh && !m.userData.olOf){ const g = m.geometry; n += (g.index ? g.index.count : g.attributes.position.count)/3; } }); return n; }
@@ -214,6 +219,89 @@ function retarget(THREE, rig, root, HB, extra = [], armDown = HA_TAY*Math.PI/180
 }
 
 /* =====================================================================================
+   DÁNG ĐỨNG YÊN "CHỐNG CẰM SUY NGHĨ": đứng thẳng, tay phải nắm hờ đỡ cằm, tay trái vắt ngang bụng đỡ khuỷu tay phải.
+   Tính bằng tay (IK hai đốt) trên khung VRM ở tư thế chữ T; thở nhẹ và nghiêng đầu chậm, lặp lại mỗi 4 giây.
+   ===================================================================================== */
+function thinkPose(THREE, root, HB, base){
+  const D = 4, N = 48, Q = ()=> new THREE.Quaternion(), V = (x, y, z)=> new THREE.Vector3(x, y, z), wp = o=> o.getWorldPosition(V(0, 0, 0));
+  // xương sẽ ghi động tác: mọi xương động tác đứng cũ có + ngón tay + cổ
+  const FING = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'], JT = ['Metacarpal', 'Proximal', 'Intermediate', 'Distal'];
+  const names = new Set(base.tracks.filter(t=> t.name.endsWith('.quaternion')).map(t=> t.name.slice(0, -11)));
+  const bones = []; root.traverse(o=>{ if(names.has(o.name)) bones.push(o); });
+  for(const s of ['left', 'right']) for(const f of FING) for(const j of JT){ const o = HB[s + f + j]; if(o && !bones.includes(o)) bones.push(o); }
+  if(HB.neck && !bones.includes(HB.neck)) bones.push(HB.neck);
+  const restQ = new Map(bones.map(o=> [o, o.quaternion.clone()])), hipsP = HB.hips.position.clone();
+  const reset = ()=>{ for(const [o, q] of restQ) o.quaternion.copy(q); HB.hips.position.copy(hipsP); root.updateMatrixWorld(true); };
+  reset();
+  // khung "chữ T" lúc nghỉ (toạ độ thế giới của nhân vật: +x bên trái bé, +y lên, +z phía trước mặt)
+  const rw = new Map(bones.map(o=> [o, o.getWorldQuaternion(Q())]));
+  const rd = new Map(), dirOf = (o, c)=> wp(c).sub(wp(o)).normalize();
+  for(const s of ['left', 'right']){ const fc = HB[s + 'MiddleProximal'] || HB[s + 'IndexProximal'];
+    rd.set(HB[s + 'UpperArm'], dirOf(HB[s + 'UpperArm'], HB[s + 'LowerArm'])); rd.set(HB[s + 'LowerArm'], dirOf(HB[s + 'LowerArm'], HB[s + 'Hand'])); if(fc) rd.set(HB[s + 'Hand'], dirOf(HB[s + 'Hand'], fc)); }
+  const L1 = wp(HB.rightUpperArm).distanceTo(wp(HB.rightLowerArm)), L2 = wp(HB.rightLowerArm).distanceTo(wp(HB.rightHand));
+  const H = wp(HB.head), sc = (H.y - wp(HB.hips).y)/0.733;           // tỉ lệ so với bé chuẩn (đầu cách hông 0,733)
+  const chinL = V(0, -0.06*sc, 0.135*sc);                               // cằm, tính từ gốc đầu (đo trên mô hình)
+  // quay một xương để trục dọc (tới xương con) trỏ theo dir, mặt "lòng bàn tay" (lúc chữ T úp xuống -y) hướng theo nor
+  const basis = (d, n)=>{ const x = d.clone().normalize(), y = n.clone().sub(x.clone().multiplyScalar(n.dot(x))).normalize(), z = x.clone().cross(y); return new THREE.Matrix4().makeBasis(x, y, z); };
+  function aim(o, child, dir, nor){
+    const d0 = rd.get(o);
+    const R = Q().setFromRotationMatrix(basis(dir, nor).multiply(basis(d0, V(0, -1, 0)).invert()));
+    const w = R.multiply(rw.get(o)), pq = o.parent.getWorldQuaternion(Q());
+    o.quaternion.copy(pq.invert().multiply(w)).normalize(); o.updateMatrixWorld(true);
+  }
+  // xoay thêm quanh trục thế giới
+  function turn(o, axis, a){ const w = Q().setFromAxisAngle(axis, a).multiply(o.getWorldQuaternion(Q())), pq = o.parent.getWorldQuaternion(Q()); o.quaternion.copy(pq.invert().multiply(w)).normalize(); o.updateMatrixWorld(true); }
+  // khuỷu tay: điểm trên vòng tròn hai đốt gần chỗ mong muốn nhất
+  function elbow(S, W, hint){
+    const u = W.clone().sub(S); let d = u.length(); u.normalize(); d = Math.min(d, (L1 + L2)*0.999);
+    const a = (L1*L1 - L2*L2 + d*d)/(2*d), r = Math.sqrt(Math.max(0, L1*L1 - a*a)), C = S.clone().addScaledVector(u, a);
+    const p = hint.clone().sub(C); p.addScaledVector(u, -p.dot(u)); return C.addScaledVector(p.normalize(), r);
+  }
+  // cong ngón: quanh trục "gập" của bàn tay lúc chữ T (tay phải quanh +z, tay trái quanh -z), ngón cái gập ít và quanh trục khác
+  function curl(side, deg, thumb){
+    const sx = side === 'left' ? -1 : 1;
+    for(const f of FING) JT.forEach((j, i)=>{ const o = HB[side + f + j]; if(!o) return;
+      const thumbJ = f === 'Thumb', a = (thumbJ ? thumb*(i ? 1 : 0.5) : deg*(i === 1 ? 1 : i === 2 ? 1.1 : i === 3 ? 0.8 : 0))*Math.PI/180;
+      if(!a) return; const ax = (thumbJ ? V(0.3*sx, -1, 0.6) : V(0, 0, sx)).normalize();
+      const w = Q().setFromAxisAngle(ax, a).multiply(rw.get(o));   // gập trong khung chữ T của bàn tay…
+      const hw = rw.get(HB[side + 'Hand']), cur = HB[side + 'Hand'].getWorldQuaternion(Q());
+      const ww = cur.multiply(hw.clone().invert()).multiply(w);    // …rồi theo bàn tay đã xoay
+      o.quaternion.copy(o.parent.getWorldQuaternion(Q()).invert().multiply(ww)).normalize(); o.updateMatrixWorld(true); });
+  }
+  const times = [], vals = new Map(bones.map(o=> [o, []]));
+  for(let f = 0; f <= N; f++){ const t = f/N*D, ph = t/D*Math.PI*2; times.push(t);
+    reset();
+    // thở: ngực nhô nhẹ; đầu nghiêng về phía tay chống, cúi nhẹ, đung đưa chậm
+    turn(HB.chest, V(1, 0, 0), (-1.2 + 0.8*Math.sin(ph))*Math.PI/180);
+    turn(HB.head, V(0, 0, 1), (8 + 2.5*Math.sin(ph + 0.8))*Math.PI/180);
+    turn(HB.head, V(1, 0, 0), (5 + 1.2*Math.sin(ph*2))*Math.PI/180);
+    turn(HB.head, V(0, 1, 0), (-6 + 2*Math.sin(ph + 2))*Math.PI/180);
+    // tay phải: cổ tay ngay dưới cằm, khuỷu tay chống trước ngực
+    const chin = chinL.clone().applyQuaternion(HB.head.getWorldQuaternion(Q()).multiply(rw.get(HB.head).clone().invert())).add(wp(HB.head));
+    const Wr = chin.clone().add(V(-0.02*sc, -0.085*sc, 0.045*sc)), Sr = wp(HB.rightUpperArm);
+    const Er = elbow(Sr, Wr, V(-0.1*sc, H.y - 0.4*sc, H.z + 0.34*sc));
+    aim(HB.rightUpperArm, HB.rightLowerArm, Er.clone().sub(Sr), V(1, 0, 0.2));
+    aim(HB.rightLowerArm, HB.rightHand, Wr.clone().sub(Er), V(0.6, 0, -1));
+    const rf = HB.rightMiddleProximal || HB.rightIndexProximal;
+    if(rf) aim(HB.rightHand, rf, V(0.05, 1, 0.35), V(0.2, 0.3, -1));
+    curl('right', 80, 35);
+    // tay trái: vắt ngang bụng, lòng bàn tay ngửa đỡ dưới khuỷu tay phải
+    const Sl = wp(HB.leftUpperArm), Wl = Er.clone().add(V(0.15*sc, -0.06*sc, 0.04*sc));
+    const El = elbow(Sl, Wl, V(0.22*sc, H.y - 0.52*sc, H.z + 0.22*sc));
+    aim(HB.leftUpperArm, HB.leftLowerArm, El.clone().sub(Sl), V(-1, 0, 0.3));
+    aim(HB.leftLowerArm, HB.leftHand, Wl.clone().sub(El), V(0, -1, 0));
+    const lf = HB.leftMiddleProximal || HB.leftIndexProximal;
+    if(lf) aim(HB.leftHand, lf, Wl.clone().sub(El).add(V(0, 0.15, 0)), V(0, -1, 0));
+    curl("left", 45, 15);
+    for(const o of bones){ const arr = vals.get(o), q = o.quaternion, L = arr.length; if(L >= 4 && arr[L - 4]*q.x + arr[L - 3]*q.y + arr[L - 2]*q.z + arr[L - 1]*q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); arr.push(q.x, q.y, q.z, q.w); }
+  }
+  reset();
+  const tr = bones.map(o=> new THREE.QuaternionKeyframeTrack(o.name + '.quaternion', times, vals.get(o)));
+  tr.push(new THREE.VectorKeyframeTrack(HB.hips.name + '.position', [0, D], [...hipsP.toArray(), ...hipsP.toArray()]));
+  return new THREE.AnimationClip('idle', D, tr);
+}
+
+/* =====================================================================================
    TẠO MỘT BÉ GÁI (bản sao của mẫu) — cùng cách điều khiển như hero3d.js
    ===================================================================================== */
 export function createGirlVRM(THREE, T, opts = {}){
@@ -250,9 +338,10 @@ export function createGirlVRM(THREE, T, opts = {}){
   /* ---------------- ĐỘNG TÁC ---------------- */
   const CL = T.clips, mixer = new THREE.AnimationMixer(object), A = {};
   const TS = {attack1:2.0, attack2:2.0, attack3:1.65, skill:1.0, hurt:1.6, die:1.2, revive:1.7, victory:1.1};
-  const LOOP = ['idle', 'idle2', 'run', 'walk', 'think'], IDLE = opts.idle || 'idle';
+  const LOOP = ['idle', 'idleK', 'idle2', 'run', 'walk', 'think'], IDLE = opts.idle || 'idle', IDK = A_ => CL.idleK && IDLE === 'idle' ? 'idleK' : null;
   Object.keys(CL).forEach(k=>{ const a = A[k] = mixer.clipAction(CL[k]); if(!LOOP.includes(k)){ a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } a.timeScale = TS[k] || 1; a.enabled = true; a.setEffectiveWeight(0); a.play(); a.paused = true; });
-  [IDLE, 'run', 'walk'].forEach(k=> A[k].paused = false);
+  const IK = IDK(); [IDLE, 'run', 'walk', IK].filter(Boolean).forEach(k=> A[k].paused = false);
+  let holdS = 0;   // đang cầm gậy mà đứng yên thì về dáng đứng cũ (tay phải không chống cằm)
   const EVT = {attack1:[{t:0.43, ev:'hit', d:{combo:1, dmgScale:1}}], attack2:[{t:0.25, ev:'hit', d:{combo:2, dmgScale:1.15}}], attack3:[{t:0.6, ev:'hit', d:{combo:3, dmgScale:1.6}}], skill:[{t:0.5, ev:'impact', d:{}}]};
   const CB = {hit:[], impact:[], end:[]};
   let speed = 0, speedS = 0, cur = null, curW = 0, prev = null, prevW = 0, fired = new Set(), dead = false, thinking = false, queued = false, lastAtkEnd = -9, clock = 0;
@@ -349,10 +438,11 @@ export function createGirlVRM(THREE, T, opts = {}){
       if(prev){ prevW = Math.max(0, prevW - dt/0.18); if(prevW <= 0){ A[prev].setEffectiveWeight(0); A[prev].paused = true; prev = null; } }
       const act = (cur ? curW : 0) + (prev ? prevW : 0), base = Math.max(0, 1 - act);
       const mv = Math.min(1, speedS*2.5), rn = Math.max(0, Math.min(1, (speedS - 0.3)/0.35));
-      A[IDLE].setEffectiveWeight(base*(1 - mv)); A.walk.setEffectiveWeight(base*mv*(1 - rn)); A.run.setEffectiveWeight(base*mv*rn);
+      holdS += ((wpnHold && IK ? 1 : 0) - holdS)*Math.min(1, dt*8);
+      A[IDLE].setEffectiveWeight(base*(1 - mv)*(1 - holdS)); if(IK) A[IK].setEffectiveWeight(base*(1 - mv)*holdS); A.walk.setEffectiveWeight(base*mv*(1 - rn)); A.run.setEffectiveWeight(base*mv*rn);
       A.run.timeScale = 0.85 + speedS*0.35; A.walk.timeScale = 0.9 + speedS*0.8;
       if(cur) A[cur].setEffectiveWeight(curW); if(prev) A[prev].setEffectiveWeight(prevW);
-      Object.keys(A).forEach(k=>{ if(k !== cur && k !== prev && ![IDLE, 'run', 'walk'].includes(k)) A[k].setEffectiveWeight(0); });
+      Object.keys(A).forEach(k=>{ if(k !== cur && k !== prev && ![IDLE, IK, 'run', 'walk'].includes(k)) A[k].setEffectiveWeight(0); });
       if(wpnHold || (cur && /^(attack|skill)/.test(cur))) wpnLeft = 0.45; else wpnLeft = Math.max(0, wpnLeft - dt);
       wpnS += ((wpnLeft > 0 ? 1 : 0) - wpnS)*Math.min(1, dt*(wpnLeft > 0 ? 22 : 9)); wpn.visible = wpnS > 0.02; wpn.scale.setScalar(Math.max(0.001, wpnS));
       mixer.update(dt);
