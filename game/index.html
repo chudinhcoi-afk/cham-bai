@@ -354,8 +354,13 @@ body.lowq #paper,body.playing #paper{display:none}
 import * as THREE from 'three';
 import {createHero as create3DHero} from './hero.js';
 import {drawnHero, DRAWN_STYLES} from './drawn.js';
-// nhân vật tranh vẽ tay (drawn.js) cho kiểu đã có tranh; kiểu chưa có tranh vẫn dùng hình khối 3D
-const createHero = (T, o)=>{ const h = create3DHero(T, o); return DRAWN_STYLES.includes(o.style || 'boy') ? drawnHero(T, h, o.style || 'boy') : h; };
+import {loadRig, createGirl3D} from './hero3d.js';
+// bé gái: mô hình 3D có khung xương + động tác KayKit (CC0), tô theo tranh vẽ tay (hero3d.js)
+// nếu không tải được khung xương thì quay về tranh vẽ tay (drawn.js) như cũ
+const RIG = await loadRig(THREE).catch(e=>{ console.warn('hero3d: không tải được khung xương', e); return null; });
+const createHero = (T, o)=>{ const st = o.style || 'boy';
+  if(st === 'girl' && RIG) return createGirl3D(T, RIG, o);
+  const h = create3DHero(T, o); return DRAWN_STYLES.includes(st) ? drawnHero(T, h, st) : h; };
 import {createBoss, BOSS_PALETTES} from './boss.js';
 import {createMonster} from './monsters.js';
 const $ = id=> document.getElementById(id);
