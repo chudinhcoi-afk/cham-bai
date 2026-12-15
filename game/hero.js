@@ -6,13 +6,15 @@
 export function createHero(THREE, opts = {}){
   const D = Math.PI/180;
   const GIRL = opts.style === 'girl', ANI = {}; let api_texs = [];
-  const C = Object.assign(GIRL ? {skin:0xffe9da, hair:0x7a4630, coat:0xffa3cf, coat2:0xf78bc1, pants:0xffffff, boots:0xff5fa2, cape:0xfff6ee, hat:0xff4f9a, gold:0xffd36a, white:0xfff4fa, blade:0xffe27a, dark:0x3a1d2c, cheek:0xff8fb4, ribbon:0xff4f9a, iris:0xa04a8a}
-    : {skin:0xffd6b0, hair:0x3a2618, coat:0x2f6fe0, coat2:0x2457b8, pants:0x2a2f4a, boots:0x6b3f22, cape:0xd9363e, hat:0x2b2f6b, gold:0xf2c14e, white:0xf4f1e6, blade:0x9ff3ff, dark:0x15151c, cheek:0xff9a9a}, opts.colors || {});
+  const C = Object.assign(GIRL ? {skin:0xffe6d2, hair:0x8a5a42, coat:0xf4aaa4, coat2:0xe39391, pants:0xfaece0, boots:0x9a4e4c, cape:0xf8e4c6, hat:0xe58c82, gold:0xf2cb78, white:0xfff7ea, blade:0xffe27a, dark:0x4a2a26, cheek:0xffa59a, ribbon:0xdf8279, iris:0x8a5638}
+    : {skin:0xffdcc2, hair:0x8a5a3c, coat:0x6c76a6, coat2:0x5c6592, pants:0x494b66, boots:0x8e5a3a, cape:0xf4e3c2, scarf:0xd9694c, hat:0x5d6189, gold:0xdcb46c, white:0xf6ead2, blade:0xbff0ff, dark:0x3e2618, cheek:0xffa592}, opts.colors || {});
   if(opts.hairColor != null) C.hair = opts.hairColor;
   const HS = opts.hair || (GIRL ? 'g0' : 'b0'), HATON = GIRL || !opts.noHat;   // kiểu tóc, có đội mũ không
   const merge = opts.merge, mat = opts.material, glow = opts.glowMaterial, addOutline = opts.outline || (()=>{});
   const M4 = (x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0)=> new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
-  const Sp = (r, a = 14, b = 10)=> new THREE.SphereGeometry(r, a, b), Cy = (rt, rb, h, s = 12)=> new THREE.CylinderGeometry(rt, rb, h, s), Ca = (r, l, s = 10)=> new THREE.CapsuleGeometry(r, l, 4, s), Bx = (x, y, z)=> new THREE.BoxGeometry(x, y, z), Co = (r, h, s = 12)=> new THREE.ConeGeometry(r, h, s), To = (r, t, a = 8, b = 16)=> new THREE.TorusGeometry(r, t, a, b);
+  // độ mịn hình khối: 1 = đầy đủ; nhỏ hơn thì bớt đoạn chia (nhẹ hơn, dùng cho bạn cùng chơi và máy yếu)
+  const Q = Math.max(0.35, Math.min(1, opts.detail ?? 1)), q = (n, lo = 3)=> Math.max(Math.min(n, lo), Math.round(n*Q));
+  const Sp = (r, a = 14, b = 10)=> new THREE.SphereGeometry(r, q(a, 8), q(b, 6)), Cy = (rt, rb, h, s = 12)=> new THREE.CylinderGeometry(rt, rb, h, q(s, 8)), Ca = (r, l, s = 10)=> new THREE.CapsuleGeometry(r, l, Q < 0.8 ? 3 : 4, q(s, 8)), Bx = (x, y, z)=> new THREE.BoxGeometry(x, y, z), Co = (r, h, s = 12)=> new THREE.ConeGeometry(r, h, q(s, 6)), To = (r, t, a = 8, b = 16)=> new THREE.TorusGeometry(r, t, q(a, 6), q(b, 10));
 
   /* ---------------- KHUNG XƯƠNG ---------------- */
   const B = {};
@@ -63,7 +65,7 @@ export function createHero(THREE, opts = {}){
   const sm = new THREE.Mesh(merge([{g:Sp(0.45, 40, 30), m:M4(FC.x, FC.y, FC.z, 1.05, 0.97, 1), c:C.skin}]), soft); sm.castShadow = true; B.head.add(sm); meshes.push(sm); addOutline(sm, 0.022);
   // lọn tóc: ống cong thon dần về đầu nhọn, dẹt theo mặt da đầu
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _n = new THREE.Vector3();
-  function strand(pts, r0, flat = 0.45, seg = 16, ring = 10, pw = 0.85){
+  function strand(pts, r0, flat = 0.45, seg = 16, ring = 10, pw = 0.85){ seg = q(seg, 8); ring = q(ring, 6);
     const cv = new THREE.CatmullRomCurve3(pts.map(p=> new THREE.Vector3(...p))), P = [], I = [];
     for(let i = 0; i <= seg; i++){ const t = i/seg, c = cv.getPointAt(t), T = cv.getTangentAt(t); _n.copy(c).sub(FC).normalize(); _b.crossVectors(T, _n).normalize(); _n.crossVectors(_b, T).normalize();
       const w = r0*Math.pow(1 - t, pw)*(0.75 + 0.25*Math.sin(Math.min(1, t*4)*Math.PI/2)) + 0.002;
@@ -73,10 +75,10 @@ export function createHero(THREE, opts = {}){
   const surf = (a, e, r = 0.47)=> [FC.x + Math.sin(a*D)*Math.cos(e*D)*r*1.05, FC.y + Math.sin(e*D)*r*0.97, FC.z + Math.cos(a*D)*Math.cos(e*D)*r];
   const HL = new THREE.Color(C.hair).lerp(new THREE.Color(0xffe0c0), 0.38).getHex(), HD = new THREE.Color(C.hair).multiplyScalar(0.8).getHex();
   const hair = [
-    {g:new THREE.SphereGeometry(0.49, 44, 30, 0, Math.PI*2, 0, Math.PI*0.52), m:M4(0, 0.4, -0.06, 1.04, 1, 1, -0.4, 0, 0), c:C.hair},
+    {g:new THREE.SphereGeometry(0.49, q(44, 16), q(30, 10), 0, Math.PI*2, 0, Math.PI*0.52), m:M4(0, 0.4, -0.06, 1.04, 1, 1, -0.4, 0, 0), c:C.hair},
     {g:Sp(0.47, 40, 28), m:M4(0, 0.22, -0.2, 0.93, 1.1, 0.8), c:C.hair},
     // vầng sáng trên tóc (thiên thần)
-    {g:new THREE.SphereGeometry(0.496, 48, 3, Math.PI/2 - 1.0, 2.0, 0.55, 0.075), m:M4(0, 0.4, -0.06, 1.04, 1, 1, -0.4, 0, 0), c:HL}];
+    {g:new THREE.SphereGeometry(0.496, q(48, 16), 3, Math.PI/2 - 1.0, 2.0, 0.55, 0.075), m:M4(0, 0.4, -0.06, 1.04, 1, 1, -0.4, 0, 0), c:HL}];
   // mái: 9 lọn nhọn từ đỉnh đầu rủ xuống trán
   // mái bằng: các lọn dày, đuôi cắt gần ngang (hơi so le), rủ từ đỉnh đầu xuống trán
   for(let i = 0; i < 15; i++){ const a = -70 + i*10, s = Math.sign(a) || 1, L = 31 - Math.abs(a)*0.13 + (i % 3 === 1 ? 2.5 : 0);
@@ -92,6 +94,8 @@ export function createHero(THREE, opts = {}){
       {g:strand([[d*0.5, 0.6, -0.16], [d*0.7, 0.5, -0.24], [d*0.84, 0.22, -0.24], [d*0.82, -0.08, -0.2], [d*0.78, -0.34, -0.18], [d*0.8, -0.54, -0.16]], 0.1, 0.7, 26, 10, 0.9), c:HL},
       {g:Sp(0.11, 16, 12), m:M4(d*0.5, 0.6, -0.1, 1, 1, 0.9), c:C.hair},
       {g:Sp(0.1, 14, 10), m:M4(d*0.54, 0.7, -0.0, 1.5, 0.85, 0.5, 0, d*0.3, d*0.45), c:C.ribbon}, {g:Sp(0.1, 14, 10), m:M4(d*0.62, 0.53, 0.0, 1.5, 0.85, 0.5, 0, d*0.3, d*1.5), c:C.ribbon}, {g:Sp(0.05, 10, 8), m:M4(d*0.58, 0.62, 0.05), c:0xff7fb6}, {g:Bx(0.05, 0.26, 0.02), m:M4(d*0.62, 0.44, 0.06, 1, 1, 1, 0, 0, d*0.35), c:C.ribbon}, {g:Bx(0.05, 0.22, 0.02), m:M4(d*0.54, 0.46, 0.07, 1, 1, 1, 0, 0, -d*0.2), c:C.ribbon}); });
+  // bím hai bên buộc thấp ngang tai (như bản vẽ mẫu), rủ dài hơn
+  if(HS === 'g0'){ const lo = M4(0, -0.22, 0.02); tails.forEach(t=>{ t.m = t.m ? lo.clone().multiply(t.m) : lo.clone(); }); }
   // các kiểu khác: bob, đuôi ngựa, xõa dài, búi hai bên, búi cao
   if(HS === 'g1'){ tails.push({g:Sp(0.5, 32, 22), m:M4(0, 0.24, -0.1, 1.1, 0.92, 0.95), c:C.hair});
     for(let i = 0; i < 11; i++){ const a = 95 + i*17; tails.push({g:strand([surf(a, 30, 0.5), surf(a, -5, 0.53), surf(a + 3, -30, 0.5)], 0.12, 0.45, 14, 10, 0.6), c:i % 3 === 1 ? HD : C.hair}); } }
@@ -118,7 +122,7 @@ export function createHero(THREE, opts = {}){
     return {mesh:m, set(k){ if(!draws[k]) k = Object.keys(draws)[0]; if(!cache[k]) cache[k] = paint(draws[k].w, draws[k].h, draws[k].f); mat.map = cache[k]; mat.needsUpdate = true; m.visible = true; }}; }
   // ---------- MẮT: 512×256 phủ x∈[-0.3,0.3], y∈[0.17,0.49]; tâm mắt (115|397, 128); vẽ mắt bên phải, mắt trái lật gương
   const EG = shell(-0.36, 0.36, 0.11, 0.51, 28, 16), EOFF = new THREE.Vector3(0, -0.33, -0.43); EG.translate(EOFF.x, EOFF.y, EOFF.z);
-  const LASH = '#24101c', EX = [139, 373], EY = 146, EK = 1.36;
+  const LASH = '#3a1e18', EX = [139, 373], EY = 146, EK = 1.36;
   const both = f=> (x)=> EX.forEach((cx, i)=>{ x.save(); x.translate(cx, EY); x.scale(i ? EK : -EK, EK); f(x); x.restore(); });
   // mi: [đầu mắt y, điểm uốn y, đuôi mắt y]; gaze: lệch con ngươi; iris: tỉ lệ tròng
   function eyeOpen(o){ return x=>{ const li = o.li ?? -4, lc = o.lc ?? -96, lo = o.lo ?? -30, gy = o.gy || 0, gx = o.gx || 0, ir = o.ir || 1, lw = o.lw ?? 92;
@@ -127,14 +131,14 @@ export function createHero(THREE, opts = {}){
     x.fillStyle = '#fbf7fb'; x.fillRect(-80, -110, 160, 220);
     // tròng mắt tím nhiều lớp
     const ix = gx, iy = 8 + gy, rx = 47*ir, ry = 56*ir;
-    let g = x.createRadialGradient(ix, iy + 22*ir, 4, ix, iy, ry); g.addColorStop(0, '#e8c8ff'); g.addColorStop(0.3, '#a46ad8'); g.addColorStop(0.7, '#5a2a96'); g.addColorStop(1, '#22103e');
+    let g = x.createRadialGradient(ix, iy + 22*ir, 4, ix, iy, ry); g.addColorStop(0, '#f8e2bc'); g.addColorStop(0.3, '#c98f5e'); g.addColorStop(0.7, '#7c4a2c'); g.addColorStop(1, '#3a2014');
     x.fillStyle = g; x.beginPath(); x.ellipse(ix, iy, rx, ry, 0, 0, 7); x.fill();
-    for(let k = 0; k < 44; k++){ const a = k/44*Math.PI*2; x.strokeStyle = k % 2 ? 'rgba(255,255,255,.16)' : 'rgba(50,15,80,.22)'; x.lineWidth = 2; x.beginPath(); x.moveTo(ix + Math.cos(a)*rx*0.36, iy + Math.sin(a)*ry*0.36); x.lineTo(ix + Math.cos(a)*rx*0.92, iy + Math.sin(a)*ry*0.92); x.stroke(); }
-    x.strokeStyle = '#26103e'; x.lineWidth = 4.5; x.beginPath(); x.ellipse(ix, iy, rx, ry, 0, 0, 7); x.stroke();
-    x.fillStyle = '#170722'; x.beginPath(); x.ellipse(ix, iy + 2, 15*ir*(o.pup || 1), 19*ir*(o.pup || 1), 0, 0, 7); x.fill();
-    g = x.createRadialGradient(ix, iy + 34*ir, 2, ix, iy + 30*ir, 26*ir); g.addColorStop(0, 'rgba(255,235,255,.7)'); g.addColorStop(1, 'rgba(255,235,255,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(ix, iy + 28*ir, 34*ir, 22*ir, 0, 0, 7); x.fill();
+    for(let k = 0; k < 44; k++){ const a = k/44*Math.PI*2; x.strokeStyle = k % 2 ? 'rgba(255,255,255,.16)' : 'rgba(80,40,20,.22)'; x.lineWidth = 2; x.beginPath(); x.moveTo(ix + Math.cos(a)*rx*0.36, iy + Math.sin(a)*ry*0.36); x.lineTo(ix + Math.cos(a)*rx*0.92, iy + Math.sin(a)*ry*0.92); x.stroke(); }
+    x.strokeStyle = '#3e2014'; x.lineWidth = 4.5; x.beginPath(); x.ellipse(ix, iy, rx, ry, 0, 0, 7); x.stroke();
+    x.fillStyle = '#26120a'; x.beginPath(); x.ellipse(ix, iy + 2, 15*ir*(o.pup || 1), 19*ir*(o.pup || 1), 0, 0, 7); x.fill();
+    g = x.createRadialGradient(ix, iy + 34*ir, 2, ix, iy + 30*ir, 26*ir); g.addColorStop(0, 'rgba(255,240,215,.7)'); g.addColorStop(1, 'rgba(255,240,215,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(ix, iy + 28*ir, 34*ir, 22*ir, 0, 0, 7); x.fill();
     // bóng mí trên đổ xuống
-    g = x.createLinearGradient(0, lc*0.5 - 10, 0, lc*0.5 + 46); g.addColorStop(0, 'rgba(40,12,55,.62)'); g.addColorStop(1, 'rgba(40,12,55,0)'); x.fillStyle = g; x.fillRect(-80, -110, 160, lc*0.5 + 160);
+    g = x.createLinearGradient(0, lc*0.5 - 10, 0, lc*0.5 + 46); g.addColorStop(0, 'rgba(60,28,18,.55)'); g.addColorStop(1, 'rgba(60,28,18,0)'); x.fillStyle = g; x.fillRect(-80, -110, 160, lc*0.5 + 160);
     // điểm sáng
     x.fillStyle = '#ffffff'; x.beginPath(); x.ellipse(ix - 14, iy - 22*ir, 13, 17, -0.5, 0, 7); x.fill(); x.beginPath(); x.arc(ix + 17, iy + 26*ir, 6, 0, 7); x.fill(); x.beginPath(); x.arc(ix + 21, iy - 12*ir, 3, 0, 7); x.fill();
     if(o.tear){ x.fillStyle = 'rgba(200,235,255,.55)'; x.beginPath(); x.ellipse(0, lw - 12, 62, 16, 0, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(-20, lw - 18, 4, 0, 7); x.arc(14, lw - 16, 3, 0, 7); x.fill(); }
@@ -223,15 +227,14 @@ export function createHero(THREE, opts = {}){
     EYES.normal.scale.setScalar(e[5] || 1); browL.position.y = browR.position.y = BY + e[2]; browL.rotation.z = -0.15 + e[3]; browR.rotation.z = 0.15 - e[3]; sweat.visible = !!e[4]; }
   showEmo('neutral');
   if(!GIRL){
-  // mũ học giả: vành, dải vàng, chóp gập, huy hiệu π (bỏ mũ được để khoe kiểu tóc)
-  if(HATON) skin('hat', [
-    {g:Cy(0.66, 0.66, 0.06, 20), m:M4(0, 0, 0), c:C.hat}, {g:Cy(0.42, 0.46, 0.14, 18), m:M4(0, 0.09, 0), c:C.gold}, {g:Co(0.44, 0.5, 18), m:M4(0, 0.4, 0), c:C.hat},
-    {g:Bx(0.035, 0.12, 0.03), m:M4(-0.05, 0.1, 0.45), c:C.hat}, {g:Bx(0.035, 0.12, 0.03), m:M4(0.05, 0.1, 0.45), c:C.hat}, {g:Bx(0.17, 0.03, 0.03), m:M4(0, 0.16, 0.45), c:C.hat}]);
-  if(HATON) skin('hatTip', [{g:Co(0.22, 0.42, 12), m:M4(0, 0.16, 0), c:C.hat}, {g:Sp(0.07, 8, 6), m:M4(0, 0.38, 0), c:C.gold}]);
+  // mũ nồi mềm có lưỡi trai nhỏ (theo bản vẽ mẫu), nút trên đỉnh; bỏ mũ được để khoe kiểu tóc
+  if(HATON){ const HB = new THREE.Color(C.hat).multiplyScalar(0.82).getHex();
+    skin('hat', [{g:Sp(0.6, 26, 16), m:M4(0, 0.02, -0.04, 1, 0.42, 1, -0.14, 0, 0.05), c:C.hat}, {g:Cy(0.47, 0.49, 0.09, 26), m:M4(0, -0.07, 0), c:HB},
+      {g:Sp(0.3, 18, 8), m:M4(0, -0.08, 0.4, 1.05, 0.14, 0.62, -0.12, 0, 0), c:C.hat}, {g:Sp(0.055, 10, 8), m:M4(0, 0.25, -0.08), c:HB}]); }
   // thân: áo khoác có cổ, khăn quàng, nút vàng, dây đeo chéo
   skin('chest', [
     {g:Cy(0.34, 0.38, 0.46, 14), m:M4(0, 0, 0), c:C.coat}, {g:Sp(0.34, 14, 8), m:M4(0, 0.2, 0, 1, 0.45, 0.9), c:C.coat},
-    {g:To(0.26, 0.09, 8, 18), m:M4(0, 0.25, 0, 1, 1, 1, Math.PI/2, 0, 0), c:C.cape},
+    {g:To(0.26, 0.09, 8, 18), m:M4(0, 0.25, 0, 1, 1, 1, Math.PI/2, 0, 0), c:C.scarf ?? C.cape},
     {g:Sp(0.04, 6, 4), m:M4(0, 0.08, 0.36), c:C.gold}, {g:Sp(0.04, 6, 4), m:M4(0, -0.08, 0.37), c:C.gold},
     {g:Bx(0.1, 0.62, 0.05), m:M4(0.02, -0.02, 0.3, 1, 1, 1, 0, 0, 0.75), c:C.boots}, {g:Bx(0.1, 0.62, 0.05), m:M4(0.02, -0.02, -0.33, 1, 1, 1, 0, 0, 0.75), c:C.boots}]);
   skin('spine', [{g:Cy(0.36, 0.37, 0.22, 14), m:M4(0, 0, 0), c:C.coat2}, {g:Cy(0.385, 0.385, 0.09, 14), m:M4(0, -0.08, 0), c:C.boots}, {g:Bx(0.13, 0.11, 0.05), m:M4(0, -0.08, 0.38), c:C.gold}]);
@@ -256,8 +259,8 @@ export function createHero(THREE, opts = {}){
   skin('cape1', [{g:Bx(0.66, 0.38, 0.05), m:M4(0, -0.18, 0), c:C.cape}]);
   skin('cape2', [{g:Bx(0.7, 0.38, 0.05), m:M4(0, -0.18, 0), c:C.cape}]);
   skin('cape3', [{g:Bx(0.74, 0.3, 0.05), m:M4(0, -0.14, 0), c:C.cape}, {g:Co(0.12, 0.16, 3), m:M4(-0.25, -0.34, 0, 1, 1, 0.3, Math.PI, 0, 0), c:C.cape}, {g:Co(0.12, 0.16, 3), m:M4(0, -0.34, 0, 1, 1, 0.3, Math.PI, 0, 0), c:C.cape}, {g:Co(0.12, 0.16, 3), m:M4(0.25, -0.34, 0, 1, 1, 0.3, Math.PI, 0, 0), c:C.cape}]);
-  skin('scarf1', [{g:Bx(0.15, 0.3, 0.04), m:M4(0, -0.14, 0), c:C.cape}]);
-  skin('scarf2', [{g:Bx(0.15, 0.26, 0.04), m:M4(0, -0.12, 0), c:C.cape}, {g:Bx(0.16, 0.04, 0.05), m:M4(0, -0.24, 0), c:C.gold}]);
+  skin('scarf1', [{g:Bx(0.15, 0.3, 0.04), m:M4(0, -0.14, 0), c:C.scarf ?? C.cape}]);
+  skin('scarf2', [{g:Bx(0.15, 0.26, 0.04), m:M4(0, -0.12, 0), c:C.scarf ?? C.cape}]);
   } else {
   // nơ lớn trên đỉnh đầu (xương mũ) + 2 dải nơ đung đưa (xương chóp mũ)
   B.hat.position.set(0, 0.72, -0.14); B.hatTip.position.set(0, -0.03, -0.04);
@@ -266,7 +269,7 @@ export function createHero(THREE, opts = {}){
   skin('hatTip', [{g:Bx(0.07, 0.3, 0.03), m:M4(0.06, -0.15, -0.02, 1, 1, 1, 0, 0, 0.25), c:C.ribbon}, {g:Bx(0.07, 0.28, 0.03), m:M4(-0.06, -0.14, -0.02, 1, 1, 1, 0, 0, -0.25), c:C.ribbon}]);
   // ---- trang phục nét vector: mặt cong trơn nhiều đoạn, mảng màu phẳng, viền rõ; không còn áo choàng ----
   // bề mặt xoay quanh trục đứng: R(t, a) bán kính, Y(t, a) độ cao (t: 0 trên → 1 dưới), nối mép đường may cho bóng mượt
-  function revolve(R, Y, sa = 56, st = 12){
+  function revolve(R, Y, sa = 56, st = 12){ sa = q(sa, Math.round(sa*0.75)); st = q(st, 2);
     const pos = [], idx = [];
     for(let j = 0; j <= st; j++){ const t = j/st; for(let i = 0; i <= sa; i++){ const a = i/sa*Math.PI*2, r = R(t, a); pos.push(Math.sin(a)*r, Y(t, a), Math.cos(a)*r); } }
     for(let j = 0; j < st; j++) for(let i = 0; i < sa; i++){ const p = j*(sa + 1) + i, q = p + sa + 1; idx.push(p, q, p + 1, q, q + 1, p + 1); }
@@ -274,7 +277,7 @@ export function createHero(THREE, opts = {}){
     const n = g.attributes.normal; for(let j = 0; j <= st; j++){ const p = j*(sa + 1), q = p + sa; const x = n.getX(p) + n.getX(q), y = n.getY(p) + n.getY(q), z = n.getZ(p) + n.getZ(q), l = Math.hypot(x, y, z) || 1; n.setXYZ(p, x/l, y/l, z/l); n.setXYZ(q, x/l, y/l, z/l); }
     return g; }
   // nơ vẽ bằng đường cong Bézier rồi ép dày (2 cánh, 2 đuôi, nút giữa); ry = π để quay ra sau lưng
-  const EXT = {depth:0.024, bevelEnabled:true, bevelSize:0.011, bevelThickness:0.011, bevelSegments:2, curveSegments:10};
+  const EXT = {depth:0.024, bevelEnabled:true, bevelSize:0.011, bevelThickness:0.011, bevelSegments:2, curveSegments:q(10, 5)};
   const lobeG = ()=>{ const sh = new THREE.Shape(); sh.moveTo(0, 0.026); sh.bezierCurveTo(0.05, 0.095, 0.155, 0.085, 0.155, 0); sh.bezierCurveTo(0.155, -0.085, 0.05, -0.095, 0, -0.026); sh.closePath();
     const g = new THREE.ExtrudeGeometry(sh, EXT); g.translate(0, 0, -0.012); return g; };
   const tailG = ()=>{ const sh = new THREE.Shape(); sh.moveTo(-0.018, 0); sh.lineTo(0.022, 0); sh.bezierCurveTo(0.04, -0.06, 0.06, -0.11, 0.072, -0.17); sh.lineTo(0.047, -0.148); sh.lineTo(0.024, -0.178); sh.bezierCurveTo(0.016, -0.11, 0.002, -0.055, -0.018, 0); sh.closePath();
@@ -285,21 +288,21 @@ export function createHero(THREE, opts = {}){
   // thân áo: đường viền tiện tròn từ eo lên vai
   const bodice = [[0.302, -0.24], [0.306, -0.12], [0.322, 0.04], [0.33, 0.14], [0.305, 0.23], [0.24, 0.3], [0.13, 0.345], [0.001, 0.36]].map(([x, y])=> new THREE.Vector2(x, y));
   skin('chest', [
-    {g:new THREE.LatheGeometry(bodice, 40), m:M4(0, 0, 0, 1, 1, 0.92), c:C.coat},
+    {g:new THREE.LatheGeometry(bodice, q(40, 20)), m:M4(0, 0, 0, 1, 1, 0.92), c:C.coat},
     // cổ áo Peter Pan bo tròn
     ...[-1, 1].map(d=> ({g:Sp(0.13, 22, 12), m:M4(d*0.12, 0.2, 0.24, 1.25, 0.5, 0.55, 0.35, 0, -d*0.35), c:C.white})),
     ...bow(0, 0.1, 0.318, 0.8, C.ribbon),
     {g:Cy(0.026, 0.026, 0.014, 20), m:M4(0, -0.05, 0.302, 1, 1, 1, Math.PI/2, 0, 0), c:C.white}, {g:Cy(0.026, 0.026, 0.014, 20), m:M4(0, -0.15, 0.297, 1, 1, 1, Math.PI/2, 0, 0), c:C.white}]);
   // eo: đai lưng (màu theo ô Áo choàng trong Trang bị) + nơ lớn sau lưng
   skin('spine', [{g:Cy(0.305, 0.31, 0.22, 40), m:M4(0, 0, 0, 1, 1, 0.94), c:C.coat}, {g:Cy(0.322, 0.322, 0.085, 40), m:M4(0, -0.07, 0, 1, 1, 0.94), c:C.cape},
-    ...bow(0, -0.065, -0.315, 0.95, C.cape, Math.PI, false)]);
+    ...bow(0, -0.06, -0.318, 1.6, C.cape, Math.PI)]);   // nơ to sau lưng có hai dải buông (theo bản vẽ mẫu)
   // chân váy chuông: loe dần, 8 nếp mềm, một đường viền trắng gần gấu, váy lót trắng mép vỏ sò ló ra dưới gấu
   const skR = t=> 0.31 + 0.47*(0.5*t + 0.5*t*t), skW = (t, a)=> 1 + 0.055*Math.pow(t, 1.6)*Math.cos(8*a), skY = t=> 0.13 - 0.6*t;
   skin('hips', [
     {g:revolve((t, a)=> skR(t)*skW(t, a), t=> skY(t)), c:C.coat},
     {g:revolve((u, a)=>{ const t = 0.83 + 0.07*u; return skR(t)*skW(t, a)*1.012 + 0.004; }, u=> skY(0.83 + 0.07*u), 56, 2), c:C.white},
     {g:revolve((t)=> 0.6 + 0.17*t, (t, a)=> -0.36 - 0.2*t - 0.042*Math.pow(t, 6)*Math.abs(Math.sin(8*a)), 64, 6), c:C.white},
-    {g:new THREE.CircleGeometry(0.74, 40), m:M4(0, -0.47, 0, 1, 1, 1, Math.PI/2, 0, 0), c:C.coat2}]);
+    {g:new THREE.CircleGeometry(0.74, q(40, 20)), m:M4(0, -0.47, 0, 1, 1, 1, Math.PI/2, 0, 0), c:C.coat2}]);
   // chân: tất trắng, giày búp bê có quai
   ['L', 'R'].forEach(s=>{
     skin('thigh' + s, [{g:Ca(0.1, 0.24, 16), m:M4(0, -0.2, 0), c:C.skin}]);
