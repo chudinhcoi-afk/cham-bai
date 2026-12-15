@@ -4,3 +4,6 @@
   lấy từ **KayKit – Adventurers Character Pack 1.0** của Kay Lousberg (kaylousberg.com), giấy phép **CC0 1.0** (dùng tự do, không bắt buộc ghi công).
   Chỉ lấy khung xương và động tác; hình dáng nhân vật do game tự dựng.
 - `girl_face.webp`, `girl_face_joy.webp`: mặt cắt từ tranh vẽ tay của game (game-concept), dán lên mặt nhân vật 3D.
+- `girl.vrm` (chưa có): bé gái nặn bằng **VRoid Studio**, xuất ra file VRM (0.x hoặc 1.0). Có file này thì game dùng bé gái VRoid (vrm.js),
+  tự gắn 14 động tác ở trên, tô toon, viền, biểu cảm và tóc đung đưa; không có thì dùng bé gái hero3d.js như cũ. Thêm `?vrm=0` vào địa chỉ game để xem bản cũ.
+  Nên xuất nhẹ: khoảng 20 nghìn tam giác trở xuống, ảnh gộp 1024, file dưới 6 MB.
