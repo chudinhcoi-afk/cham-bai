@@ -41,7 +41,8 @@ function faceTex(THREE){
 
 export function createGirl3D(THREE, rig, opts = {}){
   const D = Math.PI/180, V = (x, y, z)=> new THREE.Vector3(x, y, z);
-  const C = Object.assign({coat:0xf7a99a, coat2:0xe9907f, hat:0xe4907f, boots:0xe6877d, cape:0xfde6cb, blade:0xffe27a}, opts.colors || {});
+  // váy, nơ, đai giữ đúng màu tranh vẽ; màu trang bị chỉ đổi giày và ngôi sao đũa phép (không làm áo đỏ sẫm, nơ xanh như trước)
+  const OC = opts.colors || {}, C = {coat:0xf7a99a, coat2:0xe9907f, hat:0xe4907f, cape:0xfde6cb, boots:OC.boots ?? 0xe6877d, blade:OC.blade ?? 0xffe27a};
   const HAIR = opts.hairColor ?? 0x8e5c45, HD = new THREE.Color(HAIR).multiplyScalar(0.78).getHex(), HL = new THREE.Color(HAIR).lerp(new THREE.Color(0xffe0c0), 0.3).getHex();
   const SKIN = 0xfde2c9, WHITE = 0xfdeedb, TIGHTS = 0xfbeee2, RED = 0xa84b48, CHEEK = 0xf7b8a8;
   const merge = opts.merge, mat = opts.material, glow = opts.glowMaterial, addOutline = opts.outline || (()=>{});
@@ -60,7 +61,7 @@ export function createGirl3D(THREE, rig, opts = {}){
 
   /* ---------------- HÌNH KHỐI: dựng ở tư thế chữ T (toạ độ thân người), gắn cứng vào xương ---------------- */
   const meshes = [];
-  function put(bone, parts, m = mat, ol = 0.012, pre = null){
+  function put(bone, parts, m = mat, ol = 0.02, pre = null){
     parts.forEach(p=>{ p.m = INV[bone].clone().multiply(pre ? pre.clone().multiply(p.m || new THREE.Matrix4()) : (p.m || new THREE.Matrix4())); });
     const mesh = new THREE.Mesh(merge(parts), m); mesh.castShadow = true; B[bone].add(mesh); meshes.push(mesh); if(ol) addOutline(mesh, ol); return mesh; }
   const Sp = (a = 20, b = 14)=> new THREE.SphereGeometry(1, q(a), q(b));
@@ -135,9 +136,10 @@ export function createGirl3D(THREE, rig, opts = {}){
     ell([0, 1.44, -0.09], [0.205, 0.17, 0.14], HAIR),                                  // tóc gáy
     {g:new THREE.SphereGeometry(1, q(36), 3, Math.PI/2 - 0.9, 1.8, 0.62, 0.09), m:M4(TC, [TR.x*1.012, TR.y*1.012, TR.z*1.012], [-0.35, 0, 0]), c:HL}];   // vệt sáng trên tóc
   // mái: các lọn mảnh, đuôi so le, rủ xuống ngay trên mắt (mắt cao ~1.56)
-  const BANG = [[-56, 22], [-44, 14], [-33, 9], [-22, 5], [-12, 3], [-3, 8], [7, 2], [17, 4], [28, 8], [39, 13], [51, 19], [60, 25]];
+  // mái: lọn to bản, đầu lọn tròn mềm (không nhọn như gai), xếp sát nhau, rủ tới ngay trên mắt
+  const BANG = [[-58, 24], [-45, 15], [-31, 10], [-17, 8], [-5, 11], [7, 7], [20, 9], [34, 11], [47, 16], [59, 25]];
   BANG.forEach(([a, tip], i)=>{ const s = Math.sign(a) || 1;
-    hair.push({g:strand([sH(a*0.4, 84, 1.22), sH(a*0.75, 62, 1.21), sH(a*0.95, 38, 1.16), sH(a + s*3, tip + 15, 1.08), sH(a + s*5, tip + 6, 1.035)], 0.07, HC, 0.3, 1.1, 16, 9), c:i % 4 === 2 ? HD : HAIR}); });
+    hair.push({g:strand([sH(a*0.35, 84, 1.22), sH(a*0.72, 62, 1.21), sH(a*0.93, 40, 1.13), sH(a + s*2, tip + 16, 1.045), sH(a + s*3, tip + 8, 1.005)], 0.092, HC, 0.2, 0.32, 16, 10), c:i % 4 === 1 ? HD : HAIR}); });
   // vài lọn chảy sau đầu cho có nếp tóc
   for(let i = 0; i < 7; i++){ const a = 135 + i*15;
     hair.push({g:strand([sH(a, 58, 1.3), sH(a, 36, 1.34), sH(a, 5, 1.33), sH(a + 4, -30, 1.25)], 0.06, HC, 0.3, 1.0, 12, 7), c:i % 2 ? HD : HAIR}); }
@@ -145,7 +147,7 @@ export function createGirl3D(THREE, rig, opts = {}){
   [-1, 1].forEach(d=>{
     hair.push({g:strand([[d*0.16, 1.73, 0.08], [d*0.215, 1.6, 0.05], [d*0.222, 1.46, 0.035], [d*0.205, 1.36, 0.03], [d*0.18, 1.3, 0.025]], 0.05, V(0, 1.5, -0.05), 0.42, 0.7), c:HAIR},
       {g:strand([[d*0.18, 1.72, 0.04], [d*0.225, 1.58, 0.03], [d*0.225, 1.44, 0.02], [d*0.21, 1.33, 0.02]], 0.045, V(0, 1.5, -0.05), 0.45, 0.7), c:HD}); });
-  put('head', hair, mat, 0.008, HOFF);
+  put('head', hair, mat, 0.016, HOFF);
   // hai bím: mỗi bím một khớp riêng để đung đưa
   const TIE = [-1, 1].map(d=> V(d*0.232, 1.47, -0.075).applyMatrix4(HOFF));
   const tails = TIE.map((T, k)=>{ const d = k ? 1 : -1, piv = new THREE.Object3D(); piv.position.copy(T).applyMatrix4(INV.head); B.head.add(piv);
@@ -189,15 +191,17 @@ export function createGirl3D(THREE, rig, opts = {}){
   // ---- TAY: tay áo bồng viền kem, tay trần nhỏ ----
   ['l', 'r'].forEach(s=>{ const d = s === 'l' ? 1 : -1, S = J('upperarm' + s), E = J('lowerarm' + s), W = J('wrist' + s), dir = V().subVectors(E, S).normalize();
     put('upperarm' + s, [ell(V().copy(S).addScaledVector(dir, 0.03).add(V(0, 0.012, 0)), [0.085, 0.078, 0.074], C.coat, [0, 0, 0], 18, 12),
-      {g:new THREE.TorusGeometry(0.048, 0.015, 6, q(18)), m:M4(V().copy(S).addScaledVector(dir, 0.098), [1, 1, 1], [0, Math.PI/2, 0]), c:WHITE},
-      seg(V().copy(S).addScaledVector(dir, 0.09), E, 0.03, SKIN, 10)]);
-    put('lowerarm' + s, [seg(E, W, 0.028, SKIN, 10)]);
+      {g:new THREE.TorusGeometry(0.048, 0.015, 6, q(18)), m:M4(V().copy(S).addScaledVector(dir, 0.098), [1, 1, 1], [0, Math.PI/2, 0]), c:WHITE}]);
+    // tay trần: hai đoạn cùng bán kính, đổ bóng mềm, viền mảnh -> khuỷu tay liền, không lộ khớp tròn
+    put('upperarm' + s, [seg(V().copy(S).addScaledVector(dir, 0.09), E, 0.029, SKIN, 12)], soft, 0.01);
+    put('lowerarm' + s, [seg(E, W, 0.029, SKIN, 12)], soft, 0.01);
     put('wrist' + s, [ell(V().copy(W).add(V(d*0.035, 0, 0.004)), [0.045, 0.027, 0.036], SKIN, [0, 0, 0], 12, 8), ell(V().copy(W).add(V(d*0.02, 0.004, 0.032)), [0.018, 0.013, 0.014], SKIN, [0, -d*0.5, 0], 8, 6)], mat, 0.007); });
 
   // ---- CHÂN: tất trắng, giày búp bê đỏ có quai ----
   ['l', 'r'].forEach(s=>{ const H = J('upperleg' + s), K = J('lowerleg' + s), A = J('foot' + s);
-    put('upperleg' + s, [seg(H, K, 0.052, TIGHTS, 12)]);
-    put('lowerleg' + s, [seg(K, A, 0.044, TIGHTS, 12)]);
+    // chân: hai đoạn cùng bán kính, đổ bóng mềm -> đầu gối liền, không thành khớp búp bê gỗ
+    put('upperleg' + s, [seg(H, K, 0.047, TIGHTS, 14)], soft, 0.012);
+    put('lowerleg' + s, [seg(K, A, 0.046, TIGHTS, 14)], soft, 0.012);
     const sole = new THREE.Color(C.boots).multiplyScalar(0.7).getHex();
     put('foot' + s, [ell([A.x, 0.058, A.z + 0.05], [0.064, 0.054, 0.112], C.boots, [0, 0, 0], 16, 10), ell([A.x, 0.018, A.z + 0.05], [0.068, 0.018, 0.118], sole, [0, 0, 0], 14, 6),
       seg(V(A.x - 0.055, 0.095, A.z + 0.02), V(A.x + 0.055, 0.095, A.z + 0.02), 0.011, C.boots, 6), ell([A.x + (s === 'l' ? 0.05 : -0.05), 0.095, A.z + 0.025], [0.011, 0.011, 0.008], WHITE, [0, 0, 0], 6, 4)]); });
@@ -274,7 +278,7 @@ export function createGirl3D(THREE, rig, opts = {}){
       clock += dt; speedS += (speed - speedS)*Math.min(1, dt*10);
       emoteT = Math.max(0, emoteT - dt); showEmo(dead ? 'dead' : emoteT > 0 ? emoteName : thinking ? 'think' : mood);
       // chớp mắt mỗi 2–5 giây
-      blinkT -= dt; if(blinkT <= 0){ blinking = 0.12; blinkT = 2 + Math.random()*3; } blinking = Math.max(0, blinking - dt);
+      blinkT -= dt; if(blinkT <= 0){ blinking = 0.09; blinkT = 3.5 + Math.random()*3; } blinking = Math.max(0, blinking - dt);
       setFace(blinking > 0 && FACE_OF[shownEmo] === 'open' ? 'closed' : FACE_OF[shownEmo] || 'open');
       if(sweat.visible) sweat.position.y = SWY - ((clock*0.4) % 1)*0.1;
       if(cur){ const a = A[cur], dur = CL[cur].duration;
