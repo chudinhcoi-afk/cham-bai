@@ -147,6 +147,7 @@ function srcRig(THREE, rig){
 }
 
 // Chuyển động tác: với mỗi xương, lấy độ xoay (trong toạ độ thế giới) so với tư thế chữ T của KayKit, áp lên xương VRM ở tư thế chữ T của nó.
+const ARM_DOWN = 16*Math.PI/180;
 function retarget(THREE, rig, root, HB, extra = []){
   const {root:sr, B} = srcRig(THREE, rig);
   const pairs = [];
@@ -156,6 +157,10 @@ function retarget(THREE, rig, root, HB, extra = []){
   const Q = ()=> new THREE.Quaternion();
   const srcRest = new Map(pairs.map(p=> [p.s, p.s.getWorldQuaternion(Q())]));
   const tgtRest = new Map(pairs.map(p=> [p.t, p.t.getWorldQuaternion(Q())]));
+  // KayKit người tròn nên tay dang rộng; bé gái mảnh hơn nên hạ cả cánh tay xuống một chút (xoay quanh trục trước–sau)
+  for(const [side, sg] of [['leftUpperArm', -1], ['rightUpperArm', 1]]){ const ua = HB[side]; if(!ua) continue;
+    const r = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sg*ARM_DOWN);
+    ua.traverse(o=>{ if(tgtRest.has(o)) tgtRest.get(o).premultiply(r); }); }
   const tByObj = new Map(pairs.map(p=> [p.t, p]));
   // thứ tự cha trước con trong khung VRM, kèm xương không gắn động tác nằm giữa (cổ, vai…)
   const order = []; HB.hips.traverse(o=>{ if(!o.isMesh && o.isObject3D) order.push(o); });
