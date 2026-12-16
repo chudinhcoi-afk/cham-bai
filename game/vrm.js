@@ -26,12 +26,14 @@ const EXP_NAME = {joy:'happy', sorrow:'sad', fun:'relaxed', blink_l:'blinkLeft',
    ===================================================================================== */
 // src: đường dẫn (mặc định kit/girl.vrm) hoặc ArrayBuffer. Trả về null nếu chưa có file.
 // opts.haTay: số độ hạ cánh tay (mặc định lấy ở kit/girl.json, không có thì HA_TAY)
-// opts.dungYen: 'chongCam' (mặc định: đứng thẳng chống cằm suy nghĩ) hoặc 'kaykit' (dáng đứng cũ); cũng đọc ở kit/girl.json
+// opts.dungYen: 'chongCam' (mặc định: chống cằm và vài dáng đứng khác, đứng yên lâu thì đổi ngẫu nhiên) hoặc 'kaykit' (dáng đứng cũ); cũng đọc ở kit/girl.json
+// opts.diChay: 'moi' (mặc định: đi, chạy, ăn mừng tự làm cho dáng người mảnh) hoặc 'kaykit' (động tác cũ); cũng đọc ở kit/girl.json
 export async function loadVRM(THREE, rig, src = KIT + 'girl.vrm', opts = {}){
   let buf = src;
-  if(opts.haTay == null || opts.dungYen == null){ try{ const r = await fetch(KIT + 'girl.json', {cache:'no-cache'}); if(r.ok){ const j = await r.json();
+  if(opts.haTay == null || opts.dungYen == null || opts.diChay == null){ try{ const r = await fetch(KIT + 'girl.json', {cache:'no-cache'}); if(r.ok){ const j = await r.json();
     if(opts.haTay == null && typeof j.haTay === 'number') opts = {...opts, haTay:j.haTay};
-    if(opts.dungYen == null && typeof j.dungYen === 'string') opts = {...opts, dungYen:j.dungYen}; } }catch(e){} }
+    if(opts.dungYen == null && typeof j.dungYen === 'string') opts = {...opts, dungYen:j.dungYen};
+    if(opts.diChay == null && typeof j.diChay === 'string') opts = {...opts, diChay:j.diChay}; } }catch(e){} }
   if(typeof src === 'string'){ const r = await fetch(src, {cache:'no-cache'}); if(!r.ok) return null; buf = await r.arrayBuffer(); }
   const gltf = await new GLTFLoader().parseAsync(buf, KIT);
   return buildTemplate(THREE, rig, gltf, opts);
@@ -139,7 +141,12 @@ function buildTemplate(THREE, rig, gltf, opts = {}){
   const haTay = Math.max(0, Math.min(60, opts.haTay ?? HA_TAY));
   const clips = retarget(THREE, rig, root, HB, [['handslotr', slot]], haTay*Math.PI/180);
   // đứng yên: đứng thẳng, tay phải chống cằm suy nghĩ (opts.dungYen = 'kaykit' để giữ dáng đứng cũ)
-  if(opts.dungYen !== 'kaykit' && HB.rightLowerArm && HB.rightHand && HB.leftLowerArm && HB.leftHand){ clips.idleK = clips.idle; clips.idle = thinkPose(THREE, root, HB, clips.idle); }
+  // động tác tự làm cho dáng người mảnh: đứng chống cằm, đi, chạy (opts.dungYen = 'kaykit' giữ dáng đứng cũ; opts.diChay = 'kaykit' giữ đi, chạy cũ)
+  if(HB.rightLowerArm && HB.rightHand && HB.leftLowerArm && HB.leftHand && HB.leftLowerLeg && HB.rightLowerLeg && HB.leftFoot && HB.rightFoot){
+    const Kp = procKit(THREE, root, HB, clips.idle);
+    if(opts.dungYen !== 'kaykit'){ clips.idleK = clips.idle; clips.idle = thinkPose(Kp); }
+    if(opts.dungYen !== 'kaykit') Object.assign(clips, idlePoses(Kp));
+    if(opts.diChay !== 'kaykit'){ clips.walk = locoClip(Kp, 'walk'); clips.run = locoClip(Kp, 'run'); clips.victory = victoryClip(Kp); } }
 
   root.updateMatrixWorld(true);
   return {root, HB, EXPS, SPR, COL, clips, outlines, slot, rig, haTay, dungYen:opts.dungYen === 'kaykit' ? 'kaykit' : 'chongCam', tris:countTris(scene), v:v1 ? 1 : 0, meta:v1?.meta || v0?.meta || {}};
@@ -219,86 +226,243 @@ function retarget(THREE, rig, root, HB, extra = [], armDown = HA_TAY*Math.PI/180
 }
 
 /* =====================================================================================
-   DÁNG ĐỨNG YÊN "CHỐNG CẰM SUY NGHĨ": đứng thẳng, tay phải nắm hờ đỡ cằm, tay trái vắt ngang bụng đỡ khuỷu tay phải.
-   Tính bằng tay (IK hai đốt) trên khung VRM ở tư thế chữ T; thở nhẹ và nghiêng đầu chậm, lặp lại mỗi 4 giây.
+   ĐỘNG TÁC TỰ LÀM CHO BÉ GÁI MẢNH (thay động tác KayKit vốn làm cho nhân vật tròn, chân ngắn):
+   • đứng yên: đứng thẳng dồn trọng tâm một chân, tay phải chống cằm suy nghĩ, tay trái đỡ khuỷu; thở nhẹ, nghiêng đầu chậm
+   • đi, chạy: bước theo chu kỳ (bàn chân đặt gót rồi nhón mũi), hông nhún và xoay ngược vai, tay đánh nhịp ngược chân
+   Tính bằng IK hai đốt trên khung VRM ở tư thế chữ T (không cần thư viện), nướng sẵn thành AnimationClip như động tác khác.
    ===================================================================================== */
-function thinkPose(THREE, root, HB, base){
-  const D = 4, N = 48, Q = ()=> new THREE.Quaternion(), V = (x, y, z)=> new THREE.Vector3(x, y, z), wp = o=> o.getWorldPosition(V(0, 0, 0));
-  // xương sẽ ghi động tác: mọi xương động tác đứng cũ có + ngón tay + cổ
+function procKit(THREE, root, HB, base){
+  const Q = ()=> new THREE.Quaternion(), V = (x, y, z)=> new THREE.Vector3(x, y, z), wp = o=> o.getWorldPosition(V(0, 0, 0));
   const FING = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'], JT = ['Metacarpal', 'Proximal', 'Intermediate', 'Distal'];
+  // xương ghi động tác: các xương động tác cũ có + ngón tay + cổ, vai
   const names = new Set(base.tracks.filter(t=> t.name.endsWith('.quaternion')).map(t=> t.name.slice(0, -11)));
   const bones = []; root.traverse(o=>{ if(names.has(o.name)) bones.push(o); });
   for(const s of ['left', 'right']) for(const f of FING) for(const j of JT){ const o = HB[s + f + j]; if(o && !bones.includes(o)) bones.push(o); }
-  if(HB.neck && !bones.includes(HB.neck)) bones.push(HB.neck);
+  for(const k of ['neck', 'upperChest']) if(HB[k] && !bones.includes(HB[k])) bones.push(HB[k]);
   const restQ = new Map(bones.map(o=> [o, o.quaternion.clone()])), hipsP = HB.hips.position.clone();
   const reset = ()=>{ for(const [o, q] of restQ) o.quaternion.copy(q); HB.hips.position.copy(hipsP); root.updateMatrixWorld(true); };
   reset();
-  // khung "chữ T" lúc nghỉ (toạ độ thế giới của nhân vật: +x bên trái bé, +y lên, +z phía trước mặt)
+  // tư thế chữ T lúc nghỉ, toạ độ của nhân vật: +x bên trái bé, +y lên, +z trước mặt
   const rw = new Map(bones.map(o=> [o, o.getWorldQuaternion(Q())]));
   const rd = new Map(), dirOf = (o, c)=> wp(c).sub(wp(o)).normalize();
   for(const s of ['left', 'right']){ const fc = HB[s + 'MiddleProximal'] || HB[s + 'IndexProximal'];
-    rd.set(HB[s + 'UpperArm'], dirOf(HB[s + 'UpperArm'], HB[s + 'LowerArm'])); rd.set(HB[s + 'LowerArm'], dirOf(HB[s + 'LowerArm'], HB[s + 'Hand'])); if(fc) rd.set(HB[s + 'Hand'], dirOf(HB[s + 'Hand'], fc)); }
-  const L1 = wp(HB.rightUpperArm).distanceTo(wp(HB.rightLowerArm)), L2 = wp(HB.rightLowerArm).distanceTo(wp(HB.rightHand));
-  const H = wp(HB.head), sc = (H.y - wp(HB.hips).y)/0.733;           // tỉ lệ so với bé chuẩn (đầu cách hông 0,733)
-  const chinL = V(0, -0.06*sc, 0.135*sc);                               // cằm, tính từ gốc đầu (đo trên mô hình)
-  // quay một xương để trục dọc (tới xương con) trỏ theo dir, mặt "lòng bàn tay" (lúc chữ T úp xuống -y) hướng theo nor
+    rd.set(HB[s + 'UpperArm'], dirOf(HB[s + 'UpperArm'], HB[s + 'LowerArm'])); rd.set(HB[s + 'LowerArm'], dirOf(HB[s + 'LowerArm'], HB[s + 'Hand'])); if(fc) rd.set(HB[s + 'Hand'], dirOf(HB[s + 'Hand'], fc));
+    rd.set(HB[s + 'UpperLeg'], dirOf(HB[s + 'UpperLeg'], HB[s + 'LowerLeg'])); rd.set(HB[s + 'LowerLeg'], dirOf(HB[s + 'LowerLeg'], HB[s + 'Foot']));
+    if(HB[s + 'Toes']) rd.set(HB[s + 'Foot'], dirOf(HB[s + 'Foot'], HB[s + 'Toes'])); }
+  const len = (a, b)=> wp(a).distanceTo(wp(b));
+  const K = {Q, V, wp, HB, rw,
+    arm:[len(HB.rightUpperArm, HB.rightLowerArm), len(HB.rightLowerArm, HB.rightHand)],
+    legL:[len(HB.leftUpperLeg, HB.leftLowerLeg), len(HB.leftLowerLeg, HB.leftFoot)],
+    ankleY:wp(HB.leftFoot).y, toe:HB.leftToes ? wp(HB.leftToes).sub(wp(HB.leftFoot)) : V(0, -0.08, 0.14), hipsY:wp(HB.hips).y, H:wp(HB.head)};
+  K.sc = (K.H.y - K.hipsY)/0.733;   // tỉ lệ so với bé chuẩn (đầu cách hông 0,733)
   const basis = (d, n)=>{ const x = d.clone().normalize(), y = n.clone().sub(x.clone().multiplyScalar(n.dot(x))).normalize(), z = x.clone().cross(y); return new THREE.Matrix4().makeBasis(x, y, z); };
-  function aim(o, child, dir, nor){
-    const d0 = rd.get(o);
-    const R = Q().setFromRotationMatrix(basis(dir, nor).multiply(basis(d0, V(0, -1, 0)).invert()));
-    const w = R.multiply(rw.get(o)), pq = o.parent.getWorldQuaternion(Q());
-    o.quaternion.copy(pq.invert().multiply(w)).normalize(); o.updateMatrixWorld(true);
-  }
+  // đặt hướng thế giới cho một xương
+  K.setW = (o, w)=>{ o.quaternion.copy(o.parent.getWorldQuaternion(Q()).invert().multiply(w)).normalize(); o.updateMatrixWorld(true); };
+  // quay xương để trục dọc trỏ theo dir; nor: hướng mà mặt "rn" (lúc chữ T) phải quay về (tay: lòng bàn tay úp -y; chân: đầu gối +z)
+  K.aim = (o, dir, nor, rn = V(0, -1, 0))=>{ const R = Q().setFromRotationMatrix(basis(dir, nor).multiply(basis(rd.get(o), rn).invert())); K.setW(o, R.multiply(rw.get(o))); };
   // xoay thêm quanh trục thế giới
-  function turn(o, axis, a){ const w = Q().setFromAxisAngle(axis, a).multiply(o.getWorldQuaternion(Q())), pq = o.parent.getWorldQuaternion(Q()); o.quaternion.copy(pq.invert().multiply(w)).normalize(); o.updateMatrixWorld(true); }
-  // khuỷu tay: điểm trên vòng tròn hai đốt gần chỗ mong muốn nhất
-  function elbow(S, W, hint){
-    const u = W.clone().sub(S); let d = u.length(); u.normalize(); d = Math.min(d, (L1 + L2)*0.999);
+  K.turn = (o, axis, a)=>{ if(a) K.setW(o, Q().setFromAxisAngle(axis, a).multiply(o.getWorldQuaternion(Q()))); };
+  // khớp giữa của chuỗi hai đốt: điểm trên vòng tròn gần chỗ gợi ý nhất
+  K.ik = (S, W, hint, L1, L2)=>{ const u = W.clone().sub(S); let d = u.length(); u.normalize(); d = Math.min(d, (L1 + L2)*0.999);
     const a = (L1*L1 - L2*L2 + d*d)/(2*d), r = Math.sqrt(Math.max(0, L1*L1 - a*a)), C = S.clone().addScaledVector(u, a);
-    const p = hint.clone().sub(C); p.addScaledVector(u, -p.dot(u)); return C.addScaledVector(p.normalize(), r);
-  }
-  // cong ngón: quanh trục "gập" của bàn tay lúc chữ T (tay phải quanh +z, tay trái quanh -z), ngón cái gập ít và quanh trục khác
-  function curl(side, deg, thumb){
-    const sx = side === 'left' ? -1 : 1;
+    const p = hint.clone().sub(C); p.addScaledVector(u, -p.dot(u)); if(p.lengthSq() < 1e-10) p.set(0, 0, 1); return C.addScaledVector(p.normalize(), r); };
+  // cong ngón: gập quanh trục "nắm tay" của bàn tay lúc chữ T rồi theo bàn tay đã xoay
+  K.curl = (side, deg, thumb)=>{ const sx = side === 'left' ? -1 : 1, hb = HB[side + 'Hand'], hw = rw.get(hb), cur = hb.getWorldQuaternion(Q()).multiply(hw.clone().invert());
     for(const f of FING) JT.forEach((j, i)=>{ const o = HB[side + f + j]; if(!o) return;
-      const thumbJ = f === 'Thumb', a = (thumbJ ? thumb*(i ? 1 : 0.5) : deg*(i === 1 ? 1 : i === 2 ? 1.1 : i === 3 ? 0.8 : 0))*Math.PI/180;
-      if(!a) return; const ax = (thumbJ ? V(0.3*sx, -1, 0.6) : V(0, 0, sx)).normalize();
-      const w = Q().setFromAxisAngle(ax, a).multiply(rw.get(o));   // gập trong khung chữ T của bàn tay…
-      const hw = rw.get(HB[side + 'Hand']), cur = HB[side + 'Hand'].getWorldQuaternion(Q());
-      const ww = cur.multiply(hw.clone().invert()).multiply(w);    // …rồi theo bàn tay đã xoay
-      o.quaternion.copy(o.parent.getWorldQuaternion(Q()).invert().multiply(ww)).normalize(); o.updateMatrixWorld(true); });
-  }
-  const times = [], vals = new Map(bones.map(o=> [o, []]));
-  for(let f = 0; f <= N; f++){ const t = f/N*D, ph = t/D*Math.PI*2; times.push(t);
+      const th = f === 'Thumb', a = (th ? thumb*(i ? 1 : 0.5) : deg*(i === 1 ? 1 : i === 2 ? 1.1 : i === 3 ? 0.8 : 0))*Math.PI/180; if(!a) return;
+      const ax = (th ? V(0.3*sx, -1, 0.6) : V(0, 0, sx)).normalize();
+      K.setW(o, cur.clone().multiply(Q().setFromAxisAngle(ax, a)).multiply(rw.get(o))); }); };
+  // chân: mắt cá tới A, gối theo hướng gợi ý, bàn chân theo hướng fd (mũi) và fu (mu bàn chân)
+  K.leg = (side, A, kneeHint, fd, fu)=>{ const ul = HB[side + 'UpperLeg'], ll = HB[side + 'LowerLeg'], ft = HB[side + 'Foot'];
+    const S = wp(ul), E = K.ik(S, A, kneeHint, K.legL[0], K.legL[1]);
+    let pn = A.clone().sub(S).cross(E.clone().sub(S)); if(pn.lengthSq() < 1e-8) pn = A.clone().sub(S).cross(kneeHint.clone().sub(S));
+    pn.normalize(); const th = E.clone().sub(S).normalize(); let n1 = pn.clone().cross(th); const sg = n1.z < 0 ? -1 : 1; n1.multiplyScalar(sg);
+    K.aim(ul, th, n1, V(0, 0, 1));
+    const sh = A.clone().sub(E).normalize(); K.aim(ll, sh, pn.clone().cross(sh).multiplyScalar(sg), V(0, 0, 1));
+    if(ft && rd.has(ft) && fd) K.aim(ft, fd, fu, V(0, 1, 0)); };
+  // nướng: fn(t, pha 0..1) tạo dáng từng khung; hông có thể dời (đặt toạ độ thế giới vào K.hipsAt)
+  K.bake = (name, D, N, fn)=>{ const times = [], vals = new Map(bones.map(o=> [o, []])), hv = [];
+    for(let f = 0; f <= N; f++){ const t = f/N*D; times.push(t); reset(); fn(t, f/N);
+      hv.push(...HB.hips.position.toArray());
+      for(const o of bones){ const arr = vals.get(o), q = o.quaternion, L = arr.length; if(L >= 4 && arr[L - 4]*q.x + arr[L - 3]*q.y + arr[L - 2]*q.z + arr[L - 1]*q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); arr.push(q.x, q.y, q.z, q.w); } }
     reset();
-    // thở: ngực nhô nhẹ; đầu nghiêng về phía tay chống, cúi nhẹ, đung đưa chậm
-    turn(HB.chest, V(1, 0, 0), (-1.2 + 0.8*Math.sin(ph))*Math.PI/180);
-    turn(HB.head, V(0, 0, 1), (8 + 2.5*Math.sin(ph + 0.8))*Math.PI/180);
-    turn(HB.head, V(1, 0, 0), (5 + 1.2*Math.sin(ph*2))*Math.PI/180);
-    turn(HB.head, V(0, 1, 0), (-6 + 2*Math.sin(ph + 2))*Math.PI/180);
+    const tr = bones.map(o=> new THREE.QuaternionKeyframeTrack(o.name + '.quaternion', times, vals.get(o)));
+    tr.push(new THREE.VectorKeyframeTrack(HB.hips.name + '.position', times, hv));
+    return new THREE.AnimationClip(name, D, tr); };
+  // dời hông tới điểm thế giới P (gọi trước khi xoay các xương khác)
+  K.moveHips = P=>{ HB.hips.position.copy(HB.hips.parent.worldToLocal(P.clone())); HB.hips.updateMatrixWorld(true); };
+  // hướng trong khung ngực (để tay đánh theo thân)
+  K.chestQ = ()=> (HB.upperChest || HB.chest).getWorldQuaternion(Q()).multiply(rw.get(HB.upperChest || HB.chest).clone().invert());
+  return K;
+}
+
+// ---- đứng yên: chống cằm suy nghĩ, dồn trọng tâm chân trái (chân phải chùng gối, mũi chân hơi xoay ra) ----
+function thinkPose(K){
+  const {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), D2R = Math.PI/180;
+  return K.bake('idle', 4, 48, (t, u)=>{ const ph = u*Math.PI*2;
+    // hông dồn sang trái, hơi nghiêng (bên trái cao), hạ nhẹ để chân phải chùng gối
+    const hp = wp(HB.hips).add(V(0.035*sc, -0.018*sc + 0.003*sc*Math.sin(ph), 0)); K.moveHips(hp);
+    K.turn(HB.hips, Z, 3.5*D2R); K.turn(HB.hips, Y, 4*D2R);
+    // chân: trái thẳng đỡ người, phải chùng gối, bàn chân bước lên trước một chút, mũi xoay ra
+    const fl = V(0.085*sc, K.ankleY, 0.0), fr = V(-0.08*sc, K.ankleY + 0.006*sc, 0.1*sc);
+    const fdir = (yaw, pitch)=>{ const d = V(0, K.toe.y, K.toe.z).normalize(); d.applyAxisAngle(X, pitch*D2R).applyAxisAngle(Y, yaw*D2R); return d; };
+    const fup = (yaw, pitch)=> V(0, 1, 0).applyAxisAngle(X, pitch*D2R).applyAxisAngle(Y, yaw*D2R);
+    K.leg('left', fl, wp(HB.leftUpperLeg).add(V(0.02*sc, -0.5*sc, 0.4*sc)), fdir(6, 0), fup(6, 0));
+    K.leg('right', fr, wp(HB.rightUpperLeg).add(V(-0.06*sc, -0.5*sc, 0.4*sc)), fdir(-14, 0), fup(-14, 0));
+    // thân: giữ vai ngang, thở nhẹ
+    K.turn(HB.spine, Z, -2*D2R); K.turn(HB.chest, Z, -1.5*D2R); K.turn(HB.spine, Y, -3*D2R);
+    K.turn(HB.chest, X, (-1.2 + 0.8*Math.sin(ph))*D2R);
+    // đầu nghiêng về phía tay chống, cúi nhẹ, đung đưa chậm
+    K.turn(HB.head, Z, (8 + 2.5*Math.sin(ph + 0.8))*D2R);
+    K.turn(HB.head, X, (5 + 1.2*Math.sin(ph*2))*D2R);
+    K.turn(HB.head, Y, (-6 + 2*Math.sin(ph + 2))*D2R);
     // tay phải: cổ tay ngay dưới cằm, khuỷu tay chống trước ngực
-    const chin = chinL.clone().applyQuaternion(HB.head.getWorldQuaternion(Q()).multiply(rw.get(HB.head).clone().invert())).add(wp(HB.head));
+    const H = wp(HB.head), hq = HB.head.getWorldQuaternion(K.Q()).multiply(K.rw.get(HB.head).clone().invert());
+    const chin = V(0, -0.06*sc, 0.135*sc).applyQuaternion(hq).add(H);
     const Wr = chin.clone().add(V(-0.02*sc, -0.085*sc, 0.045*sc)), Sr = wp(HB.rightUpperArm);
-    const Er = elbow(Sr, Wr, V(-0.1*sc, H.y - 0.4*sc, H.z + 0.34*sc));
-    aim(HB.rightUpperArm, HB.rightLowerArm, Er.clone().sub(Sr), V(1, 0, 0.2));
-    aim(HB.rightLowerArm, HB.rightHand, Wr.clone().sub(Er), V(0.6, 0, -1));
-    const rf = HB.rightMiddleProximal || HB.rightIndexProximal;
-    if(rf) aim(HB.rightHand, rf, V(0.05, 1, 0.35), V(0.2, 0.3, -1));
-    curl('right', 80, 35);
+    const Er = K.ik(Sr, Wr, V(Sr.x + 0.045*sc, H.y - 0.4*sc, H.z + 0.34*sc), K.arm[0], K.arm[1]);
+    K.aim(HB.rightUpperArm, Er.clone().sub(Sr), V(1, 0, 0.2));
+    K.aim(HB.rightLowerArm, Wr.clone().sub(Er), V(0.6, 0, -1));
+    if(HB.rightMiddleProximal || HB.rightIndexProximal) K.aim(HB.rightHand, V(0.05, 1, 0.35), V(0.2, 0.3, -1));
+    K.curl('right', 80, 35);
     // tay trái: vắt ngang bụng, lòng bàn tay ngửa đỡ dưới khuỷu tay phải
     const Sl = wp(HB.leftUpperArm), Wl = Er.clone().add(V(0.15*sc, -0.06*sc, 0.04*sc));
-    const El = elbow(Sl, Wl, V(0.22*sc, H.y - 0.52*sc, H.z + 0.22*sc));
-    aim(HB.leftUpperArm, HB.leftLowerArm, El.clone().sub(Sl), V(-1, 0, 0.3));
-    aim(HB.leftLowerArm, HB.leftHand, Wl.clone().sub(El), V(0, -1, 0));
-    const lf = HB.leftMiddleProximal || HB.leftIndexProximal;
-    if(lf) aim(HB.leftHand, lf, Wl.clone().sub(El).add(V(0, 0.15, 0)), V(0, -1, 0));
-    curl("left", 45, 15);
-    for(const o of bones){ const arr = vals.get(o), q = o.quaternion, L = arr.length; if(L >= 4 && arr[L - 4]*q.x + arr[L - 3]*q.y + arr[L - 2]*q.z + arr[L - 1]*q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); arr.push(q.x, q.y, q.z, q.w); }
-  }
-  reset();
-  const tr = bones.map(o=> new THREE.QuaternionKeyframeTrack(o.name + '.quaternion', times, vals.get(o)));
-  tr.push(new THREE.VectorKeyframeTrack(HB.hips.name + '.position', [0, D], [...hipsP.toArray(), ...hipsP.toArray()]));
-  return new THREE.AnimationClip('idle', D, tr);
+    const El = K.ik(Sl, Wl, V(Sl.x + 0.075*sc, H.y - 0.52*sc, H.z + 0.22*sc), K.arm[0], K.arm[1]);
+    K.aim(HB.leftUpperArm, El.clone().sub(Sl), V(-1, 0, 0.3));
+    K.aim(HB.leftLowerArm, Wl.clone().sub(El), V(0, -1, 0));
+    if(HB.leftMiddleProximal || HB.leftIndexProximal) K.aim(HB.leftHand, Wl.clone().sub(El).add(V(0, 0.15, 0)), V(0, -1, 0));
+    K.curl('left', 45, 15);
+  });
+}
+
+// ---- vài dáng đứng khác: đứng yên lâu thì đổi ngẫu nhiên giữa các dáng ----
+// tay: cổ tay tới W, khuỷu theo hint; nor: hướng lòng bàn tay
+function armTo(K, s, W, hint, nUp, nFore, hd, hn){ const {wp, HB} = K, S = wp(HB[s + 'UpperArm']), E = K.ik(S, W, hint, K.arm[0], K.arm[1]);
+  K.aim(HB[s + 'UpperArm'], E.clone().sub(S), nUp); K.aim(HB[s + 'LowerArm'], W.clone().sub(E), nFore);
+  if(HB[s + 'MiddleProximal'] || HB[s + 'IndexProximal']) K.aim(HB[s + 'Hand'], hd || W.clone().sub(E), hn || nFore); return E; }
+// chân đứng: hai bàn chân cố định, hông dồn sang chân trụ theo w (1: chân trái, -1: chân phải)
+function standLegs(K, w, o = {}){ const {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), D2R = Math.PI/180;
+  K.moveHips(wp(HB.hips).add(V(0.03*w*sc + (o.dx || 0)*sc, (-0.014 - 0.004*Math.abs(w) + (o.dy || 0))*sc, (o.dz || 0)*sc)));
+  K.turn(HB.hips, Z, 3*w*D2R); if(o.yaw) K.turn(HB.hips, Y, o.yaw*D2R); if(o.pitch) K.turn(HB.hips, X, o.pitch*D2R);
+  const fd = yaw=> V(0, K.toe.y, K.toe.z).normalize().applyAxisAngle(Y, yaw*D2R), fu = yaw=> V(0, 1, 0).applyAxisAngle(Y, yaw*D2R);
+  const L = o.L || [0.09, 0, 8], R = o.R || [-0.09, 0.02, -10];
+  K.leg('left', V(L[0]*sc, K.ankleY, L[1]*sc), wp(HB.leftUpperLeg).add(V(0.03*sc, -0.5*sc, 0.4*sc)), fd(L[2]), fu(L[2]));
+  K.leg('right', V(R[0]*sc, K.ankleY, R[1]*sc), wp(HB.rightUpperLeg).add(V(-0.03*sc, -0.5*sc, 0.4*sc)), fd(R[2]), fu(R[2]));
+  K.turn(HB.spine, Z, -2*w*D2R); K.turn(HB.chest, Z, -1.2*w*D2R); }
+const sm = x=> x <= 0 ? 0 : x >= 1 ? 1 : x*x*(3 - 2*x);
+function idlePoses(K){ const {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), D2R = Math.PI/180, TAU = Math.PI*2, out = {};
+  // hai tay đan trước bụng, đung đưa nhẹ, ngó quanh
+  out.idleTruoc = K.bake('idleTruoc', 8, 96, (t, u)=>{ const w = Math.sin(TAU*u*2);
+    standLegs(K, w*0.8, {L:[0.08, 0.01, 8], R:[-0.08, 0.01, -8]});
+    K.turn(HB.chest, X, (1 + 0.6*Math.sin(TAU*u*2))*D2R);
+    K.turn(HB.head, Y, 14*Math.sin(TAU*u)*D2R); K.turn(HB.head, Z, (-4*w + 3)*D2R); K.turn(HB.head, X, (3 + 2*Math.sin(TAU*u*3))*D2R);
+    const c = wp(HB.hips), mid = V(c.x, c.y + 0.04*sc, c.z + 0.22*sc);
+    for(const [s, sx] of [['left', 1], ['right', -1]]){ const Wp = mid.clone().add(V(sx*0.045*sc, 0, 0)), S = wp(HB[s + 'UpperArm']);
+      armTo(K, s, Wp, V(S.x + sx*0.3*sc, S.y - 0.3*sc, S.z + 0.06*sc), V(-sx, 0, 0.4), V(-sx*0.3, 0.6, 0.3), V(-sx*0.6, -1, 0.5), V(-sx, 0.2, 0.3));
+      K.curl(s, 40, 25); } });
+  // hai tay chắp sau lưng, nhún gót, ngước nhìn trời
+  out.idleSau = K.bake('idleSau', 6, 72, (t, u)=>{ const up = 0.5 - 0.5*Math.cos(TAU*u*2), w = 0.6*Math.sin(TAU*u);
+    standLegs(K, w, {dy:0.012*up, L:[0.085, -0.01, 10], R:[-0.085, -0.01, -10]});
+    K.turn(HB.chest, X, -3*D2R); K.turn(HB.spine, X, -1.5*D2R);
+    K.turn(HB.head, X, (-9 - 3*up)*D2R); K.turn(HB.head, Y, 10*Math.sin(TAU*u + 1)*D2R); K.turn(HB.head, Z, 4*Math.sin(TAU*u)*D2R);
+    const c = wp(HB.hips), mid = V(c.x, c.y - 0.03*sc, c.z - 0.2*sc);
+    for(const [s, sx] of [['left', 1], ['right', -1]]){ const Wp = mid.clone().add(V(sx*0.04*sc, 0, 0)), S = wp(HB[s + 'UpperArm']);
+      armTo(K, s, Wp, V(S.x + sx*0.2*sc, S.y - 0.3*sc, S.z - 0.15*sc), V(-sx, 0, -0.3), V(-sx, 0, -1), V(-sx*0.6, -1, -0.3), V(0, 0, -1));
+      K.curl(s, 35, 20); } });
+  // vươn vai: giơ hai tay qua đầu, nghiêng người hai bên rồi buông tay
+  out.idleVuon = K.bake('idleVuon', 6, 90, (t, u)=>{ const raise = sm((t - 0.8)/1.2) - sm((t - 4.2)/1.1), lean = Math.sin(Math.PI*sm((t - 2)/2.2)*2)*raise;
+    standLegs(K, 0.3*lean, {dy:0.018*raise, L:[0.09, 0, 8], R:[-0.09, 0, -8]});
+    K.turn(HB.spine, Z, 5*lean*D2R); K.turn(HB.chest, Z, 5*lean*D2R); K.turn(HB.chest, X, -4*raise*D2R);
+    K.turn(HB.head, X, -8*raise*D2R); K.turn(HB.head, Z, 3*lean*D2R);
+    const H = wp(HB.head);
+    for(const [s, sx] of [['left', 1], ['right', -1]]){ const S = wp(HB[s + 'UpperArm']);
+      // tay đi theo vòng cung phía trước mặt, từ buông xuống tới giơ thẳng qua đầu
+      const th = raise*170*D2R, dir = V(sx*0.1*(1 - raise) - sx*0.25*sm((raise - 0.6)/0.4), -Math.cos(th), 0.95*Math.sin(th)).normalize();
+      const Wp = S.clone().addScaledVector(dir, 0.6*sc), hint = S.clone().addScaledVector(dir, 0.3*sc).add(V(sx*0.2*sc, 0, -0.08*sc));
+      armTo(K, s, Wp, hint, V(-sx, 0, raise*0.8), V(-sx, 0, raise*0.8), raise > 0.4 ? V(-sx*0.3, 1, 0) : null, V(-sx, 0, 0.2));
+      K.curl(s, 15 + 40*raise, 20); } });
+  return out; }
+
+// ---- ăn mừng: nhún, bật nhảy giơ hai tay chữ V, đáp xuống rồi giơ tay mừng ----
+function victoryClip(K){ const {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), D2R = Math.PI/180;
+  return K.bake('victory', 1.7, 51, (t, u)=>{
+    const crouch = sm(t/0.18)*(1 - sm((t - 0.18)/0.12)) + sm((t - 0.72)/0.1)*(1 - sm((t - 0.86)/0.3));
+    const air = t > 0.3 && t < 0.72 ? Math.sin(Math.PI*(t - 0.3)/0.42) : 0, armUp = sm((t - 0.2)/0.25);
+    const dy = -0.09*crouch + 0.22*air;
+    K.moveHips(wp(HB.hips).add(V(0, (dy - 0.012)*sc, 0.01*sc*crouch)));
+    K.turn(HB.hips, X, 8*crouch*D2R);
+    const fy = Math.max(0, dy)*sc*0.85, tuck = air*0.06*sc;
+    const fd = yaw=> V(0, K.toe.y, K.toe.z).normalize().applyAxisAngle(X, air*25*D2R).applyAxisAngle(Y, yaw*D2R), fu = yaw=> V(0, 1, 0).applyAxisAngle(X, air*25*D2R).applyAxisAngle(Y, yaw*D2R);
+    K.leg('left', V(0.1*sc, K.ankleY + fy + tuck, -tuck*0.5), wp(HB.leftUpperLeg).add(V(0.04*sc, -0.5*sc, 0.5*sc)), fd(8), fu(8));
+    K.leg('right', V(-0.1*sc, K.ankleY + fy + tuck*1.6, -tuck), wp(HB.rightUpperLeg).add(V(-0.04*sc, -0.5*sc, 0.5*sc)), fd(-8), fu(-8));
+    K.turn(HB.spine, X, (-4*armUp + 6*crouch)*D2R); K.turn(HB.chest, X, -3*armUp*D2R);
+    K.turn(HB.head, X, (-10*air - 4*armUp + 4*crouch)*D2R); K.turn(HB.head, Z, -6*sm((t - 0.9)/0.4)*D2R);
+    const H = wp(HB.head), wave = t > 0.95 ? Math.sin((t - 0.95)*16)*sm((t - 0.95)/0.2) : 0;
+    for(const [s, sx] of [['left', 1], ['right', -1]]){ const S = wp(HB[s + 'UpperArm']);
+      const down = S.clone().add(V(sx*0.07*sc, -0.6*sc, 0.06*sc)), top = V(S.x + sx*(0.3 + (s === 'right' ? 0.04*wave : 0))*sc, H.y + 0.42*sc, S.z + 0.06*sc);
+      const Wp = down.lerp(top, s === 'left' ? armUp*(1 - 0.75*sm((t - 1.0)/0.35)) : armUp);
+      if(s === 'left' && t > 1.0){ const c = wp(HB.hips); Wp.lerp(V(c.x + 0.17*sc, c.y + 0.08*sc, c.z + 0.02*sc), sm((t - 1.0)/0.35)); }
+      const dn = 1 - sm(armUp*2);
+      armTo(K, s, Wp, V(S.x + sx*(0.15 + 0.15*(1 - dn))*sc, S.y - (0.3*dn + 0.05*(1 - dn))*sc, S.z - 0.08*sc), V(-sx, 0, 0.3), V(-sx, 0, 0.5), null, V(0, 0, 1));
+      K.curl(s, s === 'right' || t < 1.0 ? 70 : 30, 45); } }); }
+
+// ---- đi và chạy ----
+// Thông số theo người thật thu nhỏ: kind 'walk' (chu kỳ 1,1 giây, chạm đất 60%) hoặc 'run' (0,72 giây, chạm đất 36%, có pha bay)
+const LOCO = {
+  walk:{D:1.1, beta:0.6, stride:0.27, down:0.03, bob:0.016, lift:0.075, kick:0.0, yaw:6, roll:3.5, sway:0.018, lean:2, chest:-5, armOut:9, armA:17, armF:3, elbow0:14, elbowF:16, curl:45, thumb:30, feetX:0.085, heel:14, toeOff:28, headDown:1},
+  run:{D:0.72, beta:0.36, stride:0.36, down:0.075, bob:0.032, lift:0.13, kick:0.2, yaw:8, roll:3, sway:0.01, lean:9, chest:-9, armOut:12, armA:32, armF:-2, elbow0:72, elbowF:12, curl:80, thumb:80, feetX:0.07, heel:6, toeOff:38, headDown:2}};
+function locoClip(K, kind){
+  const P = LOCO[kind], {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), D2R = Math.PI/180;
+  const ss = s=> s*s*(3 - 2*s), TAU = Math.PI*2;
+  return K.bake(kind, P.D, Math.round(P.D*30), (t, u)=>{
+    const uL = u, uR = (u + 0.5) % 1;
+    // ---- hông: nhún (đi: cao nhất giữa bước; chạy: thấp nhất lúc chạm đất), lắc sang chân trụ, xoay theo chân bước, nghiêng hạ bên chân vung ----
+    const m = Math.cos(4*Math.PI*(uL - P.beta/2)), side = Math.cos(TAU*(uL - P.beta/2));
+    const bob = kind === 'walk' ? P.bob*m : -P.bob*m;
+    const hp = wp(HB.hips).add(V(P.sway*side*sc, (-P.down + bob)*sc, 0)); K.moveHips(hp);
+    const yawP = -P.yaw*Math.cos(TAU*uL)*D2R;
+    K.turn(HB.hips, X, P.lean*0.6*D2R); K.turn(HB.hips, Y, yawP); K.turn(HB.hips, Z, P.roll*side*D2R);
+    // ---- thân: vai xoay ngược hông, giữ vai ngang, ngả theo dáng chạy ----
+    const yawC = -P.chest*Math.cos(TAU*uL)*D2R;
+    K.turn(HB.spine, Z, -P.roll*0.7*side*D2R); K.turn(HB.spine, Y, (yawC - yawP)*0.45); K.turn(HB.chest, Y, (yawC - yawP)*0.55);
+    K.turn(HB.spine, X, P.lean*0.4*D2R);
+    if(kind === 'run') K.turn(HB.chest, X, -1.5*Math.cos(4*Math.PI*(uL - P.beta/2))*D2R);
+    // ---- chân ----
+    const a = P.stride*sc;
+    const foot = (s, uu)=>{ const sx = s === 'left' ? 1 : -1; let z, y = 0, pitch = 0;
+      if(uu < P.beta){ const k = uu/P.beta; z = a - 2*a*k;
+        if(kind === 'walk'){ pitch = -P.heel*Math.max(0, 1 - k/0.18); if(k > 0.62) pitch = P.toeOff*ss((k - 0.62)/0.38); }
+        else { pitch = k < 0.15 ? 4*(1 - k/0.15) : 0; if(k > 0.55) pitch = P.toeOff*ss((k - 0.55)/0.45); } }
+      else { const s2 = (uu - P.beta)/(1 - P.beta);
+        z = -a + 2*a*ss(Math.pow(s2, kind === 'run' ? 1.35 : 1.05));
+        y = P.lift*sc*Math.sin(Math.PI*Math.pow(s2, 0.85)) + P.kick*sc*Math.sin(Math.PI*Math.min(1, s2*1.7))*(s2 < 0.6 ? 1 : 0.4);
+        pitch = P.toeOff*(1 - ss(Math.min(1, s2/0.45)))*0.9 - (kind === 'walk' ? P.heel*ss(Math.max(0, (s2 - 0.6)/0.4)) : -6*ss(Math.max(0, (s2 - 0.6)/0.4))); }
+      // gót nhấc (pitch > 0): mắt cá cao lên quanh mũi chân; mũi nhấc (pitch < 0): quanh gót
+      const pr = pitch*D2R, fl = Math.hypot(K.toe.y, K.toe.z);
+      if(pr > 0){ y += fl*Math.sin(pr)*0.9; z -= K.toe.z*(1 - Math.cos(pr)); } else y += 0.05*sc*Math.sin(-pr);
+      const toeOut = 5*sx;
+      const A = V(sx*P.feetX*sc, K.ankleY + y, z + 0.02*sc);
+      const fd = V(0, K.toe.y, K.toe.z).normalize().applyAxisAngle(X, pr).applyAxisAngle(Y, toeOut*D2R), fu = V(0, 1, 0).applyAxisAngle(X, pr).applyAxisAngle(Y, toeOut*D2R);
+      K.leg(s, A, wp(HB[s + 'UpperLeg']).add(V(sx*0.03*sc, -0.5*sc, 0.5*sc)), fd, fu); };
+    foot('left', uL); foot('right', uR);
+    // ---- đầu: giữ nhìn thẳng về trước, ngả nhẹ ----
+    K.setW(HB.head, K.Q().setFromAxisAngle(X, (P.headDown + (kind === 'run' ? 1.5*m : 0.6*m))*D2R).multiply(K.rw.get(HB.head)));
+    // ---- tay: đánh ngược chân cùng bên, khuỷu gập (chạy gập gần vuông), lòng bàn tay hướng vào người ----
+    const cq = K.chestQ();
+    for(const [s, uu] of [['left', uL], ['right', uR]]){ const sx = s === 'left' ? 1 : -1;
+      const sw = -Math.cos(TAU*(uu - 0.04))*P.armA*D2R + P.armF*D2R, out = P.armOut*D2R;
+      const d = V(sx*Math.sin(out), -Math.cos(out)*Math.cos(sw), Math.cos(out)*Math.sin(sw)).normalize();
+      const fwd = Math.max(0, Math.sin(sw))/Math.sin(Math.max(1e-3, P.armA*D2R + P.armF*D2R));
+      const eb = (P.elbow0 + P.elbowF*fwd)*D2R;
+      let p = Z.clone().addScaledVector(d, -d.z).normalize(); if(kind === 'run'){ p.add(V(-sx*0.3, 0, 0)).addScaledVector(d, -p.dot(d)).normalize(); }
+      const f = d.clone().multiplyScalar(Math.cos(eb)).addScaledVector(p, Math.sin(eb)).normalize();
+      const inn = V(-sx, 0, 0);
+      const Sx = wp(HB[s + 'UpperArm']), E = Sx.clone().addScaledVector(d.clone().applyQuaternion(cq), K.arm[0]);
+      K.aim(HB[s + 'UpperArm'], d.clone().applyQuaternion(cq), inn.clone().applyQuaternion(cq));
+      K.aim(HB[s + 'LowerArm'], f.clone().applyQuaternion(cq), inn.clone().applyQuaternion(cq));
+      if(HB[s + 'MiddleProximal'] || HB[s + 'IndexProximal']){ const hd = f.clone().addScaledVector(inn, 0.15).addScaledVector(p, kind === 'run' ? 0.1 : -0.05).normalize(); K.aim(HB[s + 'Hand'], hd.applyQuaternion(cq), inn.clone().applyQuaternion(cq)); }
+      K.curl(s, P.curl, P.thumb); }
+  });
 }
 
 /* =====================================================================================
@@ -338,9 +502,14 @@ export function createGirlVRM(THREE, T, opts = {}){
   /* ---------------- ĐỘNG TÁC ---------------- */
   const CL = T.clips, mixer = new THREE.AnimationMixer(object), A = {};
   const TS = {attack1:2.0, attack2:2.0, attack3:1.65, skill:1.0, hurt:1.6, die:1.2, revive:1.7, victory:1.1};
-  const LOOP = ['idle', 'idleK', 'idle2', 'run', 'walk', 'think'], IDLE = opts.idle || 'idle', IDK = A_ => CL.idleK && IDLE === 'idle' ? 'idleK' : null;
+  // các dáng đứng yên: đứng yên lâu thì đổi ngẫu nhiên (opts.idle cố định một dáng)
+  const POSES = ['idle', 'idleTruoc', 'idleSau', 'idleVuon'].filter(k=> CL[k]);
+  const LOOP = ['idle', 'idleK', 'idle2', 'run', 'walk', 'think', ...POSES], IDLE = opts.idle || 'idle', IDK = A_ => CL.idleK && IDLE === 'idle' ? 'idleK' : null;
+  const POOL = opts.idle ? [IDLE] : POSES.length ? POSES : [IDLE];
+  let ip = POOL[0], stillT = 0, nextSw = 6 + Math.random()*5; const iw = Object.fromEntries(POOL.map(k=> [k, k === ip ? 1 : 0]));
   Object.keys(CL).forEach(k=>{ const a = A[k] = mixer.clipAction(CL[k]); if(!LOOP.includes(k)){ a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } a.timeScale = TS[k] || 1; a.enabled = true; a.setEffectiveWeight(0); a.play(); a.paused = true; });
-  const IK = IDK(); [IDLE, 'run', 'walk', IK].filter(Boolean).forEach(k=> A[k].paused = false);
+  const IK = IDK(); [...POOL, 'run', 'walk', IK].filter(Boolean).forEach(k=> A[k].paused = false);
+  function pickPose(name){ if(!A[name] || name === ip) return; ip = name; A[name].time = 0; stillT = 0; nextSw = 7 + Math.random()*6; }
   let holdS = 0;   // đang cầm gậy mà đứng yên thì về dáng đứng cũ (tay phải không chống cằm)
   const EVT = {attack1:[{t:0.43, ev:'hit', d:{combo:1, dmgScale:1}}], attack2:[{t:0.25, ev:'hit', d:{combo:2, dmgScale:1.15}}], attack3:[{t:0.6, ev:'hit', d:{combo:3, dmgScale:1.6}}], skill:[{t:0.5, ev:'impact', d:{}}]};
   const CB = {hit:[], impact:[], end:[]};
@@ -439,10 +608,15 @@ export function createGirlVRM(THREE, T, opts = {}){
       const act = (cur ? curW : 0) + (prev ? prevW : 0), base = Math.max(0, 1 - act);
       const mv = Math.min(1, speedS*2.5), rn = Math.max(0, Math.min(1, (speedS - 0.3)/0.35));
       holdS += ((wpnHold && IK ? 1 : 0) - holdS)*Math.min(1, dt*8);
-      A[IDLE].setEffectiveWeight(base*(1 - mv)*(1 - holdS)); if(IK) A[IK].setEffectiveWeight(base*(1 - mv)*holdS); A.walk.setEffectiveWeight(base*mv*(1 - rn)); A.run.setEffectiveWeight(base*mv*rn);
+      // đổi dáng đứng: đứng yên (không chạy, không ra đòn, không cầm gậy) đủ lâu thì chọn dáng khác
+      if(mv < 0.05 && !cur && holdS < 0.5 && !dead) stillT += dt; else if(mv > 0.3) stillT = 0;
+      if(thinking && POOL.includes('idle')) pickPose('idle');   // đang nghĩ bài thì chống cằm
+      else if(POOL.length > 1 && stillT > nextSw){ const others = POOL.filter(k=> k !== ip); pickPose(others[Math.floor(Math.random()*others.length)]); }
+      let iws = 0; for(const k of POOL){ iw[k] += ((k === ip ? 1 : 0) - iw[k])*Math.min(1, dt*2.2); iws += iw[k]; }
+      for(const k of POOL) A[k].setEffectiveWeight(base*(1 - mv)*(1 - holdS)*iw[k]/iws); if(IK) A[IK].setEffectiveWeight(base*(1 - mv)*holdS); A.walk.setEffectiveWeight(base*mv*(1 - rn)); A.run.setEffectiveWeight(base*mv*rn);
       A.run.timeScale = 0.85 + speedS*0.35; A.walk.timeScale = 0.9 + speedS*0.8;
       if(cur) A[cur].setEffectiveWeight(curW); if(prev) A[prev].setEffectiveWeight(prevW);
-      Object.keys(A).forEach(k=>{ if(k !== cur && k !== prev && ![IDLE, IK, 'run', 'walk'].includes(k)) A[k].setEffectiveWeight(0); });
+      Object.keys(A).forEach(k=>{ if(k !== cur && k !== prev && ![...POOL, IK, 'run', 'walk'].includes(k)) A[k].setEffectiveWeight(0); });
       if(wpnHold || (cur && /^(attack|skill)/.test(cur))) wpnLeft = 0.45; else wpnLeft = Math.max(0, wpnLeft - dt);
       wpnS += ((wpnLeft > 0 ? 1 : 0) - wpnS)*Math.min(1, dt*(wpnLeft > 0 ? 22 : 9)); wpn.visible = wpnS > 0.02; wpn.scale.setScalar(Math.max(0.001, wpnS));
       mixer.update(dt);
@@ -450,6 +624,10 @@ export function createGirlVRM(THREE, T, opts = {}){
       springs(dt);
     },
     holdWeapon(on){ wpnHold = !!on; },
+    // dáng đứng yên: danh sách và chọn một dáng (trang xem thử dùng)
+    get idlePoses(){ return POOL.slice(); },
+    get idlePose(){ return ip; },
+    idlePoseSet(name){ pickPose(name); },
     dispose(){ meshes.forEach(m=> m.geometry.dispose()); mixer.stopAllAction(); mixer.uncacheRoot(object); }
   };
   api.update(0);
