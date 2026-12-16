@@ -497,8 +497,9 @@ function victoryClip(K){ const {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 
 // ---- đi và chạy ----
 // Thông số theo người thật thu nhỏ: kind 'walk' (chu kỳ 1,1 giây, chạm đất 60%) hoặc 'run' (0,72 giây, chạm đất 36%, có pha bay)
 const LOCO = {
-  walk:{D:1.1, beta:0.6, stride:0.27, down:0.03, bob:0.016, lift:0.075, kick:0.0, yaw:6, roll:3.5, sway:0.018, lean:2, chest:-5, armOut:9, armA:17, armF:3, elbow0:14, elbowF:16, curl:45, thumb:30, feetX:0.085, heel:14, toeOff:28, headDown:1},
-  run:{D:0.72, beta:0.36, stride:0.36, down:0.075, bob:0.032, lift:0.13, kick:0.2, yaw:8, roll:3, sway:0.01, lean:9, chest:-9, armOut:12, armA:32, armF:-2, elbow0:72, elbowF:12, curl:80, thumb:80, feetX:0.07, heel:6, toeOff:38, headDown:2}};
+  walk:{D:1.1, beta:0.6, stride:0.27, down:0.03, bob:0.016, lift:0.075, kick:0.0, yaw:6, roll:3.5, sway:0.018, lean:2, chest:-5, armOut:9, armA:17, armF:3, elbow0:14, elbowF:16, curl:45, thumb:30, feetX:0.085, heel:14, toeOff:28, headDown:1, hipT:1.2, spineL:0.8, chestL:0, fwd:0},
+  run:{D:0.72, beta:0.36, stride:0.36, down:0.05, bob:0.032, lift:0.13, kick:0.2, yaw:8, roll:3, sway:0.01, lean:9, chest:-9, armOut:12, armA:32, armF:-2, elbow0:72, elbowF:12, curl:80, thumb:80, feetX:0.07, heel:6, toeOff:38, headDown:2, hipT:1.5, spineL:4, chestL:2, fwd:0.018}};
+// hipT: độ chúc của hông (độ). Hông chúc nhiều thì mông chổng ra sau, nên dáng chạy chỉ chúc hông 1,5°, phần ngả người dồn lên lưng, ngực và cả người hơi đổ về trước (fwd)
 function locoClip(K, kind){
   const P = LOCO[kind], {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), D2R = Math.PI/180;
   const ss = s=> s*s*(3 - 2*s), TAU = Math.PI*2;
@@ -507,13 +508,13 @@ function locoClip(K, kind){
     // ---- hông: nhún (đi: cao nhất giữa bước; chạy: thấp nhất lúc chạm đất), lắc sang chân trụ, xoay theo chân bước, nghiêng hạ bên chân vung ----
     const m = Math.cos(4*Math.PI*(uL - P.beta/2)), side = Math.cos(TAU*(uL - P.beta/2));
     const bob = kind === 'walk' ? P.bob*m : -P.bob*m;
-    const hp = wp(HB.hips).add(V(P.sway*side*sc, (-P.down + bob)*sc, 0)); K.moveHips(hp);
+    const hp = wp(HB.hips).add(V(P.sway*side*sc, (-P.down + bob)*sc, P.fwd*sc)); K.moveHips(hp);
     const yawP = -P.yaw*Math.cos(TAU*uL)*D2R;
-    K.turn(HB.hips, X, P.lean*0.6*D2R); K.turn(HB.hips, Y, yawP); K.turn(HB.hips, Z, P.roll*side*D2R);
+    K.turn(HB.hips, X, P.hipT*D2R); K.turn(HB.hips, Y, yawP); K.turn(HB.hips, Z, P.roll*side*D2R);
     // ---- thân: vai xoay ngược hông, giữ vai ngang, ngả theo dáng chạy ----
     const yawC = -P.chest*Math.cos(TAU*uL)*D2R;
     K.turn(HB.spine, Z, -P.roll*0.7*side*D2R); K.turn(HB.spine, Y, (yawC - yawP)*0.45); K.turn(HB.chest, Y, (yawC - yawP)*0.55);
-    K.turn(HB.spine, X, P.lean*0.4*D2R);
+    K.turn(HB.spine, X, P.spineL*D2R); if(P.chestL) K.turn(HB.chest, X, P.chestL*D2R);
     if(kind === 'run') K.turn(HB.chest, X, -1.5*Math.cos(4*Math.PI*(uL - P.beta/2))*D2R);
     // ---- chân ----
     const a = P.stride*sc;
