@@ -506,7 +506,7 @@ export function createGirlVRM(THREE, T, opts = {}){
   const POSES = ['idle', 'idleTruoc', 'idleSau', 'idleVuon'].filter(k=> CL[k]);
   const LOOP = ['idle', 'idleK', 'idle2', 'run', 'walk', 'think', ...POSES], IDLE = opts.idle || 'idle', IDK = A_ => CL.idleK && IDLE === 'idle' ? 'idleK' : null;
   const POOL = opts.idle ? [IDLE] : POSES.length ? POSES : [IDLE];
-  let ip = POOL[0], stillT = 0, nextSw = 6 + Math.random()*5; const iw = Object.fromEntries(POOL.map(k=> [k, k === ip ? 1 : 0]));
+  let ip = POOL[0], lockPose = false, stillT = 0, nextSw = 6 + Math.random()*5; const iw = Object.fromEntries(POOL.map(k=> [k, k === ip ? 1 : 0]));
   Object.keys(CL).forEach(k=>{ const a = A[k] = mixer.clipAction(CL[k]); if(!LOOP.includes(k)){ a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } a.timeScale = TS[k] || 1; a.enabled = true; a.setEffectiveWeight(0); a.play(); a.paused = true; });
   const IK = IDK(); [...POOL, 'run', 'walk', IK].filter(Boolean).forEach(k=> A[k].paused = false);
   function pickPose(name){ if(!A[name] || name === ip) return; ip = name; A[name].time = 0; stillT = 0; nextSw = 7 + Math.random()*6; }
@@ -611,7 +611,7 @@ export function createGirlVRM(THREE, T, opts = {}){
       // đổi dáng đứng: đứng yên (không chạy, không ra đòn, không cầm gậy) đủ lâu thì chọn dáng khác
       if(mv < 0.05 && !cur && holdS < 0.5 && !dead) stillT += dt; else if(mv > 0.3) stillT = 0;
       if(thinking && POOL.includes('idle')) pickPose('idle');   // đang nghĩ bài thì chống cằm
-      else if(POOL.length > 1 && stillT > nextSw){ const others = POOL.filter(k=> k !== ip); pickPose(others[Math.floor(Math.random()*others.length)]); }
+      else if(POOL.length > 1 && !lockPose && stillT > nextSw){ const others = POOL.filter(k=> k !== ip); pickPose(others[Math.floor(Math.random()*others.length)]); }
       let iws = 0; for(const k of POOL){ iw[k] += ((k === ip ? 1 : 0) - iw[k])*Math.min(1, dt*2.2); iws += iw[k]; }
       for(const k of POOL) A[k].setEffectiveWeight(base*(1 - mv)*(1 - holdS)*iw[k]/iws); if(IK) A[IK].setEffectiveWeight(base*(1 - mv)*holdS); A.walk.setEffectiveWeight(base*mv*(1 - rn)); A.run.setEffectiveWeight(base*mv*rn);
       A.run.timeScale = 0.85 + speedS*0.35; A.walk.timeScale = 0.9 + speedS*0.8;
@@ -627,7 +627,8 @@ export function createGirlVRM(THREE, T, opts = {}){
     // dáng đứng yên: danh sách và chọn một dáng (trang xem thử dùng)
     get idlePoses(){ return POOL.slice(); },
     get idlePose(){ return ip; },
-    idlePoseSet(name){ pickPose(name); },
+    idlePoseSet(name, lock = false){ lockPose = !!lock; pickPose(name); },
+    idlePoseAuto(){ lockPose = false; },
     dispose(){ meshes.forEach(m=> m.geometry.dispose()); mixer.stopAllAction(); mixer.uncacheRoot(object); }
   };
   api.update(0);
