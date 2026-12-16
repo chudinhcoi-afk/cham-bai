@@ -3398,13 +3398,18 @@ const SN_FORT = [{x:0, z:21}, {x:0, z:-21}], SN_FR = 3.4, SN_W = 15, SN_L = 25, 
 const SN_BALLS = {NB:3, TH:4, VD:5}, SN_PRIZE = [2, 1, 1];
 const SN_BANKS = [[-8, 6, 1.5], [8, -6, 1.5], [-8, -6, 1.5], [8, 6, 1.5], [-4, 12.5, 1.2], [4, -12.5, 1.2], [4, 12.5, 1.2], [-4, -12.5, 1.2]];
 const SN_TEST = new URLSearchParams(location.search).get('tuyet') === 'thu';
+// tài khoản thử của thầy (lớp thử 10A9): vào sân giờ nào cũng được; ngoài giờ thì vào sân thử, trong giờ chơi cùng học sinh nhưng không lấy giải
+const SN_TESTER = {ma:'GGT7EV', s:'10090001'};
+const snIsTester = (ma, s)=> ma === SN_TESTER.ma && String(s) === SN_TESTER.s;
+const snMeTester = ()=> !!save.acct && snIsTester(save.acct.ma, save.acct.sbd);
 const SN = {on:false, g:null, k:'', dk:'', base:'', tm:-1, balls:0, cdT:0, q:[], frz:0, off:null, offAt:0, I:{}, P:{}, K:{}, G:new Map(), seen:{}, fz:{}, vel:{},
-  timer:null, lastSend:0, lastPull:0, kt:0, it:0, sending:false, pulling:false, kBusy:false, kDirty:false, busy:false, gate:null, well:null, forts:[], fx:[], end:null, cis:[], h:0, f:0, st:0, hudT:0, ice:null, setT:0};
+  timer:null, tst:false, fell:null, lastSend:0, lastPull:0, kt:0, it:0, sending:false, pulling:false, kBusy:false, kDirty:false, busy:false, gate:null, well:null, forts:[], fx:[], end:null, cis:[], h:0, f:0, st:0, hudT:0, ice:null, setT:0};
 const snNow = ()=> Date.now() + (SN.off != null ? SN.off : PEER.off || 0);
 const snVN = (ms = snNow())=> new Date(ms + 7*3600e3);            // giờ Việt Nam, đọc bằng getUTC…
 const snDay = (ms = snNow())=> snVN(ms).toISOString().slice(0, 10);
 const snMin = (ms = snNow())=>{ const d = snVN(ms); return d.getUTCHours()*60 + d.getUTCMinutes() + d.getUTCSeconds()/60; };
-function snPhase(ms){ if(SN_TEST) return 'play'; const m = snMin(ms); return m < SN_OPEN ? 'pre' : m < SN_START ? 'lobby' : m < SN_END ? 'play' : 'post'; }
+const snTst = ()=> SN_TEST || SN.tst;      // đang ở sân thử (không giờ giấc, không thưởng)
+function snPhase(ms){ if(snTst()) return 'play'; const m = snMin(ms); return m < SN_OPEN ? 'pre' : m < SN_START ? 'lobby' : m < SN_END ? 'play' : 'post'; }
 const snLeft = to=> Math.max(0, Math.round((to - snMin())*60));    // số giây còn đến mốc (phút trong ngày)
 const snUid = ()=> fbAuth && fbAuth.uid;
 const snSc = k=> ((k && k.h) || 0) + ((k && k.f) || 0);
@@ -3412,7 +3417,8 @@ const snFrozen = u=> (SN.fz[u] || 0) > performance.now();
 const snFrozenMe = ()=> SN.on && SN.frz > performance.now();
 // máu pháo đài đội tm: 30 + 25 × số bạn đội kia đã vào sân hôm nay; mỗi lần đội kia ném trúng mất 1
 function snFort(tm, I = SN.I, K = SN.K){ const att = Object.keys(I).filter(u=> I[u] && I[u].tm === 1 - tm), max = 30 + 25*Math.max(1, att.length);
-  const dmg = att.reduce((s, u)=> s + ((K[u] && K[u].f) || 0), 0); return {max, hp:Math.max(0, max - dmg), dmg}; }
+  const dmg = att.reduce((s, u)=> s + ((K[u] && K[u].f) || 0), 0), eff = snTst() ? dmg % max : dmg;   // sân thử: đổ thì dựng lại
+  return {max, hp:Math.max(0, max - eff), dmg, fell:Math.floor(dmg/max)}; }
 const snPts = (tm, I = SN.I, K = SN.K)=> Object.keys(I).filter(u=> I[u] && I[u].tm === tm).reduce((s, u)=> s + ((K[u] && K[u].h) || 0), 0);
 // kết quả: đội thắng (0/1, −1 hoà) và bảng xếp hạng cá nhân (chỉ người có ít nhất 1 lượt trúng)
 function snResult(I, K){ const F = [snFort(0, I, K), snFort(1, I, K)], pts = [snPts(0, I, K), snPts(1, I, K)];
@@ -3421,16 +3427,86 @@ function snResult(I, K){ const F = [snFort(0, I, K), snFort(1, I, K)], pts = [sn
   else if(F[0].hp <= 0 && F[1].hp <= 0){ win = F[0].dmg > F[1].dmg ? 1 : F[1].dmg > F[0].dmg ? 0 : -1; how = 'fort'; }
   else if(pts[0] !== pts[1]){ win = pts[0] > pts[1] ? 0 : 1; how = 'pts'; }
   else if(F[0].dmg !== F[1].dmg){ win = F[1].dmg > F[0].dmg ? 0 : 1; how = 'dmg'; }
-  const rank = Object.keys(I).filter(u=> I[u] && snSc(K[u]) > 0).map(u=> ({u, n:I[u].n, l:I[u].l, tm:I[u].tm, h:K[u].h || 0, f:K[u].f || 0, sc:snSc(K[u]), s:+K[u].s || 0}))
-    .sort((a, b)=> b.sc - a.sc || a.s - b.s || (a.u < b.u ? -1 : 1));
+  const rank = Object.keys(I).filter(u=> I[u] && snSc(K[u]) > 0).map(u=> ({u, n:I[u].n, l:I[u].l, tm:I[u].tm, h:K[u].h || 0, f:K[u].f || 0, sc:snSc(K[u]), s:+K[u].s || 0, t:snIsTester(I[u].ma, I[u].s) ? 1 : 0}))
+    .sort((a, b)=> a.t - b.t || b.sc - a.sc || a.s - b.s || (a.u < b.u ? -1 : 1));   // tài khoản thử xếp cuối, không chiếm giải của học sinh
   return {F, pts, win, how, rank}; }
 
 /* ---------- cổng ở nhà (cạnh trại) ---------- */
-function snGateIn(){ SN.gate = null; if(!FARM || !W._fm || !W._fm.snow) return; const [x, z] = W._fm.snow, y = height(x, z), G = labPortalMesh(0xc8f0ff);
+/* cánh cửa gỗ chạm khắc đứng giữa vườn: lại gần thì cửa tự mở, sau cửa là ánh sáng tuyết; bước qua là sang sân */
+let DOOR_GEO = null;
+function doorGeos(){ if(DOOR_GEO) return DOOR_GEO; const R = fmRng(21), F = [], Lf = [], Mt = [], LM = [], St = [];
+  const PW = 0.95, TOP = 3.15;
+  // bậc đá kê chân cửa
+  St.push({g:new THREE.BoxGeometry(2.5, 0.2, 1.1, 3, 1, 2), m:M4(0, 0.05, 0), c:0xb8b2a6, j:fmRough(0.05, 601), u:0.6});
+  St.push({g:new THREE.BoxGeometry(1.7, 0.12, 0.6, 2, 1, 2), m:M4(0, -0.02, 0.85), c:0xa8a296, j:fmRough(0.04, 602), u:0.5});
+  // hai cột khung, chân cột vuông, đầu cột tạc búp hoa
+  [-1, 1].forEach((sx, k)=>{ const x = sx*PW;
+    F.push({g:new THREE.BoxGeometry(0.28, TOP, 0.34), m:M4(x, TOP/2, 0), c:0xd8c0a0, u:1.3, o:k*0.31});
+    F.push({g:new THREE.BoxGeometry(0.38, 0.32, 0.44), m:M4(x, 0.3, 0), c:0xc8ac88, u:0.6});
+    F.push({g:Cy(0.12, 0.17, 0.16, 8), m:M4(x, TOP + 0.38, 0), c:0xc8ac88, u:0.5});
+    // dây lá chạm nổi chạy dọc mặt cột (hai mặt trước, sau)
+    [-1, 1].forEach(sz=>{ for(let i = 0; i < 7; i++){ const y = 0.75 + i*0.34, side = (i % 2 ? 1 : -1)*0.06;
+      F.push({g:new THREE.OctahedronGeometry(0.075, 0), m:M4(x + side, y, sz*0.18, 0.7, 1.4, 0.5, 0, 0, side > 0 ? -0.6 : 0.6), c:0x9c7a52, u:0.3});
+      if(i % 2 === 0) F.push({g:Sp(0.035, 6, 4), m:M4(x - side*0.6, y + 0.14, sz*0.18), c:0xe2b24f}); } }); });
+  // xà ngang hai tầng, giữa có vòm cong tạc hình mặt trời mọc
+  F.push({g:new THREE.BoxGeometry(2.4, 0.26, 0.4), m:M4(0, TOP + 0.1, 0), c:0xcdb492, u:1.4});
+  F.push({g:new THREE.BoxGeometry(2.7, 0.12, 0.48), m:M4(0, TOP + 0.29, 0), c:0xbfa27e, u:1.4});
+  F.push({g:new THREE.TorusGeometry(0.62, 0.07, 6, 24, Math.PI), m:M4(0, TOP + 0.35, 0), c:0xbfa27e, u:0.8});
+  F.push({g:new THREE.CircleGeometry(0.55, 20, 0, Math.PI), m:M4(0, TOP + 0.35, 0.01), c:0xa8875f, u:0.6});
+  F.push({g:new THREE.CircleGeometry(0.55, 20, 0, Math.PI), m:M4(0, TOP + 0.35, -0.01, 1, 1, 1, 0, Math.PI, 0), c:0xa8875f, u:0.6});
+  for(let i = 0; i < 9; i++){ const a = Math.PI*(i + 0.5)/9;
+    Mt.push({g:new THREE.BoxGeometry(0.04, 0.26, 0.06), m:M4(Math.cos(a)*0.36, TOP + 0.35 + Math.sin(a)*0.36, 0, 1, 1, 1, 0, 0, a - Math.PI/2), c:0xe2b24f}); }
+  Mt.push({g:Cy(0.17, 0.17, 0.08, 14), m:M4(0, TOP + 0.37, 0, 1, 1, 1, Math.PI/2, 0, 0), c:0xe8c25a});
+  // hoa thị chạm ở hai góc xà
+  [-1, 1].forEach(sx=> [-1, 1].forEach(sz=>{ const x = sx*PW, y = TOP + 0.1, z = sz*0.21;
+    Mt.push({g:Cy(0.07, 0.07, 0.04, 10), m:M4(x, y, z, 1, 1, 1, Math.PI/2, 0, 0), c:0xe2b24f});
+    for(let i = 0; i < 6; i++){ const a = i/6*Math.PI*2; F.push({g:Sp(0.06, 6, 4), m:M4(x + Math.cos(a)*0.1, y + Math.sin(a)*0.1, z, 1, 1, 0.5), c:0xa07a52, u:0.2}); } }));
+  // cánh cửa (bản lề ở mép trái, gốc toạ độ ở bản lề): ván dọc ghép, khung nẹp, ô trám chạm, tay nắm thanh đồng
+  const LW = 1.62, LH = 2.9, cx = LW/2;
+  for(let i = 0; i < 5; i++){ const v = 0.78 + R()*0.14; _c.setRGB(v, v*0.86, v*0.7); Lf.push({g:new THREE.BoxGeometry(LW/5 - 0.012, LH, 0.09), m:M4(LW/5*(i + 0.5), 0.15 + LH/2, 0), c:_c.getHex(), u:0.9, o:R()}); }
+  [-1, 1].forEach(sz=>{ const z = sz*0.055;
+    [[cx, 0.24, LW, 0.14], [cx, 1.6, LW, 0.12], [cx, LH + 0.08, LW, 0.14]].forEach(([x, y, w, h])=> Lf.push({g:new THREE.BoxGeometry(w, h, 0.04), m:M4(x, y, z), c:0xb08a62, u:0.8}));
+    [[0.07], [LW - 0.07]].forEach(([x])=> Lf.push({g:new THREE.BoxGeometry(0.12, LH, 0.04), m:M4(x, 0.15 + LH/2, z), c:0xb08a62, u:0.8}));
+    [[cx, 0.92], [cx, 2.3]].forEach(([x, y])=>{ Lf.push({g:new THREE.BoxGeometry(0.52, 0.52, 0.03), m:M4(x, y, z*1.25, 1, 1, 1, 0, 0, Math.PI/4), c:0x9c7650, u:0.4});
+      LM.push({g:new THREE.OctahedronGeometry(0.09, 0), m:M4(x, y, z*1.6, 1, 1, 0.4), c:0xe2b24f});
+      for(let i = 0; i < 4; i++){ const a = i*Math.PI/2; Lf.push({g:Sp(0.05, 6, 4), m:M4(x + Math.cos(a)*0.2, y + Math.sin(a)*0.2, z*1.4, 1, 1, 0.5), c:0x8a6440, u:0.2}); } });
+    LM.push({g:Cy(0.025, 0.025, 0.46, 8), m:M4(LW - 0.2, 1.35, sz*0.13), c:0xc9a04a}, {g:new THREE.BoxGeometry(0.03, 0.04, 0.08), m:M4(LW - 0.2, 1.56, sz*0.1), c:0xb08a3e}, {g:new THREE.BoxGeometry(0.03, 0.04, 0.08), m:M4(LW - 0.2, 1.14, sz*0.1), c:0xb08a3e});
+    [0.55, 2.55].forEach(y=> LM.push({g:new THREE.BoxGeometry(0.5, 0.07, 0.02), m:M4(0.25, y, sz*0.075), c:0x4a4744})); });
+  DOOR_GEO = {frame:mergeUV(F), leaf:mergeUV(Lf), metal:mergeUV(Mt), leafMetal:mergeUV(LM), stone:mergeUV(St)}; return DOOR_GEO; }
+function doorGlowTex(){ return canvasTex(128, 256, (x, w, h)=>{ const g = x.createRadialGradient(w/2, h*0.55, 4, w/2, h*0.55, h*0.6);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(210,240,255,.95)'); g.addColorStop(0.7, 'rgba(120,190,255,.55)'); g.addColorStop(1, 'rgba(60,120,220,.15)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  const R = fmRng(33); for(let i = 0; i < 70; i++){ x.fillStyle = `rgba(255,255,255,${0.35 + R()*0.6})`; x.beginPath(); x.arc(R()*w, R()*h, 0.6 + R()*1.8, 0, 7); x.fill(); } }, 1); }
+function doorObj(){ const G = doorGeos(), M = wellMats(), o = new THREE.Group();
+  const add = (geo, mat)=>{ const m = new THREE.Mesh(geo, mat); m.castShadow = !!tier.shadow; m.receiveShadow = !!tier.shadow; return m; };
+  o.add(add(G.frame, M.wood), add(G.metal, M.metal), add(G.stone, M.stone));
+  const glowM = new THREE.MeshBasicMaterial({map:doorGlowTex(), transparent:true, opacity:0, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending});
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.64, 2.92), glowM); glow.position.set(0, 1.61, -0.1); o.add(glow);
+  const spillM = new THREE.MeshBasicMaterial({color:0xbfe6ff, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending});
+  const spill = new THREE.Mesh(new THREE.CircleGeometry(1.3, 24, 0, Math.PI), spillM); spill.rotation.x = -Math.PI/2; spill.position.set(0, 0.17, 0.02); o.add(spill);
+  // bông tuyết nhỏ bay ra từ khung cửa khi cửa mở
+  const N = 28, pos = new Float32Array(N*3), seed = []; for(let i = 0; i < N; i++){ seed.push([Math.random(), Math.random(), Math.random()]); }
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const flakes = new THREE.Points(pg, new THREE.PointsMaterial({color:0xffffff, size:0.09, transparent:true, opacity:0, depthWrite:false})); flakes.frustumCulled = false; o.add(flakes);
+  // đỉnh hai cột: hai viên pha lê băng, sáng lên khi cửa mở
+  const gemM = new THREE.MeshBasicMaterial({color:0xaee6ff, transparent:true, opacity:0.55});
+  [-0.95, 0.95].forEach(x=>{ const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), gemM); g.position.set(x, 3.15 + 0.62, 0); g.scale.y = 1.5; o.add(g); });
+  const hinge = new THREE.Group(); hinge.position.set(-0.81, 0, 0); hinge.add(add(G.leaf, M.wood), add(G.leafMetal, M.metal)); o.add(hinge);
+  o.userData.door = {hinge, glow, spill, flakes, seed, gemM, open:0}; return o; }
+function snGateIn(){ SN.gate = null; if(!FARM || !W._fm || !W._fm.snow) return; const [x, z] = W._fm.snow, y = height(x, z), G = doorObj();
   G.position.set(x, y, z); G.rotation.y = Math.atan2(-x, -z); world.add(G);
   const sm = new THREE.Mesh(merge(snowmanParts()), toon({vertexColors:true, flatShading:true})), a = Math.atan2(-x, -z) + Math.PI/2; sm.position.set(x + Math.sin(a)*2.4, height(x + Math.sin(a)*2.4, z + Math.cos(a)*2.4), z + Math.cos(a)*2.4); sm.rotation.y = Math.atan2(-x, -z); world.add(sm); outline(sm, 0.04, true);
-  const lab = textSprite('❄️ Sân ném tuyết\n20:30 – 21:00 mỗi tối', {screen:0.026, color:'#d8f2ff'}); lab.position.set(x, y + 4.4, z); world.add(lab);
-  SN.gate = {snK:'gate', G, snTxt:'❄️ Vào sân ném tuyết'}; }
+  const lab = textSprite('🚪 Cửa sang sân ném tuyết\n20:30 – 21:00 mỗi tối', {screen:0.026, color:'#d8f2ff'}); lab.position.set(x, y + 4.7, z); world.add(lab);
+  SN.gate = {snK:'gate', G, snTxt:'🚪 Mở cửa sang sân ném tuyết', lz:null, cd:0}; }
+// cửa tự mở khi đến gần; đi xuyên qua khung cửa (từ phía vườn) là sang sân
+const _dv = new THREE.Vector3();
+function snDoorAnim(dt, t){ const S = SN.gate, D = S && S.G.userData.door; if(!D) return; const P = player.position, d = S.G.position.distanceTo(P);
+  const want = d < 6.5 ? 1 : 0; D.open += (want - D.open)*Math.min(1, dt*(want ? 2.2 : 1.6)); const o = D.open, e = o*o*(3 - 2*o);
+  D.hinge.rotation.y = e*1.95; D.glow.material.opacity = Math.min(1, e*1.15)*(0.85 + 0.15*Math.sin(t*0.003)); D.spill.material.opacity = e*0.35; D.gemM.opacity = 0.45 + e*0.5;
+  D.flakes.visible = e > 0.02; if(D.flakes.visible){ D.flakes.material.opacity = e*0.9; const a = D.flakes.geometry.attributes.position, T = t*0.001;
+    for(let i = 0; i < D.seed.length; i++){ const [u, v, w] = D.seed[i], k = (T*0.35 + w) % 1; a.setXYZ(i, (u - 0.5)*1.4 + Math.sin(T*2 + i)*0.08, 0.3 + v*2.6 - k*0.6, 0.05 + k*2.2); } a.needsUpdate = true; }
+  _dv.copy(P); S.G.worldToLocal(_dv); const lz = _dv.z, inside = Math.abs(_dv.x) < 0.85 && _dv.y > -1 && _dv.y < 3;
+  if(S.lz != null && e > 0.75 && inside && S.lz > 0.05 && lz <= 0.05 && performance.now() > S.cd && !SN.busy && !inQuiz){ S.cd = performance.now() + 3000; snEnterAsk(); }
+  S.lz = lz; }
 const snowmanParts = ()=> [{g:Sp(0.75, 12, 9), m:M4(0, 0.7, 0), c:0xffffff}, {g:Sp(0.52, 12, 9), m:M4(0, 1.75, 0), c:0xffffff}, {g:Sp(0.36, 12, 9), m:M4(0, 2.5, 0), c:0xffffff},
   {g:Co(0.07, 0.45, 6), m:M4(0, 2.5, 0.48, 1, 1, 1, Math.PI/2, 0, 0), c:0xff8a2a}, {g:Sp(0.05, 6, 5), m:M4(-0.13, 2.62, 0.31), c:0x222222}, {g:Sp(0.05, 6, 5), m:M4(0.13, 2.62, 0.31), c:0x222222},
   {g:Cy(0.28, 0.32, 0.35, 10), m:M4(0, 2.95, 0), c:0x3a3a4a}, {g:Cy(0.45, 0.45, 0.05, 12), m:M4(0, 2.78, 0), c:0x3a3a4a}, {g:Cy(0.4, 0.46, 0.14, 12), m:M4(0, 2.12, 0), c:0xd94f3a},
@@ -3444,8 +3520,9 @@ function snAct(M){ if(M.snK === 'gate') return snEnterAsk(); if(M.snK === 'well'
 async function snEnterAsk(){ if(SN.busy || SN.on) return; const A = save.acct; auInit(); sfx('click');
   if(!A || !fbAuth) return snInfo('Sân ném tuyết dành cho học sinh đã vào lớp. Em đăng nhập lớp để chơi cùng các bạn nhé.');
   if(+grade !== +A.khoi) return snInfo(`Sân ném tuyết của em ở vùng đất Lớp ${A.khoi}.`);
+  SN.tst = false; const ph0 = snPhase(); if(snMeTester() && (ph0 === 'pre' || ph0 === 'post')) SN.tst = true;
   const ph = snPhase(); if(ph === 'pre') return snInfo(); if(ph === 'post') return snResultDlg(snDay(), String(A.khoi));
-  SN.busy = true; try{ await snJoin(); } finally{ SN.busy = false; } }
+  SN.busy = true; try{ await snJoin(); } finally{ SN.busy = false; if(!SN.on) SN.tst = false; } }
 function snRules(){ return `<div class="fmList">${fmRow('⏰', 'Cổng mở 20:25, ném từ 20:30 đến 21:00', 'Mỗi tối một ván. Vào sân lần đầu thì em được chia ngẫu nhiên vào 🔴 Đỏ hoặc 🔵 Xanh, cả tối giữ nguyên đội.')}
   ${fmRow('❄️', 'Giải toán lấy cầu tuyết', `Ở Giếng tuyết giữa sân: Dễ +3, Vừa +4, Khó +5 quả. Mang tối đa ${SN_MAX} quả.`)}
   ${fmRow('🎯', 'Ném trúng bạn đội kia', 'Bạn ấy đóng băng 3 giây, đội em +1 điểm. Bị ném trúng không mất điểm.')}
@@ -3453,7 +3530,7 @@ function snRules(){ return `<div class="fmList">${fmRow('⏰', 'Cổng mở 20:2
   ${fmRow('🏆', 'Nhất +2, nhì +1, ba +1 điểm thường xuyên', `Xếp theo số lần ném trúng (bạn và pháo đài) của cả sân. Đội thắng: mỗi bạn có ném trúng +${SN_XU} 🪙.`)}</div>`; }
 function snInfo(msg){ const ph = snPhase(), wait = ph === 'pre' ? snLeft(SN_OPEN) : 0;
   fmOpen(fmHd('❄️ Sân ném tuyết', msg || (wait ? `Cổng mở lúc 20:25, còn ${wait >= 3600 ? Math.floor(wait/3600) + ' giờ ' + Math.floor(wait % 3600/60) + ' phút' : mmss(wait)} nữa.` : '')) + snRules()); }
-async function snJoin(){ const A = save.acct, uid = snUid(), k = String(A.khoi), dk = SN_TEST ? 'thu' : snDay(), base = `game/tuyet/${k}/${dk}`;
+async function snJoin(){ const A = save.acct, uid = snUid(), k = String(A.khoi), dk = snTst() ? 'thu' : snDay(), base = `game/tuyet/${k}/${dk}`;
   let I, P, K; try{ [I, P, K] = await Promise.all([fb(base + '/i'), fb(base + '/p'), fb(base + '/k')]); }
   catch(e){ toast(e.message === 'DENIED' ? '❄️ Máy chủ chưa mở sân ném tuyết — nhờ thầy/cô bật nhé' : '❄️ Chưa kết nối được máy chủ — thử lại sau ít phút', 3200); return; }
   I = I || {}; P = P || {}; K = K || {}; const now = snNow(), live = Object.keys(P).filter(u=> u !== uid && P[u] && now - (P[u].t || 0) < 20000);
@@ -3467,7 +3544,8 @@ async function snJoin(){ const A = save.acct, uid = snUid(), k = String(A.khoi),
   catch(e){ toast(e.message === 'DENIED' ? '❄️ Máy chủ chưa mở sân ném tuyết — nhờ thầy/cô bật nhé' : '❄️ Chưa vào được sân — thử lại nhé', 3200); return; }
   I[uid] = rec; const mk = K[uid] || {};
   Object.assign(SN, {k, dk, base, tm, I, P:{}, K, h:mk.h || 0, f:mk.f || 0, st:+mk.s || 0});
-  if(!SN_TEST){ save.sn = save.sn || {}; save.sn.pend = save.sn.pend || {}; save.sn.pend[dk] = k; persist(); }
+  if(!snTst()){ save.sn = save.sn || {}; save.sn.pend = save.sn.pend || {}; save.sn.pend[dk] = k; persist(); }
+  SN.fell = [snFort(0, I, K).fell, snFort(1, I, K).fell];
   snEnter(); }
 function snEnter(){ const g = grade; SN.g = g;
   SN.cis = zones.filter(z=> !z.lock && z.ci != null && META[g][z.ci] && META[g][z.ci].n).map(z=> z.ci);
@@ -3479,7 +3557,7 @@ function snEnter(){ const g = grade; SN.g = g;
   clearInterval(SN.timer); SN.timer = setInterval(snTick, 250); snTick();
   const ph = snPhase(); toast(`❄️ Em ở <b>${SN_TEAM[SN.tm].ic} đội ${SN_TEAM[SN.tm].n}</b>!<br><span style="font-size:.62em">${ph === 'lobby' ? `Còn ${mmss(snLeft(SN_START))} nữa bắt đầu ném — ra ❄️ Giếng tuyết giữa sân lấy cầu trước nhé` : 'Ra ❄️ Giếng tuyết giữa sân giải toán lấy cầu, rồi ném vào đội kia và pháo đài của họ'}</span>`, 4600); }
 const snSpawn = ()=> ({x:(Math.random() - 0.5)*12, z:(SN.tm ? -1 : 1)*(15 + Math.random()*1.5)});
-function snExit(){ if(!SN.on) return; SN.on = false; clearInterval(SN.timer); SN.timer = null; snDropAll(); fmClose();
+function snExit(){ if(!SN.on) return; SN.on = false; SN.tst = false; clearInterval(SN.timer); SN.timer = null; snDropAll(); fmClose();
   if(snUid() && SN.base) fb(`${SN.base}/p/${snUid()}`, 'DELETE').catch(()=>{}); if(SN.kDirty) snPutK();
   snHud(false); sfx('lvl'); flashScreen('#ffc24a', 0.6); buildWorld(SN.g);
   if(SN.gate){ const p = SN.gate.G.position, x = p.x*0.8, z = p.z*0.8; player.position.set(x, height(x, z), z); player.rotation.y = Math.atan2(-x, -z); }
@@ -3540,7 +3618,9 @@ function snTick(){ if(!SN.on || !running) return; const ph = snPhase(), n = Obje
   if(t - SN.lastSend >= per) snSend(); if(t - SN.lastPull >= per) snPull();
   if(t - SN.kt >= (ph === 'play' ? 2500 : 6000)) snPullK(); if(t - SN.it >= 10000) snPullI();
   if(SN.kDirty) snPutK();
-  if(!SN.end && !SN_TEST && ph === 'post'){ SN.end = {at:t, why:'time'}; snEndShow(); }
+  if(!SN.end && !snTst() && ph === 'post'){ SN.end = {at:t, why:'time'}; snEndShow(); }
+  if(!SN.end && snTst() && SN.fell){ const F = [snFort(0), snFort(1)], d = F.map((f, i)=> f.fell > SN.fell[i]);   // sân thử: pháo đài đổ thì hết ván, vào lại có pháo đài mới
+    if(d[0] || d[1]){ SN.end = {at:t, why:'fort', win:d[0] && d[1] ? -1 : d[0] ? 1 : 0}; snEndShow(); } }
   if(!SN.end){ const R = snResult(SN.I, SN.K); if(R.how === 'fort'){ SN.end = {at:t, why:'fort', win:R.win}; snEndShow(); } } }
 async function snSend(){ if(SN.sending || document.hidden || !snUid()) return; SN.sending = true; SN.lastSend = Date.now(); const P = player.position, now = snNow();
   SN.q = SN.q.filter(q=> now - q.t < 3000); const rec = {x:Math.round(P.x*10)/10, z:Math.round(P.z*10)/10, r:Math.round(player.rotation.y*100)/100, t:{'.sv':'timestamp'}};
@@ -3600,7 +3680,7 @@ function snPuff(x, z){ const m = new THREE.Mesh(SN.ballGeo, new THREE.MeshBasicM
 
 /* ---------- mỗi khung hình ---------- */
 function snUpdate(dt, t){
-  if(SN.gate && !SN.on){ const d = SN.gate.G.userData.disc; if(d) d.material.opacity = 0.25 + 0.15*Math.sin(t*0.004); }
+  if(SN.gate && !SN.on) snDoorAnim(dt, t);
   if(!SN.on) return; const P = player.position;
   // trong sân, không đi xuyên pháo đài, giếng, ụ tuyết
   P.x = Math.max(-SN_W + 0.5, Math.min(SN_W - 0.5, P.x)); P.z = Math.max(-SN_L + 0.6, Math.min(SN_L - 0.6, P.z));
@@ -3658,27 +3738,27 @@ function snHud(on){ let el = $('snHud');
     const b = document.createElement('button'); b.id = 'snThrowB'; b.textContent = '❄️'; b.title = 'Ném cầu tuyết (phím F hoặc dấu cách)'; b.style.cssText = 'position:fixed;right:18px;bottom:' + (mobile ? 168 : 120) + 'px;z-index:30;width:76px;height:76px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 30%,#ffffff,#b8e6ff 60%,#5fb0e8);font-size:32px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer';
     b.onclick = e=>{ e.preventDefault(); snThrow(); }; document.body.appendChild(b); }
   if(!SN.on) return; const ph = snPhase(), F = [snFort(0), snFort(1)], pts = [snPts(0), snPts(1)], me = SN_TEAM[SN.tm];
-  const clock = SN_TEST ? 'sân thử' : SN.end ? 'hết ván' : ph === 'lobby' ? `bắt đầu sau ${mmss(snLeft(SN_START))}` : ph === 'play' ? `⏱ ${mmss(snLeft(SN_END))}` : 'hết giờ';
+  const clock = snTst() ? (SN.end ? 'hết ván thử' : 'sân thử') : SN.end ? 'hết ván' : ph === 'lobby' ? `bắt đầu sau ${mmss(snLeft(SN_START))}` : ph === 'play' ? `⏱ ${mmss(snLeft(SN_END))}` : 'hết giờ';
   const R = snResult(SN.I, SN.K).rank, my = R.findIndex(x=> x.u === snUid());
   const top = R.slice(0, 3).map((x, i)=> `<span style="color:${SN_TEAM[x.tm].css}">${['🥇', '🥈', '🥉'][i]} ${escHtml(x.n)} ${x.sc}</span>`).join(' · ');
   el.innerHTML = `<div style="display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap"><span style="color:${SN_TEAM[0].css}">🔴 ${pts[0]} đ · 🏰 ${Math.ceil(F[0].hp/F[0].max*100)}%</span><b>${clock}</b><span style="color:${SN_TEAM[1].css}">🔵 ${pts[1]} đ · 🏰 ${Math.ceil(F[1].hp/F[1].max*100)}%</span></div>
     <div style="font-weight:500;font-size:12.5px;opacity:.95">${me.ic} Em: <b>${SN.balls}/${SN_MAX}</b> cầu · trúng <b>${SN.h + SN.f}</b>${my >= 0 ? ` · hạng <b>${my + 1}</b>` : ''} · ${Object.keys(SN.P).length + 1} bạn trong sân <button id="snOut" style="margin-left:6px;font:inherit;padding:1px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;cursor:pointer">🚪 Rời sân</button></div>
     ${top ? `<div style="font-size:12px;margin-top:2px">${top}</div>` : ''}${snFrozenMe() ? '<div style="color:#9fe6ff">🧊 Đang đóng băng…</div>' : ''}`;
-  $('snOut').onclick = ()=>{ if(SN.end || SN_TEST || confirm('Rời sân ném tuyết? Em vào lại được trước 21:00, vẫn giữ đội và số lượt trúng.')) snExit(); };
+  $('snOut').onclick = ()=>{ if(SN.end || snTst() || confirm('Rời sân ném tuyết? Em vào lại được trước 21:00, vẫn giữ đội và số lượt trúng.')) snExit(); };
   const b = $('snThrowB'); if(b) b.style.opacity = SN.balls > 0 && ph === 'play' && !SN.end && !snFrozenMe() ? 1 : 0.45; }
-function snEndShow(){ const R = snResult(SN.I, SN.K), w = R.win; sfx('lvl');
-  const head = w < 0 ? '🤝 Hai đội hoà!' : `${SN_TEAM[w].ic} Đội ${SN_TEAM[w].n} thắng${R.how === 'fort' ? ' — phá đổ pháo đài đội kia' : ''}!`;
+function snEndShow(){ const R = snResult(SN.I, SN.K), w = SN.end && SN.end.win != null ? SN.end.win : R.win, fort = (SN.end && SN.end.why === 'fort') || R.how === 'fort'; sfx('lvl');
+  const head = w < 0 ? '🤝 Hai đội hoà!' : `${SN_TEAM[w].ic} Đội ${SN_TEAM[w].n} thắng${fort ? ' — phá đổ pháo đài đội kia' : ''}!`;
   if(w === SN.tm) hero.victory && hero.victory();
-  fmOpen(fmHd('❄️ Hết ván', head) + snBoard(R) + `<p style="font-size:13px;opacity:.85;margin:8px 0 0">Phần thưởng được cộng sau 21:00, khi bảng điểm cả sân đã chốt.</p><div style="margin-top:10px"><button class="ibtn" id="snBack">🏡 Về nhà</button></div>`);
+  fmOpen(fmHd('❄️ Hết ván', head) + snBoard(R) + `<p style="font-size:13px;opacity:.85;margin:8px 0 0">${snTst() ? 'Sân thử không có thưởng. Vào lại là có pháo đài mới.' : 'Phần thưởng được cộng sau 21:00, khi bảng điểm cả sân đã chốt.'}</p><div style="margin-top:10px"><button class="ibtn" id="snBack">🏡 Về nhà</button></div>`);
   const b = $('snBack'); if(b) b.onclick = snExit; }
 function snBoard(R){ const me = snUid();
-  return `<div class="fmList">${R.rank.slice(0, 10).map((x, i)=> fmRow(i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}.`, `<span style="color:${SN_TEAM[x.tm].css}">${SN_TEAM[x.tm].ic}</span> ${escHtml(x.n)} · ${escHtml(x.l)}${x.u === me ? ' (em)' : ''}`, `${x.sc} lần trúng: ${x.h} bạn, ${x.f} pháo đài${i < 3 ? ` · +${SN_PRIZE[i]} điểm thường xuyên` : ''}`)).join('') || '<p style="opacity:.75">Chưa có ai ném trúng.</p>'}</div>`; }
+  return `<div class="fmList">${R.rank.slice(0, 10).map((x, i)=> fmRow(x.t ? '🧪' : i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}.`, `<span style="color:${SN_TEAM[x.tm].css}">${SN_TEAM[x.tm].ic}</span> ${escHtml(x.n)} · ${escHtml(x.l)}${x.t ? ' (thử)' : ''}${x.u === me ? ' (em)' : ''}`, `${x.sc} lần trúng: ${x.h} bạn, ${x.f} pháo đài${i < 3 && !x.t ? ` · +${SN_PRIZE[i]} điểm thường xuyên` : ''}`)).join('') || '<p style="opacity:.75">Chưa có ai ném trúng.</p>'}</div>`; }
 
 /* ---------- chốt thưởng sau 21:00 ---------- */
 async function snSettle(dk, k){ const S = save.sn = save.sn || {}; S.aw = S.aw || {}; if(S.aw[dk] || !snUid()) return null;
   const base = `game/tuyet/${k}/${dk}`; let I, K; try{ [I, K] = await Promise.all([fb(base + '/i'), fb(base + '/k')]); }catch(e){ return null; }
   I = I || {}; K = K || {}; const R = snResult(I, K), u = snUid(), me = I[u]; if(!me){ delete (S.pend || {})[dk]; persist(); return null; }
-  const i = R.rank.findIndex(x=> x.u === u), b = i >= 0 && i < 3 ? SN_PRIZE[i] : 0, xu = R.win === me.tm && snSc(K[u]) > 0 ? SN_XU : 0;
+  const i = R.rank.findIndex(x=> x.u === u), b = i >= 0 && i < 3 && !R.rank[i].t ? SN_PRIZE[i] : 0, xu = R.win === me.tm && snSc(K[u]) > 0 ? SN_XU : 0;
   const A = S.aw[dk] = {r:i + 1, b, x:xu, w:R.win, tm:me.tm}; delete (S.pend || {})[dk];
   if(xu) fmGet().x += xu;
   if(b){ S.du = (S.du || 0) + b; } snBonus(); persist(); if(xu) fmSave(); syncSoon();
