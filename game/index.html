@@ -267,7 +267,7 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
   <div class="howto">
     <div>🎮 <b>Di chuyển:</b> phím W A S D hoặc mũi tên · kéo chuột để xoay góc nhìn · lăn chuột để phóng to. Điện thoại: cần điều khiển bên trái, vuốt màn hình để xoay. Đến gần một chỗ rồi bấm nút giữa màn hình (phím E).</div>
     <div>🪣 <b>Giếng toán</b> ở mỗi khu vườn: chọn cỡ gầu rồi giải một câu toán. Đúng thì giếng cho nước: câu Nhận biết <b>+1 💧</b>, Thông hiểu <b>+2 💧</b>, Vận dụng <b>+3 💧</b>. Sai thì lần đó chưa có nước, dạng bài đó sẽ quay lại để em làm lại.</div>
-    <div>🌱 <b>Trồng cây:</b> gieo hạt vào luống đất, tưới đủ 3 lần thì cây chín, thu hoạch mang về kho. Cây cam lớn dần sau mỗi lần tưới, chín thì hái được cam.</div>
+    <div>🌱 <b>Trồng cây:</b> gieo hạt vào luống đất trống, luống sẽ ghi tên em và bạn khác không gieo được. Cây lớn theo giờ thật: mỗi lần tưới đất ẩm 1 ngày, quá 1 ngày không tưới cây héo, quá 2 ngày cây chết. Chín thì thu hoạch mang về kho. Mỗi bạn chăm tối đa 2 luống cùng lúc. Cây cam lớn dần sau mỗi lần tưới, chín thì hái được cam.</div>
     <div>🛒 <b>Chợ</b> ở nhà: bán rau, cam, trứng, sữa lấy xu 🪙; mua hạt giống, gà, bò và đồ trang trí. 🐔 <b>Chuồng:</b> cho gà, bò ăn rau, một lúc sau nhặt trứng, lấy sữa.</div>
     <div>🌅 <b>Ngắm cảnh</b> ở cánh đồng hoa và đỉnh đồi: bảng điều khiển ẩn đi, có thể đổi giờ trong ngày và 📷 chụp ảnh nông trại.</div>
     <div>📜 <b>Nhiệm vụ và điểm thường xuyên:</b> mỗi chương có 5 nhiệm vụ, mỗi nhiệm vụ <b>2 điểm</b> (đủ 5 = 10 điểm): 💧 đúng 15 câu · 🧩 đúng ít nhất 70% số dạng · 🌾 đúng 5 câu Vận dụng (chương không có Vận dụng: 8 câu Thông hiểu) · 📅 làm bài 2 ngày, mỗi ngày từ 5 câu · 🏪 đạt <b>Phiên chợ cuối chương</b> (5 câu, đúng từ 4, tối đa 3 lượt/ngày). Xong nhiệm vụ nào là điểm tự gửi cho thầy/cô.</div>
@@ -2439,9 +2439,9 @@ function tutUpd(dt){ if(!tut) return; tut.tt += dt; const s = TUT[tut.i]; if(s.o
    Điểm thường xuyên: 5 nhiệm vụ mỗi chương, mỗi nhiệm vụ 2 điểm (save.tx[g][ci].k = {t1..t5: ngày xong}, X.b = 2 × số nhiệm vụ).
    Dữ liệu nông trại: save.fm (gửi lên game/kq/{mã}/{sbd}/fm). */
 const WATER_N = 3;
-const CROPS = {cai:{n:'Cải', ic:'🥬', seed:2, w:1, y:2, sell:4, col:0x5fbf4a}, carot:{n:'Cà rốt', ic:'🥕', seed:5, w:2, y:2, sell:8, col:0xf08a2a},
-  cachua:{n:'Cà chua', ic:'🍅', seed:8, w:2, y:3, sell:7, col:0xe0402e}, ngo:{n:'Ngô', ic:'🌽', seed:12, w:3, y:3, sell:11, col:0xf2c94a},
-  dua:{n:'Dưa hấu', ic:'🍉', seed:20, w:4, y:2, sell:30, col:0x3c9a3a}};
+const CROPS = {cai:{n:'Cải', ic:'🥬', seed:2, w:1, gh:24, y:2, sell:4, col:0x5fbf4a}, carot:{n:'Cà rốt', ic:'🥕', seed:5, w:2, gh:36, y:2, sell:8, col:0xf08a2a},
+  cachua:{n:'Cà chua', ic:'🍅', seed:8, w:2, gh:48, y:3, sell:7, col:0xe0402e}, ngo:{n:'Ngô', ic:'🌽', seed:12, w:3, gh:60, y:3, sell:11, col:0xf2c94a},
+  dua:{n:'Dưa hấu', ic:'🍉', seed:20, w:4, gh:72, y:2, sell:30, col:0x3c9a3a}};
 const GOODS = Object.assign({}, ...Object.entries(CROPS).map(([k, c])=> ({[k]:{n:c.n, ic:c.ic, sell:c.sell}})), {cam:{n:'Cam', ic:'🍊', sell:6}, trung:{n:'Trứng', ic:'🥚', sell:9}, sua:{n:'Sữa', ic:'🥛', sell:30}});
 const ANIMALS = {ga:{n:'Gà', ic:'🐔', cost:30, max:6, eat:1, sec:90, give:'trung', gn:'trứng'}, bo:{n:'Bò', ic:'🐄', cost:120, max:3, eat:2, sec:120, give:'sua', gn:'sữa'}};
 const FEED = ['cai', 'ngo', 'carot', 'cachua', 'dua'];
@@ -2453,7 +2453,10 @@ const VIEW = {on:false, shot:false, tod:0, s:null, it:null};
 
 function fmGet(){ const F = save.fm = save.fm && typeof save.fm === 'object' ? save.fm : {};
   if(!F.ini){ F.ini = 1; F.w = 0; F.x = 20; F.sd = {cai:4}; }
-  ['sd', 'pr', 'an', 'at', 'dc', 'p', 'tr', 'vw'].forEach(k=>{ if(!F[k] || typeof F[k] !== 'object') F[k] = {}; });
+  ['sd', 'pr', 'an', 'at', 'dc', 'p', 'tr', 'vw', 'lp'].forEach(k=>{ if(!F[k] || typeof F[k] !== 'object') F[k] = {}; });
+  // luống riêng kiểu cũ (tưới đủ 3 lần) đã bỏ: trả lại hạt và số nước đã tưới
+  if(!F.mg){ F.mg = 1; Object.values(F.p).forEach(G=> G && typeof G === 'object' && Object.values(G).forEach(A=> A && typeof A === 'object' && Object.values(A).forEach(v=>{
+    if(v && CROPS[v.t]){ fmAdd(F.sd, v.t, 1); F.w = (+F.w || 0) + Math.max(0, Math.min(3, +v.s || 0))*CROPS[v.t].w; } }))); F.p = {}; }
   F.w = Math.max(0, Math.floor(+F.w || 0)); F.x = Math.max(0, Math.floor(+F.x || 0)); F.v = +F.v || 0; return F; }
 function fmN(o, k){ return Math.max(0, Math.floor(+(o && o[k]) || 0)); }
 function fmAdd(o, k, n){ o[k] = fmN(o, k) + n; if(o[k] <= 0) delete o[k]; }
@@ -2461,9 +2464,44 @@ function fmSave(){ const F = fmGet(); F.v++; persist(); syncSoon(); fmHud(); }
 function fmHud(){ const el = $('fmHud'); if(!el) return; const F = fmGet(); el.innerHTML = `<span title="Giọt nước: giải toán ở 🪣 Giếng toán để lấy thêm">💧 <b>${F.w}</b></span><span title="Xu: bán nông sản ở 🛒 Chợ">🪙 <b>${F.x}</b></span>`; }
 function fmInfo(){ const F = fmGet(), nTitle = Object.values(save.tx || {}).reduce((t, G)=> t + Object.values(G).filter(X=> X.title).length, 0), nA = fmN(F.an, 'ga') + fmN(F.an, 'bo');
   return `<div>🧠 ${save.stars} câu đúng</div><div>💧 ${F.w} giọt nước</div><div>🪙 ${F.x} xu</div>${nA ? `<div>🐔 ${nA} vật nuôi</div>` : ''}${nTitle ? `<div>🏆 ${nTitle} danh hiệu</div>` : ''}`; }
-function fmPlots(g, ci){ const F = fmGet(), G = F.p[g] = F.p[g] || {}, A = G[ci], out = [];
-  for(let i = 0; i < 6; i++){ const v = A && A[i]; out.push(v && CROPS[v.t] ? {t:v.t, s:Math.min(WATER_N, Math.max(0, +v.s || 0))} : 0); }
-  G[ci] = out; return out; }
+/* ---------- luống chung: cây lớn theo giờ thật; ai gieo thì luống mang tên người đó, bạn khác không gieo được ----------
+   Máy chủ: game/vuon/{khối vùng đất}/{chương}/{luống} = {t, ma, s, n, l, p, w, g, f}
+   p: lúc gieo · w: lần tưới gần nhất · g: thời gian đã lớn (ms) tính tới lúc w · f: sau mốc này luống trống cho người khác.
+   Tưới xong đất ẩm WET_H giờ (cây lớn); khô thì cây héo, héo quá WILT_H giờ thì chết; chín mà để quá RIPE_H giờ thì hỏng.
+   Máy chưa vào lớp (máy thử, thực hành): luống riêng trên máy (save.fm.lp), không thấy luống của bạn. */
+const HR = 3600e3, WET_H = 24, WILT_H = 24, RIPE_H = 48, FREE_H = 24, MY_MAX = 2;
+const VU = {g:null, d:{}, at:0, rt:0, busy:false, pulling:false, noRule:false};
+const fmNow = ()=> Date.now();
+const fmOnline = ()=> !!(save.acct && !GUEST);
+function fmPS(p, now = fmNow()){ const C = CROPS[p.t], G = C.gh*HR, g0 = Math.max(0, +p.g || 0), wEnd = p.w + WET_H*HR,
+    ripeAt = g0 + WET_H*HR >= G ? p.w + Math.max(0, G - g0) : Infinity, deadAt = ripeAt < Infinity ? ripeAt + RIPE_H*HR : wEnd + WILT_H*HR;
+  const prog = Math.min(1, (g0 + Math.max(0, Math.min(now, wEnd, ripeAt) - p.w))/G), st = now >= deadAt ? 'dead' : now >= ripeAt ? 'ripe' : now >= wEnd ? 'wilt' : 'grow';
+  return {st, prog, wet:Math.max(0, wEnd - now), ripeAt, deadAt, freeAt:deadAt + FREE_H*HR, stage:st === 'ripe' ? WATER_N : Math.min(WATER_N - 1, Math.floor(prog*WATER_N))}; }
+const fmFreeAt = p=> fmPS(p, p.w).freeAt;
+const fmOwner = p=> `${p.n || 'bạn'} ${p.l || ''}`.trim();
+const fmShort = ()=> String(save.acct ? save.acct.ten : save.name || 'Em').trim().split(/\s+/).pop().slice(0, 20);
+function fmMine(p){ const A = save.acct; return !fmOnline() || !!(p && A && p.ma === A.ma && String(p.s) === String(A.sbd)); }
+function fmLocal(g){ const L = fmGet().lp; return L[g] = L[g] && typeof L[g] === 'object' ? L[g] : {}; }
+function fmPlotRaw(ci, i){ const v = fmOnline() ? (VU.g === grade ? VU.d[ci + '/' + i] : null) : (fmLocal(grade)[ci] || {})[i]; return v && typeof v === 'object' && CROPS[v.t] && +v.w ? v : null; }
+// luống đang có người giữ (cây chết quá hạn coi như luống trống)
+function fmPlot(ci, i){ const p = fmPlotRaw(ci, i); return p && fmNow() < (+p.f || fmFreeAt(p)) ? p : null; }
+function fmMyN(){ const now = fmNow(); let n = 0; const add = v=>{ if(v && typeof v === 'object' && CROPS[v.t] && +v.w && fmMine(v) && now < (+v.f || fmFreeAt(v)) && fmPS(v, now).st !== 'dead') n++; };
+  if(fmOnline()){ if(VU.g === grade) Object.values(VU.d).forEach(add); } else Object.values(fmLocal(grade)).forEach(r=> r && typeof r === 'object' && Object.values(r).forEach(add)); return n; }
+const fmRefreshPlots = ()=> FM.it.forEach(it=>{ if(it.kind === 'plot') fmRefresh(it); });
+async function fmPull(force){ if(!fmOnline() || VU.pulling) return; if(!force && VU.g === grade && fmNow() - VU.at < 20000) return;
+  VU.pulling = true; const g = grade;
+  try{ const d = await fb('game/vuon/' + g) || {}, o = {};
+    Object.keys(d).forEach(ci=>{ const r = d[ci]; if(r && typeof r === 'object') Object.keys(r).forEach(i=>{ if(r[i] && typeof r[i] === 'object') o[ci + '/' + i] = r[i]; }); });
+    if(g === grade){ VU.g = g; VU.d = o; VU.noRule = false; } }
+  catch(e){ if(e.message === 'DENIED') VU.noRule = true; }
+  VU.at = fmNow(); VU.pulling = false; fmRefreshPlots(); }
+async function fmPlotPut(ci, i, v){
+  if(!fmOnline()){ const L = fmLocal(grade), r = L[ci] = L[ci] && typeof L[ci] === 'object' ? L[ci] : {}; if(v) r[i] = v; else delete r[i]; fmSave(); return true; }
+  try{ await fb(`game/vuon/${grade}/${ci}/${i}`, v ? 'PUT' : 'DELETE', v || undefined); if(VU.g === grade){ if(v) VU.d[ci + '/' + i] = v; else delete VU.d[ci + '/' + i]; } return true; }
+  catch(e){ if(e.message === 'DENIED'){ await fmPull(true); const p = fmPlot(ci, i); if(p && !fmMine(p)) toast(`🔒 <b>${fmOwner(p)}</b> vừa gieo vào luống này rồi.<br><span style="font-size:.62em">Em tìm luống trống khác nhé.</span>`, 2800);
+      else { VU.noRule = true; toast('⚠ Máy chủ chưa mở luống chung.<br><span style="font-size:.62em">Em báo thầy/cô nhé.</span>', 3200); } }
+    else toast('⚠ Chưa lưu được luống — kiểm tra mạng rồi thử lại.', 2600);
+    return false; } }
 const fmTree = (g, ci)=>{ const G = fmGet().tr[g]; return Math.min(3, Math.max(0, +(G && G[ci]) || 0)); };
 function fmTreeSet(g, ci, v){ const F = fmGet(); (F.tr[g] = F.tr[g] || {})[ci] = v; }
 const fmVeg = ()=> FEED.reduce((t, k)=> t + fmN(fmGet().pr, k), 0);
@@ -2483,7 +2521,7 @@ function fmSpots(gA, zc){ const S = W._fm = {gA}, av = W._fmAv = [];
 const fmAvoid = (x, z)=> !!(W._fmAv && W._fmAv.some(([a, b, r])=> Math.hypot(x - a, z - b) < r));
 // điểm trong khu vườn: a theo hướng từ trại ra khu, b sang ngang
 function fmZP(Z, a, b){ const L = Math.hypot(Z.x, Z.z) || 1, fx = Z.x/L, fz = Z.z/L; return [Z.x + fx*a - fz*b, Z.z + fz*a + fx*b]; }
-const FM_PLOT = [[-3.4, 2.6], [0, 2.6], [3.4, 2.6], [-3.4, 6.1], [0, 6.1], [3.4, 6.1]], FM_WELL = [0, -4.2], FM_TREE = [-5.6, -6.2], FM_STALL = [5.8, -5.4];
+const FM_PLOT = [[-3.4, 2.6], [0, 2.6], [3.4, 2.6], [-3.4, 6.1], [0, 6.1], [3.4, 6.1], [-3.4, 9.6], [0, 9.6], [3.4, 9.6]], FM_WELL = [0, -4.2], FM_TREE = [-5.6, -6.2], FM_STALL = [5.8, -5.4];
 
 /* ---------- hình khối ---------- */
 const BX = (x, y, z)=> new THREE.BoxGeometry(x, y, z);
@@ -2614,7 +2652,7 @@ const bladeParts = ()=>{ const P = [{g:Cy(0.16, 0.16, 0.3, 8), m:M4(0, 0, 0, 1, 
 const fmLabel = (txt, x, y, z, s = 0.6, bg = 'rgba(70,46,24,.85)')=>{ const L = textSprite(txt, {scale:s, bg, color:'#ffe6a3'}); L.position.set(x, y, z); world.add(L); return L; };
 
 /* ---------- dựng nông trại (gọi cuối buildWorld; buildWorld chạy lại thì dựng lại hết) ---------- */
-function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.mill = null; FM.mat = toon({vertexColors:true, flatShading:true});
+function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.mill = null; FM.mat = toon({vertexColors:true, flatShading:true}); FM.matW = toon({vertexColors:true, flatShading:true, color:0xd2b46a}); FM.matD = toon({vertexColors:true, flatShading:true, color:0x806650});
   const S = W._fm; if(!S) return;
   const gy0 = height(0, 0);
   // 🛒 chợ ở nhà
@@ -2635,17 +2673,21 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
   if(W._tgr) FM.it.push({farm:true, kind:'view', id:'hill', x:W._tgr.x, z:W._tgr.z, r:7});
   // vườn mỗi chương
   zones.forEach(Z=>{ if(Z.lock) return; const gy = height(Z.x, Z.z), P = [], at = ([a, b])=>{ const [x, z] = fmZP(Z, a, b); return [x, height(x, z), z]; }, face = (x, z)=> Math.atan2(Z.x - x, Z.z - z);
-    const plots = fmPlots(grade, Z.ci);
     FM_PLOT.forEach((ab, i)=>{ const [x, y, z] = at(ab), ry = Math.atan2(Z.x, Z.z); fmPut(P, soilParts(), x - Z.x, y - gy, z - Z.z, ry);
       const cm = new THREE.Mesh(cropGeo('cai', 0), FM.mat); cm.position.set(x, y, z); cm.rotation.y = ry; cm.visible = false; world.add(cm);
-      const it = {farm:true, kind:'plot', Z, i, x, z, r:1.9, mesh:cm}; FM.it.push(it); fmRefresh(it, plots); });
+      const it = {farm:true, kind:'plot', Z, i, x, z, r:1.9, mesh:cm}; FM.it.push(it); fmRefresh(it); });
     { const [x, y, z] = at(FM_WELL); const W = wellObj(); W.position.set(x, y, z); W.rotation.y = face(x, z); world.add(W); fmLabel('🪣 Giếng toán', x, y + 3.75, z, 0.62, 'rgba(20,70,110,.85)'); FM.it.push({farm:true, kind:'well', Z, x, z, r:2.5}); }
     { const [x, y, z] = at(FM_STALL); fmPut(P, stallParts(), x - Z.x, y - gy, z - Z.z, face(x, z)); fmLabel('🏪 Phiên chợ', x, y + 3.3, z, 0.62, 'rgba(130,40,30,.85)'); FM.it.push({farm:true, kind:'stall', Z, x, z, r:2.8}); }
     { const [x, y, z] = at(FM_TREE); const tm = new THREE.Mesh(treeGeo(0), FM.mat); tm.position.set(x, y, z); tm.castShadow = !!tier.shadow; world.add(tm); outline(tm, 0.04, true); const it = {farm:true, kind:'tree', Z, x, z, r:2.6, mesh:tm}; FM.it.push(it); fmRefresh(it); }
     const m = fmMesh(P); m.position.set(Z.x, gy, Z.z); world.add(m); outline(m, 0.035, true); });
   fmHud(); }
-function fmRefresh(it, plots){
-  if(it.kind === 'plot'){ const p = (plots || fmPlots(grade, it.Z.ci))[it.i]; it.mesh.visible = !!p; if(p){ const g = cropGeo(p.t, p.s); if(it.mesh.geometry !== g) it.mesh.geometry = g; } }
+function fmRefresh(it){
+  if(it.kind === 'plot'){ const p = fmPlot(it.Z.ci, it.i); it.mesh.visible = !!p; let key = '';
+    if(p){ const S = fmPS(p), C = CROPS[p.t], g = cropGeo(p.t, S.st === 'dead' ? 1 : S.stage); if(it.mesh.geometry !== g) it.mesh.geometry = g;
+      it.mesh.material = S.st === 'dead' ? FM.matD : S.st === 'wilt' ? FM.matW : FM.mat; it.mesh.scale.y = S.st === 'dead' ? 0.5 : S.st === 'wilt' ? 0.8 : 1; it.mesh.rotation.z = S.st === 'dead' ? 0.3 : S.st === 'wilt' ? 0.12 : 0;
+      key = `Luống ${C.n.toLowerCase()} ${fmMine(p) ? 'của em' : 'của ' + fmOwner(p)}\n${S.st === 'dead' ? '🥀 cây đã chết' : S.st === 'wilt' ? '🥀 đang héo, cần tưới' : S.st === 'ripe' ? C.ic + ' chín rồi' : C.ic + ' lớn ' + Math.floor(S.prog*10)*10 + '%'}`; }
+    if(key !== it.labKey){ it.labKey = key; if(it.lab){ world.remove(it.lab); disposeObj(it.lab); it.lab = null; }
+      if(key){ it.lab = textSprite(key, {scale:0.4, bg:fmMine(p) ? 'rgba(40,90,40,.85)' : 'rgba(70,46,24,.85)', color:'#ffe6a3'}); it.lab.position.set(it.x, height(it.x, it.z) + 2.3, it.z); it.lab.visible = false; world.add(it.lab); } } }
   if(it.kind === 'tree'){ const g = treeGeo(fmTree(grade, it.Z.ci)); if(it.mesh.geometry !== g){ it.mesh.geometry = g; if(it.mesh.children.length){ const o = it.mesh.children[0]; it.mesh.remove(o); outline(it.mesh, 0.04, true); } } } }
 function fmDecor(){ const S = W._fm, F = fmGet(); if(!S) return; if(FM.dec){ world.remove(FM.dec); disposeObj(FM.dec); FM.dec = null; } if(FM.mill){ world.remove(FM.mill.g); disposeObj(FM.mill.g); FM.mill = null; }
   const gA = S.gA, slots = [], dA = (a, b)=> Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -2668,7 +2710,8 @@ function fmAnimals(){ FM.anim.forEach(A=>{ world.remove(A.m); }); FM.anim = []; 
 function farmNear(){ if(!FM.it.length || LAB.on || VIEW.on) return null; const P = player.position; let best = null, bd = 1e9;
   for(const it of FM.it){ const d = Math.hypot(P.x - it.x, P.z - it.z); if(d < it.r && d < bd){ bd = d; best = it; } } return best; }
 function farmTxt(it){ const F = fmGet();
-  if(it.kind === 'plot'){ const p = fmPlots(grade, it.Z.ci)[it.i]; if(!p) return '🌱 Gieo hạt'; const C = CROPS[p.t]; return p.s >= WATER_N ? `🧺 Thu hoạch ${C.ic}` : `💧 Tưới ${C.n.toLowerCase()} (${C.w}💧) · ${p.s}/${WATER_N}`; }
+  if(it.kind === 'plot'){ const p = fmPlot(it.Z.ci, it.i); if(!p) return '🌱 Gieo hạt'; const C = CROPS[p.t]; if(!fmMine(p)) return `🔒 Luống của ${fmOwner(p)}`; const S = fmPS(p), pc = Math.floor(S.prog*100);
+    return S.st === 'ripe' ? `🧺 Thu hoạch ${C.ic}` : S.st === 'dead' ? '🧹 Dọn cây chết' : S.st === 'wilt' ? `🥀 Tưới gấp (${C.w}💧)` : S.wet > 12*HR ? `${C.ic} Đất còn ẩm · lớn ${pc}%` : `💧 Tưới ${C.n.toLowerCase()} (${C.w}💧) · lớn ${pc}%`; }
   if(it.kind === 'tree'){ const s = fmTree(grade, it.Z.ci); return s >= 3 ? '🍊 Hái cam' : `💧 Tưới cây cam (${TREE_W}💧) · ${s}/3`; }
   if(it.kind === 'well') return '🪣 Lấy nước ở Giếng toán';
   if(it.kind === 'stall') return '🏪 Phiên chợ cuối chương';
@@ -2686,13 +2729,21 @@ function farmAct(it){ if(!$('farm').classList.contains('hidden')) return; auInit
   if(it.kind === 'view') return viewEnter(it); }
 const fmNoWater = need=>{ sfx('bad'); toast(`💧 Cần ${need} giọt nước, em đang có ${fmGet().w}.<br><span style="font-size:.62em">Ra 🪣 <b>Giếng toán</b> giải toán để lấy nước nhé!</span>`, 3000); };
 const fmPos = it=> new THREE.Vector3(it.x, height(it.x, it.z) + 0.6, it.z);
-function fmPlotAct(it){ const F = fmGet(), A = fmPlots(grade, it.Z.ci), p = A[it.i];
-  if(!p) return fmSeedPick(it);
+async function fmPlotAct(it){ if(VU.busy) return; const F = fmGet(), ci = it.Z.ci, p = fmPlot(ci, it.i);
+  if(!p){ if(fmMyN() >= MY_MAX){ sfx('bad'); toast(`🌱 Mỗi bạn chăm tối đa ${MY_MAX} luống cùng lúc.<br><span style="font-size:.62em">Thu hoạch hoặc dọn luống cũ rồi gieo tiếp nhé.</span>`, 3000); return; } return fmSeedPick(it); }
   const C = CROPS[p.t];
-  if(p.s >= WATER_N){ A[it.i] = 0; fmAdd(F.pr, p.t, C.y); fmSave(); fmRefresh(it, A); sfx('ok'); burst(fmPos(it), C.col, 1, 14); floatText(fmPos(it), `+${C.y} ${C.ic}`, '#ffe08a'); hero.emote('happy', 1.4); return; }
-  if(F.w < C.w) return fmNoWater(C.w);
-  F.w -= C.w; p.s++; fmSave(); fmRefresh(it, A); sfx('heal'); fmSplash(it); faceTo(it); tutEvent('water');
-  if(p.s >= WATER_N){ floatText(fmPos(it), `${C.ic} chín rồi!`, '#ffe08a'); } else floatText(fmPos(it), `−${C.w} 💧`, '#9fdcff'); }
+  if(!fmMine(p)){ sfx('bad'); toast(`🔒 Luống ${C.n.toLowerCase()} của <b>${fmOwner(p)}</b><br><span style="font-size:.62em">Em tìm luống trống khác để gieo nhé.</span>`, 2600); return; }
+  const S = fmPS(p);
+  if(S.st === 'grow' && S.wet > 12*HR){ sfx('click'); toast(`💧 Đất còn ẩm, khoảng ${Math.ceil((S.wet - 12*HR)/HR)} giờ nữa hãy tưới.<br><span style="font-size:.62em">Cây đã lớn ${Math.floor(S.prog*100)}%.</span>`, 2600); return; }
+  if((S.st === 'grow' || S.st === 'wilt') && F.w < C.w) return fmNoWater(C.w);
+  VU.busy = true;
+  try{
+    if(S.st === 'ripe'){ if(!await fmPlotPut(ci, it.i, null)) return; fmAdd(F.pr, p.t, C.y); fmSave(); fmRefresh(it); sfx('ok'); burst(fmPos(it), C.col, 1, 14); floatText(fmPos(it), `+${C.y} ${C.ic}`, '#ffe08a'); hero.emote('happy', 1.4); return; }
+    if(S.st === 'dead'){ if(!await fmPlotPut(ci, it.i, null)) return; fmRefresh(it); sfx('click'); toast('🥀 Cây chết vì lâu không được tưới.<br><span style="font-size:.62em">Gieo cây mới rồi nhớ ghé tưới mỗi ngày nhé!</span>', 3000); return; }
+    const now = fmNow(), q = Object.assign({}, p, {g:Math.round((+p.g || 0) + Math.max(0, Math.min(now, p.w + WET_H*HR) - p.w)), w:now}); q.f = fmFreeAt(q);
+    if(!await fmPlotPut(ci, it.i, q)) return;
+    F.w -= C.w; fmSave(); fmRefresh(it); sfx('heal'); fmSplash(it); faceTo(it); tutEvent('water'); floatText(fmPos(it), S.st === 'wilt' ? `${C.ic} tươi lại rồi!` : `−${C.w} 💧`, '#9fdcff');
+  }finally{ VU.busy = false; } }
 function fmSplash(it){ burst(fmPos(it), 0x7fd1ff, 0.8, 16); }
 function fmTreeAct(it){ const F = fmGet(), s = fmTree(grade, it.Z.ci);
   if(s >= 3){ fmTreeSet(grade, it.Z.ci, 1); fmAdd(F.pr, 'cam', ORANGE_N); fmSave(); fmRefresh(it); sfx('ok'); burst(fmPos(it), 0xf6a02a, 1.2, 16); floatText(fmPos(it), `+${ORANGE_N} 🍊`, '#ffe08a'); hero.emote('happy', 1.4); return; }
@@ -2707,9 +2758,17 @@ const fmRow = (ic, t, s, btn)=> `<div class="fmRow"><div class="ic">${ic}</div><
 const fmB = (attr, txt, ok = true)=> `<button class="fmBtn" ${attr}${ok ? '' : ' disabled'}>${txt}</button>`;
 function fmSeedPick(it){ const F = fmGet(), own = Object.keys(CROPS).filter(k=> fmN(F.sd, k));
   if(!own.length){ sfx('bad'); toast('🌱 Em hết hạt giống rồi.<br><span style="font-size:.62em">Về 🛒 <b>Chợ</b> ở nhà mua thêm nhé (bán rau, cam, trứng, sữa để có xu).</span>', 3200); return; }
-  fmOpen(fmHd('🌱 Gieo hạt', 'Chọn hạt để gieo vào luống này. Tưới đủ 3 lần là cây chín.') + `<div class="fmList">${own.map(k=>{ const C = CROPS[k]; return fmRow(C.ic, `${C.n} <span style="opacity:.7;font-weight:400">· còn ${fmN(F.sd, k)} hạt</span>`, `Mỗi lần tưới ${C.w}💧 · thu ${C.y} ${C.ic} · bán ${C.sell} xu/quả`, fmB(`data-s="${k}"`, 'Gieo')); }).join('')}</div>`);
-  $('farmBox').querySelectorAll('[data-s]').forEach(b=> b.onclick = ()=>{ const k = b.dataset.s, A = fmPlots(grade, it.Z.ci); if(A[it.i] || !fmN(F.sd, k)) return fmClose();
-    fmAdd(F.sd, k, -1); A[it.i] = {t:k, s:0}; fmSave(); fmRefresh(it, A); fmClose(); sfx('ok'); faceTo(it); tutEvent('water'); floatText(fmPos(it), `🌱 ${CROPS[k].n}`, '#c8ffb0'); }); }
+  fmOpen(fmHd('🌱 Gieo hạt', 'Cây lớn theo giờ thật. Mỗi lần tưới đất ẩm 1 ngày; quá 1 ngày không tưới cây héo, quá 2 ngày cây chết. Luống em gieo sẽ ghi tên em.') + `<div class="fmList">${own.map(k=>{ const C = CROPS[k]; return fmRow(C.ic, `${C.n} <span style="opacity:.7;font-weight:400">· còn ${fmN(F.sd, k)} hạt</span>`, `Gieo và tưới ${C.w}💧 · lớn trong ${C.gh} giờ · thu ${C.y} ${C.ic}`, fmB(`data-s="${k}"`, 'Gieo', F.w >= C.w)); }).join('')}</div>`);
+  $('farmBox').querySelectorAll('[data-s]').forEach(b=> b.onclick = async ()=>{ const k = b.dataset.s, C = CROPS[k]; if(VU.busy) return; fmClose();
+    if(!fmN(F.sd, k)) return; if(F.w < C.w) return fmNoWater(C.w);
+    VU.busy = true;
+    try{ if(fmOnline()) await fmPull(true);
+      if(fmPlot(it.Z.ci, it.i)){ const o = fmPlot(it.Z.ci, it.i); fmRefresh(it); if(!fmMine(o)){ sfx('bad'); toast(`🔒 <b>${fmOwner(o)}</b> vừa gieo vào luống này rồi.`, 2600); } return; }
+      if(fmMyN() >= MY_MAX){ sfx('bad'); toast(`🌱 Mỗi bạn chăm tối đa ${MY_MAX} luống cùng lúc.`, 2600); return; }
+      const A = save.acct, now = fmNow(), q = {t:k, ma:A ? A.ma : '', s:A ? String(A.sbd) : '', n:fmShort(), l:A ? String(A.lop || A.ma).slice(0, 20) : '', p:now, w:now, g:0}; q.f = fmFreeAt(q);
+      if(!await fmPlotPut(it.Z.ci, it.i, q)) return;
+      fmAdd(F.sd, k, -1); F.w -= C.w; fmSave(); fmRefresh(it); sfx('ok'); faceTo(it); fmSplash(it); tutEvent('water'); floatText(fmPos(it), `🌱 ${C.n}`, '#c8ffb0');
+    }finally{ VU.busy = false; } }); }
 // 🪣 Giếng toán: chọn cỡ gầu = mức độ câu hỏi; đúng thì được nước
 function fmWell(it, last){ const C = META[grade][it.Z.ci], F = fmGet(), L = WELLS.filter(w=> w[0] !== 'VD' || C.nv);
   fmOpen(fmHd('🪣 Giếng toán', `${shortCh(C.ten)} · Giải đúng một câu toán thì giếng cho nước. Câu càng khó, nước càng nhiều.`) + (last ? `<div class="res ${last.ok ? 'ok' : 'bad'}" style="margin-bottom:10px;padding:8px 12px;border-radius:12px;background:${last.ok ? 'rgba(60,207,122,.15)' : 'rgba(224,112,95,.15)'}">${last.ok ? `✅ Lần vừa rồi: <b>+${last.drop} 💧</b>` : '❌ Lần vừa rồi giếng chưa cho nước. Thử lại nhé!'}</div>` : '')
@@ -2726,7 +2785,7 @@ function fmFlush(){ if(inQuiz || !FM.pend.size) return; const L = [...FM.pend]; 
 function fmShop(tab){ const F = fmGet(); FM.tab = tab = tab || FM.tab || 'seed';
   const tabs = [['seed', '🌱 Hạt giống'], ['an', '🐔 Vật nuôi'], ['dc', '🌷 Trang trí'], ['sell', '💰 Bán']].map(([k, n])=> `<button class="ibtn${k === tab ? ' on' : ''}" data-t="${k}">${n}</button>`).join('');
   let list = '';
-  if(tab === 'seed') list = Object.entries(CROPS).map(([k, C])=> fmRow(C.ic, `Hạt ${C.n.toLowerCase()} <span style="opacity:.7;font-weight:400">· ${C.seed} xu · đang có ${fmN(F.sd, k)}</span>`, `Mỗi lần tưới ${C.w}💧 (3 lần) · thu ${C.y} ${C.ic}, bán ${C.sell} xu/quả`, fmB(`data-b="sd:${k}:1"`, 'Mua 1', F.x >= C.seed) + ' ' + fmB(`data-b="sd:${k}:5"`, 'Mua 5', F.x >= C.seed*5))).join('');
+  if(tab === 'seed') list = Object.entries(CROPS).map(([k, C])=> fmRow(C.ic, `Hạt ${C.n.toLowerCase()} <span style="opacity:.7;font-weight:400">· ${C.seed} xu · đang có ${fmN(F.sd, k)}</span>`, `Mỗi lần tưới ${C.w}💧 · lớn trong ${C.gh} giờ · thu ${C.y} ${C.ic}, bán ${C.sell} xu/quả`, fmB(`data-b="sd:${k}:1"`, 'Mua 1', F.x >= C.seed) + ' ' + fmB(`data-b="sd:${k}:5"`, 'Mua 5', F.x >= C.seed*5))).join('');
   if(tab === 'an') list = Object.entries(ANIMALS).map(([k, A])=> fmRow(A.ic, `${A.n} <span style="opacity:.7;font-weight:400">· ${A.cost} xu · đang có ${fmN(F.an, k)}/${A.max}</span>`, `Mỗi con ăn ${A.eat} rau, sau ${A.sec/60 >= 1 ? fmtS((A.sec/60).toFixed(1)).replace(',0', '') + ' phút' : A.sec + ' giây'} cho 1 ${A.gn} (bán ${GOODS[A.give].sell} xu)`, fmB(`data-b="an:${k}:1"`, 'Mua', F.x >= A.cost && fmN(F.an, k) < A.max))).join('');
   if(tab === 'dc') list = Object.entries(DECOR).map(([k, D])=> fmRow(D.ic, `${D.n} <span style="opacity:.7;font-weight:400">· ${D.cost} xu · ${fmN(F.dc, k)}/${D.max}</span>`, 'Đặt quanh nhà cho đẹp', fmB(`data-b="dc:${k}:1"`, 'Mua', F.x >= D.cost && fmN(F.dc, k) < D.max))).join('');
   if(tab === 'sell'){ const own = Object.keys(GOODS).filter(k=> fmN(F.pr, k)); list = own.length ? own.map(k=>{ const G = GOODS[k], n = fmN(F.pr, k); return fmRow(G.ic, `${G.n} <span style="opacity:.7;font-weight:400">· có ${n}</span>`, `${G.sell} xu mỗi quả · bán hết được ${G.sell*n} xu`, fmB(`data-s="${k}:1"`, 'Bán 1') + ' ' + fmB(`data-s="${k}:${n}"`, 'Bán hết')); }).join('') : '<p style="opacity:.8">Kho chưa có gì để bán. Thu hoạch rau, hái cam, nhặt trứng, vắt sữa rồi quay lại nhé.</p>'; }
@@ -2829,6 +2888,8 @@ function fmShot(){ VIEW.shot = false; let url = ''; try{ url = renderer.domEleme
 
 /* ---------- vòng lặp, bản đồ nhỏ, hướng dẫn ---------- */
 function farmUpd(dt, t){ if(LAB.on) return; fmFlush();
+  if(FM.it.length){ fmPull(); if(fmNow() - VU.rt > 30000){ VU.rt = fmNow(); fmRefreshPlots(); }
+    const P = player.position; for(const it of FM.it) if(it.lab) it.lab.visible = !VIEW.on && Math.hypot(P.x - it.x, P.z - it.z) < 9; }
   for(const A of FM.anim){ const m = A.m, C = FM.coop; if(!C) break;
     if(A.wait > 0){ A.wait -= dt; if(A.k === 'ga') m.rotation.x = Math.max(0, Math.sin(t*0.008 + m.id))*0.35; continue; } m.rotation.x = 0;
     const dx = A.tx - m.position.x, dz = A.tz - m.position.z, d = Math.hypot(dx, dz), sp = (A.k === 'ga' ? 1.1 : 0.55)*dt;
@@ -2840,13 +2901,13 @@ function fmMini(P){ const ICO = {well:'🪣', shop:'🛒', coop:'🐔', view:'�
   for(const it of FM.it){ const ic = ICO[it.kind]; if(!ic) continue; const [x, y] = P(it.x, it.z); if(Math.hypot(x, y) > mini.width/2) continue; mx.save(); mx.translate(x, y); mx.rotate(-(yaw + Math.PI)); mx.fillText(ic, 0, 0); mx.restore(); } }
 const fmGuide = ()=> FM.it.find(x=> x.kind === 'well') || zones[0];
 function fmEnter(){ fmGet(); fmHud(); if(save.eqNew && save.eqNew.length){ const n = save.eqNew.length; save.eqNew = save.eqNew.filter(id=>{ const x = eqItem(id); return x && x.s === 'acc'; }); if(n !== save.eqNew.length){ persist(); eqBadge(); } }
-  $('zone').textContent = '🏡 Nhà'; inZone = null; if(txOn()) META[grade].forEach((c, ci)=>{ if(c.n && !chLock(grade, ci)) txCheck(ci); }); }
+  $('zone').textContent = '🏡 Nhà'; inZone = null; VU.g = null; VU.d = {}; fmPull(true); if(txOn()) META[grade].forEach((c, ci)=>{ if(c.n && !chLock(grade, ci)) txCheck(ci); }); }
 const FARM_TUT = [
   {t:()=> mobile ? 'Dùng <b>cần điều khiển</b> bên trái để di chuyển.' : 'Dùng phím <b>W A S D</b> (hoặc mũi tên) để di chuyển.', ok:()=> moveAcc > 4},
   {t:()=> mobile ? '<b>Vuốt màn hình</b> để xoay góc nhìn.' : '<b>Kéo chuột</b> để xoay góc nhìn, lăn chuột để phóng to/thu nhỏ.', ok:()=> rotAcc > 1.2},
   {t:()=> 'Đi theo <b>mũi tên vàng</b> tới 🪣 <b>Giếng toán</b> trong khu vườn đầu tiên.', ok:()=> near && near.kind === 'well', guide:true},
   {t:()=> 'Bấm <b>🪣 Lấy nước</b>' + (mobile ? '' : ' (phím <b>E</b>)') + '. Giải đúng câu toán thì giếng cho em giọt nước 💧.', ok:()=> false, ev:'well'},
-  {t:()=> 'Ra <b>luống đất</b> cạnh giếng: gieo hạt 🥬 rồi tưới nước. Tưới đủ 3 lần thì cây chín, thu hoạch được.', ok:()=> false, ev:'water'},
+  {t:()=> 'Ra một <b>luống đất trống</b> cạnh giếng, gieo hạt 🥬 (gieo xong là tưới luôn). Cây lớn theo giờ thật, mỗi ngày nhớ ghé tưới kẻo cây héo.', ok:()=> false, ev:'water'},
   {t:()=> 'Tuyệt! Mang rau về 🛒 <b>Chợ</b> ở nhà để bán, mua thêm hạt, gà, bò. Mở 📜 <b>Nhiệm vụ</b> xem cách lấy điểm thường xuyên.', ok:()=> tut.tt > 8}];
 if(FARM){ TUT.splice(0, TUT.length, ...FARM_TUT); document.body.classList.add('farm');
   $('bKho').onclick = fmKho; $('vTime').onclick = ()=>{ sfx('click'); viewTod((VIEW.tod + 1) % TOD.length); toast('🌅 ' + (TOD[VIEW.tod] ? TOD[VIEW.tod].n : 'Ban ngày'), 1400); };
