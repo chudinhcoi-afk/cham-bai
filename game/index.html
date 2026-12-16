@@ -1616,8 +1616,9 @@ function buildWorld(g){
   chs.forEach((c, i)=>{ const [x, z] = zc[i], y = height(x, z);
     const Z = {ci:c.ci, name:c.ten, x, z, r:15, idx:i, lvl:1 + i*2};
     const mark = new THREE.Mesh(new THREE.RingGeometry(Z.r - 0.5, Z.r, 64), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.22, side:THREE.DoubleSide, depthWrite:false})); mark.rotation.x = -Math.PI/2; mark.position.set(x, y + 0.2, z); world.add(mark); Z.mark = mark;
-    const post = new THREE.Mesh(Cy(0.12, 0.15, 4.2, 6), toon({color:0x6b4a2b})); post.position.set(x, y + 2.1, z); outline(post, 0.04); world.add(post);
-    Z.flagMat = toon({color:0xd94f3a, side:THREE.DoubleSide}); const flag = new THREE.Mesh(flagGeo.clone(), Z.flagMat); flag.position.set(x, y + 3.6, z); world.add(flag); Z.flag = flag; Z.flagBase = flag.geometry.attributes.position.array.slice();
+    Z.flagMat = toon({color:0xd94f3a, side:THREE.DoubleSide});
+    if(!FARM){ const post = new THREE.Mesh(Cy(0.12, 0.15, 4.2, 6), toon({color:0x6b4a2b})); post.position.set(x, y + 2.1, z); outline(post, 0.04); world.add(post);
+      const flag = new THREE.Mesh(flagGeo.clone(), Z.flagMat); flag.position.set(x, y + 3.6, z); world.add(flag); Z.flag = flag; Z.flagBase = flag.geometry.attributes.position.array.slice(); }
     const lab = textSprite(`Khu ${i + 1}: ${c.ten.replace(/^Chương [IVXL]+\. /, '')}\n${FARM ? 'Khu vườn' : `Quái cấp ${Z.lvl}–${Z.lvl + 2}`}`, {screen:0.03, color:'#ffe6a3'}); lab.position.set(x, y + 6, z); world.add(lab); Z.lab = lab;
     zones.push(Z); Z.lock = chLock(g, c.ci);
     if(+g === 10 && /Hệ thức lượng/i.test(c.ten)){ W._gk = buildGiacKe(Z); if(W._gk) labPortalIn(W._gk); }
@@ -2679,8 +2680,17 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
     { const [x, y, z] = at(FM_WELL); const W = wellObj(); W.position.set(x, y, z); W.rotation.y = face(x, z); world.add(W); fmLabel('🪣 Giếng toán', x, y + 3.75, z, 0.62, 'rgba(20,70,110,.85)'); FM.it.push({farm:true, kind:'well', Z, x, z, r:2.5}); }
     { const [x, y, z] = at(FM_STALL); fmPut(P, stallParts(), x - Z.x, y - gy, z - Z.z, face(x, z)); fmLabel('🏪 Phiên chợ', x, y + 3.3, z, 0.62, 'rgba(130,40,30,.85)'); FM.it.push({farm:true, kind:'stall', Z, x, z, r:2.8}); }
     { const [x, y, z] = at(FM_TREE); const tm = new THREE.Mesh(treeGeo(0), FM.mat); tm.position.set(x, y, z); tm.castShadow = !!tier.shadow; world.add(tm); outline(tm, 0.04, true); const it = {farm:true, kind:'tree', Z, x, z, r:2.6, mesh:tm}; FM.it.push(it); fmRefresh(it); }
+    fenceParts(P, Z, gy);
     const m = fmMesh(P); m.position.set(Z.x, gy, Z.z); world.add(m); outline(m, 0.035, true); });
   fmHud(); }
+// 🪵 hàng rào gỗ quanh khu vườn, chừa cổng chỗ đường đi vào
+function fenceParts(P, Z, gy){ const R = 13.4, N = 60, pts = [];
+  for(let i = 0; i < N; i++){ const a = i/N*Math.PI*2, x = Z.x + Math.cos(a)*R, z = Z.z + Math.sin(a)*R; pts.push({x, z, y:height(x, z) - gy, ok:pathDist(x, z) > 2.6}); }
+  const post = geo('fence_post', ()=> Cy(0.11, 0.13, 1.5, 5)), cap = geo('fence_cap', ()=> Co(0.15, 0.22, 5)), rail = geo('fence_rail', ()=> new THREE.BoxGeometry(1, 0.13, 0.07)), gate = geo('fence_gate', ()=> Cy(0.15, 0.18, 2.1, 6));
+  pts.forEach((p, i)=>{ if(!p.ok) return; const q = pts[(i + 1)%N], o = pts[(i + N - 1)%N], edge = !q.ok || !o.ok, h = edge ? 2.1 : 1.5, lx = p.x - Z.x, lz = p.z - Z.z, j = ((i*37)%7)/70;
+    P.push({g:edge ? gate : post, m:M4(lx, p.y + h/2 - 0.05, lz, 1, 1 + j, 1, 0, i, 0), c:edge ? 0x7a5230 : 0x8f6239}, {g:cap, m:M4(lx, p.y + h*(1 + j) - 0.02, lz, 1, 1, 1, 0, i, 0), c:0x6e4a2a});
+    if(!q.ok) return; const dx = q.x - p.x, dz = q.z - p.z, dy = q.y - p.y, L = Math.hypot(dx, dz), ry = Math.atan2(-dz, dx), rz = Math.atan2(dy, L);
+    for(const [hy, col] of [[0.55, 0xb07a46], [1.1, 0xa36f3e]]) P.push({g:rail, m:M4(lx + dx/2, (p.y + q.y)/2 + hy, lz + dz/2, Math.hypot(L, dy) + 0.06, 1, 1, 0, ry, rz), c:col}); }); }
 function fmRefresh(it){
   if(it.kind === 'plot'){ const p = fmPlot(it.Z.ci, it.i); it.mesh.visible = !!p; let key = '';
     if(p){ const S = fmPS(p), C = CROPS[p.t], g = cropGeo(p.t, S.st === 'dead' ? 1 : S.stage); if(it.mesh.geometry !== g) it.mesh.geometry = g;
@@ -3471,7 +3481,7 @@ function loop(t){
   fireMeshes.forEach((m, i)=>{ m.scale.set(1 + Math.sin(t*0.02 + i)*0.08, 1 + Math.sin(t*0.013 + i*2)*0.2, 1 + Math.cos(t*0.017 + i)*0.08); });
   if(campLight) campLight.intensity = 5.5 + Math.sin(t*0.02)*0.8 + Math.random()*0.6;
   if(W._camp) updCamp(dt, t);
-  zones.forEach(Z=>{ const a = Z.flag.geometry.attributes.position.array, b = Z.flagBase; for(let i = 0; i < a.length; i += 3){ const u = b[i]/1.8; a[i + 2] = b[i + 2] + Math.sin(t*0.006 - b[i]*3)*0.18*u; } Z.flag.geometry.attributes.position.needsUpdate = true; Z.mark.material.opacity = 0.16 + Math.sin(t*0.002 + Z.idx)*0.08; const zd = Math.hypot(player.position.x - Z.x, player.position.z - Z.z); Z.lab.visible = !cine && zd > 8 && zd < 45; });
+  zones.forEach(Z=>{ if(Z.flag){ const a = Z.flag.geometry.attributes.position.array, b = Z.flagBase; for(let i = 0; i < a.length; i += 3){ const u = b[i]/1.8; a[i + 2] = b[i + 2] + Math.sin(t*0.006 - b[i]*3)*0.18*u; } Z.flag.geometry.attributes.position.needsUpdate = true; } Z.mark.material.opacity = 0.16 + Math.sin(t*0.002 + Z.idx)*0.08; const zd = Math.hypot(player.position.x - Z.x, player.position.z - Z.z); Z.lab.visible = !cine && zd > 8 && zd < 45; });
   if(water && water.material.map){ water.material.map.offset.x = (t*(W.lava ? 0.000012 : 0.00002)) % 1; water.material.map.offset.y = (t*0.000013) % 1; }
   clouds.forEach(c=>{ c.position.x += dt*1.5; if(c.position.x - player.position.x > 160) c.position.x -= 320; if(c.position.x - player.position.x < -160) c.position.x += 320; if(c.position.z - player.position.z > 160) c.position.z -= 320; if(c.position.z - player.position.z < -160) c.position.z += 320; });
   updAmbient(dt, t);
