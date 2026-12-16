@@ -2494,10 +2494,73 @@ function soilParts(){ const P = [{g:BX(2.5, 0.28, 2.5), m:M4(0, 0.1, 0), c:0x6e4
   for(let i = 0; i < 4; i++) P.push({g:BX(2.3, 0.1, 0.34), m:M4(0, 0.27, -0.84 + i*0.56), c:0x8a5e3a});
   [[0, 1.3, 2.7, 0.14], [0, -1.3, 2.7, 0.14]].forEach(([x, z, w, d])=> P.push({g:BX(w, 0.22, d), m:M4(x, 0.16, z), c:0xc49a62}));
   [[1.3, 0], [-1.3, 0]].forEach(([x, z])=> P.push({g:BX(0.14, 0.22, 2.7), m:M4(x, 0.16, z), c:0xc49a62})); return P; }
-function wellParts(){ const P = [{g:Cy(1.0, 1.12, 0.85, 10), m:M4(0, 0.42, 0), c:0xb8b4a6}, {g:Cy(1.08, 1.08, 0.12, 10), m:M4(0, 0.88, 0), c:0xd8d2c2}, {g:Cy(0.82, 0.82, 0.05, 10), m:M4(0, 0.7, 0), c:0x5cc0e0}];
-  [-0.95, 0.95].forEach(x=> P.push({g:Cy(0.08, 0.1, 2.2, 6), m:M4(x, 1.1, 0), c:0x7a5232}));
-  P.push({g:Cy(0.05, 0.05, 2.0, 6), m:M4(0, 1.85, 0, 1, 1, 1, 0, 0, Math.PI/2), c:0x5a3a22}, {g:Co(1.5, 0.9, 4), m:M4(0, 2.55, 0, 1, 1, 1, 0, Math.PI/4, 0), c:0xc0503a},
-    {g:Cy(0.2, 0.15, 0.3, 8), m:M4(0.25, 1.3, 0), c:0x9a6a3e}, {g:Cy(0.015, 0.015, 0.5, 4), m:M4(0.25, 1.6, 0), c:0x3a2a20}); return P; }
+/* ---------- giếng toán bằng đá xếp, mái ngói gỗ (vân đá, vân gỗ vẽ bằng mã, không cần tải mô hình) ---------- */
+function fmRng(s){ return ()=>{ s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function mergeUV(parts){ const P = [], N = [], U = [], C = [];
+  for(const p of parts){ const g = p.g.index ? p.g.toNonIndexed() : p.g.clone(); p.g.dispose(); if(p.m) g.applyMatrix4(p.m); if(p.j) p.j(g); g.computeVertexNormals();
+    _c.set(p.c == null ? 0xffffff : p.c); const pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, su = p.u || 1;
+    for(let i = 0; i < pa.count; i++){ P.push(pa.getX(i), pa.getY(i), pa.getZ(i)); N.push(na.getX(i), na.getY(i), na.getZ(i)); U.push(ua ? ua.getX(i)*su + (p.o || 0) : 0, ua ? ua.getY(i)*su + (p.o || 0)*0.7 : 0); C.push(_c.r, _c.g, _c.b); }
+    g.dispose(); }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); out.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); out.computeBoundingSphere(); out.userData.keep = true; return out; }
+// lắc lệch đỉnh cho viên đá sần sùi; đỉnh trùng chỗ lệch giống nhau để không hở mép
+const fmRough = (amt, seed)=> g=>{ const pa = g.attributes.position, r = {}, R = fmRng(seed); for(let i = 0; i < pa.count; i++){ const k = pa.getX(i).toFixed(3) + ',' + pa.getY(i).toFixed(3) + ',' + pa.getZ(i).toFixed(3);
+  const d = r[k] || (r[k] = [(R() - 0.5)*amt, (R() - 0.5)*amt, (R() - 0.5)*amt]); pa.setXYZ(i, pa.getX(i) + d[0], pa.getY(i) + d[1], pa.getZ(i) + d[2]); } pa.needsUpdate = true; };
+let WELL_MAT = null;
+function wellMats(){ if(WELL_MAT) return WELL_MAT;
+  const stone = canvasTex(256, 256, (x, w, h)=>{ const R = fmRng(7); x.fillStyle = '#9c968b'; x.fillRect(0, 0, w, h);
+      for(let i = 0; i < 1400; i++){ const v = 110 + R()*90 | 0, a = 0.08 + R()*0.22; x.fillStyle = `rgba(${v},${v - 4},${v - 12},${a})`; const s = 1 + R()*7; x.fillRect(R()*w, R()*h, s, s*(0.4 + R())); }
+      x.strokeStyle = 'rgba(60,55,50,.35)'; x.lineWidth = 1; for(let i = 0; i < 18; i++){ x.beginPath(); let px = R()*w, py = R()*h; x.moveTo(px, py); for(let k = 0; k < 5; k++){ px += (R() - 0.5)*26; py += (R() - 0.5)*26; x.lineTo(px, py); } x.stroke(); }
+      for(let i = 0; i < 60; i++){ x.fillStyle = `rgba(${90 + R()*40 | 0},${120 + R()*40 | 0},60,${0.12 + R()*0.18})`; x.beginPath(); x.arc(R()*w, h*(0.55 + R()*0.45), 2 + R()*7, 0, 7); x.fill(); } }, 1);
+  const wood = canvasTex(256, 256, (x, w, h)=>{ const R = fmRng(11); x.fillStyle = '#8a6240'; x.fillRect(0, 0, w, h);
+      for(let i = 0; i < 70; i++){ const y0 = R()*h, a = 0.08 + R()*0.25, d = R() < 0.5; x.strokeStyle = d ? `rgba(70,42,22,${a})` : `rgba(190,150,105,${a*0.7})`; x.lineWidth = 0.6 + R()*1.8; x.beginPath();
+        for(let px = 0; px <= w; px += 8){ const py = y0 + Math.sin(px*0.035 + i)*3 + Math.sin(px*0.11 + i*2)*1.2; px ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
+      for(let i = 0; i < 4; i++){ const cx = R()*w, cy = R()*h; for(let r = 9; r > 1; r -= 2){ x.strokeStyle = `rgba(60,35,18,${0.25 + (9 - r)*0.05})`; x.lineWidth = 1; x.beginPath(); x.ellipse(cx, cy, r*1.8, r*0.7, 0, 0, 7); x.stroke(); } } }, 1);
+  const M = (o)=>{ const m = new THREE.MeshStandardMaterial(Object.assign({vertexColors:true, roughness:0.92, metalness:0}, o)); m.userData.keep = true; return m; };
+  WELL_MAT = {stone:M({map:stone, bumpMap:stone, bumpScale:2.2}), wood:M({map:wood, bumpMap:wood, bumpScale:1.2, roughness:0.85}), rope:M({roughness:1}), metal:M({roughness:0.45, metalness:0.65}),
+    hole:M({vertexColors:false, color:0x1c1b19, roughness:1, side:THREE.BackSide}), water:M({vertexColors:false, color:0x24464f, roughness:0.08, metalness:0.25, emissive:0x0b1c22})};
+  return WELL_MAT; }
+function wellGeos(){ return geo('fm_well3', ()=>{ const R = fmRng(3), S = [], Wd = [], Rp = [], Mt = [], TAU = Math.PI*2;
+  // thân giếng: 5 hàng đá so le, mỗi hàng 13 viên, màu xám nâu lệch nhau
+  const RAD = 1.02, NS = 13, ROWS = 5, RH = 0.21;
+  for(let r = 0; r < ROWS; r++) for(let i = 0; i < NS; i++){ const a = (i + (r % 2)*0.5)/NS*TAU + (R() - 0.5)*0.05, w = TAU*RAD/NS*(0.9 + R()*0.08), hh = RH*(0.85 + R()*0.15);
+    const v = 0.36 + R()*0.3, tint = R(); _c.setRGB(v*(0.97 + tint*0.06), v*0.96, v*(0.9 - tint*0.05)); const col = _c.getHex();
+    S.push({g:new THREE.BoxGeometry(w, hh, 0.3, 2, 1, 1), m:M4(Math.sin(a)*RAD, -0.12 + r*RH + hh/2, Math.cos(a)*RAD, 1, 1, 1, 0, a, 0), c:col, j:fmRough(0.05, 100 + r*NS + i), u:0.55, o:R()}); }
+  // mặt thành giếng: phiến đá phẳng
+  for(let i = 0; i < 11; i++){ const a = i/11*TAU + 0.12, w = TAU*1.05/11*0.94; const v = 0.5 + R()*0.15; _c.setRGB(v, v*0.97, v*0.92);
+    S.push({g:new THREE.BoxGeometry(w, 0.1, 0.42, 2, 1, 1), m:M4(Math.sin(a)*1.05, -0.12 + ROWS*RH + 0.05, Math.cos(a)*1.05, 1, 1, 1, (R() - 0.5)*0.04, a, (R() - 0.5)*0.04), c:_c.getHex(), j:fmRough(0.03, 300 + i), u:0.7, o:R()}); }
+  // vài hòn đá rơi quanh chân giếng
+  for(let i = 0; i < 6; i++){ const a = R()*TAU, d = 1.35 + R()*0.45, s = 0.07 + R()*0.07; const v = 0.32 + R()*0.25; _c.setRGB(v, v*0.97, v*0.9);
+    S.push({g:new THREE.DodecahedronGeometry(s, 0), m:M4(Math.sin(a)*d, s*0.3, Math.cos(a)*d, 1, 0.6, 1.2, R(), R()*3, R()), c:_c.getHex(), j:fmRough(s*0.4, 400 + i), u:0.4, o:R()}); }
+  const TOP = -0.12 + ROWS*RH + 0.1;           // ≈ 1.03
+  // cột gỗ cao tới nóc, chân cột kê đá
+  [-1.28, 1.28].forEach((x, k)=>{ Wd.push({g:new THREE.BoxGeometry(0.17, 3.1, 0.17), m:M4(x, 1.43, 0, 1, 1, 1, 0, (R() - 0.5)*0.06, 0), c:0xd8c8b4, u:1.4, o:k*0.37});
+    S.push({g:new THREE.BoxGeometry(0.36, 0.2, 0.36, 2, 1, 2), m:M4(x, -0.03, 0), c:0xb8b2a6, j:fmRough(0.05, 500 + k), u:0.5}); });
+  // trục quay quấn dây, tay quay bên phải
+  Wd.push({g:Cy(0.1, 0.1, 2.62, 12), m:M4(0, 1.95, 0, 1, 1, 1, 0, 0, Math.PI/2), c:0xcab49a, u:1.2});
+  Rp.push({g:Cy(0.155, 0.155, 0.62, 14), m:M4(0, 1.95, 0, 1, 1, 1, 0, 0, Math.PI/2), c:0x9c7c4c});
+  for(let i = 0; i < 4; i++) Rp.push({g:new THREE.TorusGeometry(0.155, 0.016, 3, 10), m:M4(-0.24 + i*0.16, 1.95, 0, 1, 1, 1, 0, Math.PI/2, 0), c:0x8d7048});
+  Mt.push({g:Cy(0.04, 0.04, 0.2, 8), m:M4(1.36, 1.95, 0, 1, 1, 1, 0, 0, Math.PI/2), c:0x55524e}, {g:new THREE.BoxGeometry(0.05, 0.42, 0.06), m:M4(1.42, 1.78, 0), c:0x55524e}, {g:Cy(0.035, 0.035, 0.3, 8), m:M4(1.56, 1.6, 0, 1, 1, 1, 0, 0, Math.PI/2), c:0x3a3836});
+  Wd.push({g:Cy(0.05, 0.05, 0.22, 8), m:M4(1.73, 1.6, 0, 1, 1, 1, 0, 0, Math.PI/2), c:0xa07a52, u:0.4});
+  // dây thả xuống, gàu gỗ đai sắt treo trên miệng giếng
+  Rp.push({g:Cy(0.018, 0.018, 0.5, 6), m:M4(0.12, 1.62, 0.15), c:0xb08f5e});
+  Wd.push({g:new THREE.CylinderGeometry(0.21, 0.17, 0.32, 14, 1), m:M4(0.12, 1.1, 0.15), c:0xd0b090, u:0.8});
+  Mt.push({g:new THREE.CylinderGeometry(0.218, 0.214, 0.04, 14, 1, true), m:M4(0.12, 1.2, 0.15), c:0x4a4744}, {g:new THREE.CylinderGeometry(0.188, 0.184, 0.04, 14, 1, true), m:M4(0.12, 1.0, 0.15), c:0x4a4744},
+    {g:new THREE.TorusGeometry(0.2, 0.012, 4, 16, Math.PI), m:M4(0.12, 1.26, 0.15), c:0x3d3a37});
+  // mái: kèo chữ A, đòn nóc, ngói ván gỗ xếp chồng màu lệch nhau
+  const RY = 3.05, EY = 2.32, EZ = 1.2, EX = 1.62, slope = Math.atan2(RY - EY, EZ), L = Math.hypot(RY - EY, EZ) + 0.12;
+  [-1.38, 1.38].forEach(x=> [-1, 1].forEach(s=> Wd.push({g:new THREE.BoxGeometry(0.1, 0.12, L), m:M4(x, (RY + EY)/2 - 0.08, s*EZ/2, 1, 1, 1, s*slope, 0, 0), c:0xb89878, u:1})));
+  Wd.push({g:new THREE.BoxGeometry(EX*2 + 0.2, 0.14, 0.14), m:M4(0, RY - 0.02, 0, 1, 1, 1, Math.PI/4, 0, 0), c:0xa88868, u:1.3});
+  const NR = 5, NC = 8;
+  [-1, 1].forEach(s=>{ for(let r = 0; r < NR; r++) for(let c = 0; c < NC; c++){ const t = (r + 0.5)/NR, z = s*t*EZ, y = RY - t*(RY - EY) + 0.06, w = EX*2/NC, off = (r % 2)*w*0.5;
+    const cx = -EX + w*(c + 0.5) + off - (r % 2 ? w*0.25 : 0); const v = 0.5 + R()*0.32; _c.setRGB(v*1.05, v*0.86, v*0.7);
+    Wd.push({g:new THREE.BoxGeometry(w*0.96, 0.045, L/NR*1.35), m:M4(cx, y, z, 1, 1, 1, s*slope + (R() - 0.5)*0.05, (R() - 0.5)*0.04, (R() - 0.5)*0.03), c:_c.getHex(), u:0.35, o:R()}); } });
+  return {stone:mergeUV(S), wood:mergeUV(Wd), rope:mergeUV(Rp), metal:mergeUV(Mt),
+    hole:(()=>{ const g = new THREE.CylinderGeometry(0.88, 0.88, 1.0, 20, 1, true); g.translate(0, TOP - 0.5, 0); g.userData.keep = true; return g; })(),
+    water:(()=>{ const g = new THREE.CircleGeometry(0.88, 24); g.rotateX(-Math.PI/2); g.translate(0, TOP - 0.55, 0); g.userData.keep = true; return g; })()}; }); }
+function wellObj(){ const G = wellGeos(), M = wellMats(), o = new THREE.Group();
+  for(const k of ['stone', 'wood', 'rope', 'metal', 'hole', 'water']){ const m = new THREE.Mesh(G[k], M[k]); m.castShadow = !!tier.shadow && k !== 'water' && k !== 'hole'; m.receiveShadow = !!tier.shadow; o.add(m); }
+  return o; }
 function stallParts(){ const P = [{g:BX(2.6, 0.9, 1.0), m:M4(0, 0.45, 0), c:0xb07a42}, {g:BX(2.7, 0.08, 1.1), m:M4(0, 0.92, 0), c:0xd8a868}];
   [[-1.2, -0.45], [1.2, -0.45], [-1.2, 0.45], [1.2, 0.45]].forEach(([x, z])=> P.push({g:Cy(0.06, 0.07, 2.3, 6), m:M4(x, 1.15, z), c:0x7a5232}));
   for(let i = 0; i < 6; i++) P.push({g:BX(0.47, 0.06, 1.5), m:M4(-1.18 + i*0.47, 2.35, 0.1, 1, 1, 1, 0.18, 0, 0), c:i % 2 ? 0xfff4e0 : 0xd94f3a});
@@ -2576,7 +2639,7 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
     FM_PLOT.forEach((ab, i)=>{ const [x, y, z] = at(ab), ry = Math.atan2(Z.x, Z.z); fmPut(P, soilParts(), x - Z.x, y - gy, z - Z.z, ry);
       const cm = new THREE.Mesh(cropGeo('cai', 0), FM.mat); cm.position.set(x, y, z); cm.rotation.y = ry; cm.visible = false; world.add(cm);
       const it = {farm:true, kind:'plot', Z, i, x, z, r:1.9, mesh:cm}; FM.it.push(it); fmRefresh(it, plots); });
-    { const [x, y, z] = at(FM_WELL); fmPut(P, wellParts(), x - Z.x, y - gy, z - Z.z, face(x, z)); fmLabel('🪣 Giếng toán', x, y + 3.6, z, 0.62, 'rgba(20,70,110,.85)'); FM.it.push({farm:true, kind:'well', Z, x, z, r:2.5}); }
+    { const [x, y, z] = at(FM_WELL); const W = wellObj(); W.position.set(x, y, z); W.rotation.y = face(x, z); world.add(W); fmLabel('🪣 Giếng toán', x, y + 3.75, z, 0.62, 'rgba(20,70,110,.85)'); FM.it.push({farm:true, kind:'well', Z, x, z, r:2.5}); }
     { const [x, y, z] = at(FM_STALL); fmPut(P, stallParts(), x - Z.x, y - gy, z - Z.z, face(x, z)); fmLabel('🏪 Phiên chợ', x, y + 3.3, z, 0.62, 'rgba(130,40,30,.85)'); FM.it.push({farm:true, kind:'stall', Z, x, z, r:2.8}); }
     { const [x, y, z] = at(FM_TREE); const tm = new THREE.Mesh(treeGeo(0), FM.mat); tm.position.set(x, y, z); tm.castShadow = !!tier.shadow; world.add(tm); outline(tm, 0.04, true); const it = {farm:true, kind:'tree', Z, x, z, r:2.6, mesh:tm}; FM.it.push(it); fmRefresh(it); }
     const m = fmMesh(P); m.position.set(Z.x, gy, Z.z); world.add(m); outline(m, 0.035, true); });
