@@ -1903,7 +1903,6 @@ function makeHero(style){ const colors = eqCol(), look = lookOf(style), sig = st
   const [hm0, hm1] = heroMats(style === 'girl'); heroImpl = createHero(THREE, {merge, detail:heroDetail(), material:hm0, glowMaterial:hm1, outline:heroOl, style, colors, ...look});
   heroStyle = sig; player.add(heroImpl.object); player.rotation.y = rot; heroCB.forEach(([e, f])=> heroImpl.on(e, f)); }
 makeHero(save.char || 'boy');
-const pShadow = blob(1.8); scene.add(pShadow);
 let pHp = pMaxHp(), yaw = Math.PI, pitch = 0.42, dist = Math.max(5, Math.min(40, +(save.opt && save.opt.cam) || 11)), skillCd = 0, skillTarget = null, moveAmt = 0, atkCd = 0, target = null, running = false, deadT = 0, inZone = null, walkPh = 0;
 const nameTag = textSprite('', {scale:0.75}); scene.add(nameTag);
 const guide = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.0, 10).rotateX(Math.PI/2), toon({color:0xffd23a, emissive:0x6a4a00})); outline(guide, 0.05); guide.visible = false; scene.add(guide);
@@ -2894,7 +2893,6 @@ function loop(t){
   hero.setMood(deadT > 0 ? 'neutral' : pHp < pMaxHp()*0.3 ? 'worried' : mus.mode === 'battle' ? 'angry' : W._healing ? 'coy' : 'neutral');
   hero.setMove(moveAmt); hero.update(dt); peerUpdate(dt);
   if(hero.action === 'skill' && hero.actions.skill.time < 0.62 && Math.random() < 0.45) weaponArcs();
-  pShadow.position.set(player.position.x, player.position.y + 0.06, player.position.z);
   // vùng an toàn: hồi máu
   const dCamp = player.position.distanceTo(campPos); if(dCamp < 7 && deadT <= 0 && pHp < pMaxHp()){ if(pHp < pMaxHp()*0.98 && !W._healing){ W._healing = true; W._hAcc = 0; sfx('heal'); } const hp0 = pHp; pHp = Math.min(pMaxHp(), pHp + pMaxHp()*0.25*dt); updHud();
     W._hAcc = (W._hAcc || 0) + dt; W._hSum = (W._hSum || 0) + pHp - hp0; if(Math.random() < dt*14) healSpark(); if(W._hAcc > 0.6){ W._hAcc = 0; floatText(player.position, '+' + Math.round(W._hSum), '#6dff9a'); W._hSum = 0; } }
