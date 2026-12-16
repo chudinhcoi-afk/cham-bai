@@ -149,7 +149,8 @@ function buildTemplate(THREE, rig, gltf, opts = {}){
     if(opts.diChay !== 'kaykit'){ clips.walk = locoClip(Kp, 'walk'); clips.run = locoClip(Kp, 'run'); clips.victory = victoryClip(Kp); } }
 
   root.updateMatrixWorld(true);
-  return {root, HB, EXPS, SPR, COL, clips, outlines, slot, rig, haTay, dungYen:opts.dungYen === 'kaykit' ? 'kaykit' : 'chongCam', tris:countTris(scene), v:v1 ? 1 : 0, meta:v1?.meta || v0?.meta || {}};
+  const BODY = bodyShape(THREE, root, HB);   // hình khối thân để tay khỏi chui qua người
+  return {root, HB, EXPS, SPR, COL, BODY, clips, outlines, slot, rig, haTay, dungYen:opts.dungYen === 'kaykit' ? 'kaykit' : 'chongCam', tris:countTris(scene), v:v1 ? 1 : 0, meta:v1?.meta || v0?.meta || {}};
 }
 
 function countTris(o){ let n = 0; o.traverse(m=>{ if(m.isMesh && !m.userData.olOf){ const g = m.geometry; n += (g.index ? g.index.count : g.attributes.position.count)/3; } }); return n; }
@@ -296,6 +297,92 @@ function procKit(THREE, root, HB, base){
   return K;
 }
 
+/* ---- CHỐNG XUYÊN: tay không chui qua thân, đầu, tóc, đùi ----
+   Lúc nạp: đo hình khối thân từ chính lưới VRM, theo từng xương (hông, bụng, ngực, cổ, đầu kèm tóc, đùi):
+   cắt lát dọc xương, mỗi lát ghi bán kính xa nhất theo 24 hướng. Mỗi khung hình: dò các điểm dọc cánh tay, cẳng tay,
+   bàn tay; điểm nào lọt vào khối thì đẩy cổ tay / khuỷu ra ngoài rồi giải lại hai đốt tay (bàn tay giữ nguyên hướng). */
+const COL_BONES = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftUpperLeg', 'rightUpperLeg'];
+function bodyShape(THREE, root, HB){
+  root.updateMatrixWorld(true);
+  const owner = new Map(); for(const k of COL_BONES) if(HB[k]) owner.set(HB[k], k);
+  const skip = new Set(['leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerLeg', 'rightLowerLeg'].map(k=> HB[k]).filter(Boolean));
+  const ownerOf = b=>{ for(let o = b; o; o = o.parent){ if(skip.has(o)) return null; if(owner.has(o)) return owner.get(o); } return null; };
+  const pts = Object.fromEntries(COL_BONES.map(k=> [k, []])), seen = new Set(), v = new THREE.Vector3();
+  root.traverse(m=>{ if(!m.isSkinnedMesh || m.userData.olOf) return; const g = m.geometry, P = g.attributes.position; if(seen.has(P)) return; seen.add(P);
+    const W = g.attributes.skinWeight, I = g.attributes.skinIndex, bs = m.skeleton.bones;
+    for(let i = 0; i < P.count; i++){ let bw = 0, bi = 0; for(let j = 0; j < 4; j++){ const w = W.getComponent(i, j); if(w > bw){ bw = w; bi = I.getComponent(i, j); } }
+      const k = ownerOf(bs[bi]); if(!k) continue; m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); pts[k].push(v.x, v.y, v.z); } });
+  const NA = 24, out = {};
+  for(const k of COL_BONES){ const o = HB[k], A = pts[k]; if(!o || A.length < 60) continue;
+    const s = o.getWorldScale(new THREE.Vector3()).x, inv = o.matrixWorld.clone().invert(), qi = o.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const kid = k === 'leftUpperLeg' ? HB.leftLowerLeg : k === 'rightUpperLeg' ? HB.rightLowerLeg : null;
+    const aw = kid ? kid.getWorldPosition(new THREE.Vector3()).sub(o.getWorldPosition(new THREE.Vector3())).normalize() : new THREE.Vector3(0, 1, 0);
+    const ax = aw.applyQuaternion(qi).normalize(), u = new THREE.Vector3(1, 0, 0); if(Math.abs(u.dot(ax)) > 0.9) u.set(0, 0, 1); u.addScaledVector(ax, -u.dot(ax)).normalize(); const w = ax.clone().cross(u);
+    const L = []; let a0 = 1e9, a1 = -1e9;
+    for(let i = 0; i < A.length; i += 3){ v.set(A[i], A[i + 1], A[i + 2]).applyMatrix4(inv); const a = v.dot(ax); L.push(a, v.dot(u), v.dot(w)); a0 = Math.min(a0, a); a1 = Math.max(a1, a); }
+    const step = 0.025/s, NS = Math.max(1, Math.ceil((a1 - a0)/step) + 1), R = new Float32Array(NS*NA), cnt = new Uint16Array(NS);
+    for(let i = 0; i < L.length; i += 3){ const si = Math.min(NS - 1, Math.floor((L[i] - a0)/step)), r = Math.hypot(L[i + 1], L[i + 2]), b = ((Math.round(Math.atan2(L[i + 2], L[i + 1])/(Math.PI*2)*NA) % NA) + NA) % NA;
+      cnt[si]++; if(r > R[si*NA + b]) R[si*NA + b] = r; }
+    for(let si = 0; si < NS; si++){ const row = R.subarray(si*NA, si*NA + NA); if(cnt[si] < 6){ row.fill(0); continue; }
+      const src = row.slice();   // ô trống: lấy theo hai ô có số gần nhất
+      for(let b = 0; b < NA; b++){ if(src[b]) continue; let l = 1, r = 1; while(l < NA && !src[(b - l + NA) % NA]) l++; while(r < NA && !src[(b + r) % NA]) r++;
+        row[b] = (src[(b - l + NA) % NA]*r + src[(b + r) % NA]*l)/(l + r); } }
+    out[k] = {ax:ax.toArray(), u:u.toArray(), w:w.toArray(), a0, step, NS, NA, R}; }
+  // độ dày tay (để dò): bán kính cẳng tay, bàn tay
+  const thick = (b, c)=>{ const p0 = b.getWorldPosition(new THREE.Vector3()), d = c.getWorldPosition(new THREE.Vector3()).sub(p0), Ld = d.length(); d.normalize(); const ds = [];
+    root.traverse(m=>{ if(!m.isSkinnedMesh || m.userData.olOf || m.geometry.attributes.position.count < 3000) return; const g = m.geometry, W = g.attributes.skinWeight, I = g.attributes.skinIndex, bs = m.skeleton.bones;
+      for(let i = 0; i < g.attributes.position.count; i++){ if(bs[I.getComponent(i, 0)] !== b || W.getComponent(i, 0) < 0.6) continue; m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld).sub(p0); const t = v.dot(d); if(t < 0 || t > Ld) continue; ds.push(v.addScaledVector(d, -t).length()); } });
+    ds.sort((a, b)=> a - b); return ds.length ? ds[Math.floor(ds.length*0.7)] : 0.04; };
+  out.rf = HB.leftLowerArm && HB.leftHand ? thick(HB.leftLowerArm, HB.leftHand) : 0.04;
+  return out;
+}
+function makeGuard(THREE, S, HB){
+  if(!S || !S.hips) return ()=> 0;
+  const Q = ()=> new THREE.Quaternion(), V = ()=> new THREE.Vector3();
+  const cols = COL_BONES.filter(k=> S[k] && HB[k]).map(k=>{ const c = S[k]; return {o:HB[k], c, ax:V().fromArray(c.ax), u:V().fromArray(c.u), w:V().fromArray(c.w), inv:new THREE.Matrix4(), s:1}; });
+  const rf = S.rf, rh = S.rf*0.85, lp = V(), dir = V();
+  // độ lún sâu nhất của điểm P (bán kính rad) vào thân; trả về độ sâu (đơn vị thế giới), hướng ra ở out
+  function depth(P, rad, out){ let best = 0;
+    for(const k of cols){ lp.copy(P).applyMatrix4(k.inv); const c = k.c, a = lp.dot(k.ax), sf = (a - c.a0)/c.step - 0.5; if(sf < -0.5 || sf > c.NS - 0.5) continue;
+      const x = lp.dot(k.u), y = lp.dot(k.w), r = Math.hypot(x, y), bf = (Math.atan2(y, x)/(Math.PI*2)*c.NA + c.NA) % c.NA;
+      const s0 = Math.max(0, Math.min(c.NS - 1, Math.floor(sf))), s1 = Math.min(c.NS - 1, s0 + 1), ts = Math.max(0, Math.min(1, sf - s0));
+      const b0 = Math.floor(bf) % c.NA, b1 = (b0 + 1) % c.NA, tb = bf - Math.floor(bf);
+      const at = si=> c.R[si*c.NA + b0]*(1 - tb) + c.R[si*c.NA + b1]*tb, r0 = at(s0), r1 = at(s1);
+      if(!r0 && !r1) continue; const R = (r0 && r1) ? r0*(1 - ts) + r1*ts : Math.max(r0, r1)*(1 - Math.abs(ts - (r0 ? 0 : 1)));
+      const d = (R + rad/k.s - r)*k.s; if(d <= best || r < 1e-6) continue;
+      best = d; out.copy(k.u).multiplyScalar(x/r).addScaledVector(k.w, y/r).transformDirection(k.o.matrixWorld); }
+    return best; }
+  const rotW = (o, from, to)=>{ if(from.lengthSq() < 1e-12 || to.lengthSq() < 1e-12) return; const q = Q().setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
+    const w = q.multiply(o.getWorldQuaternion(Q())); o.quaternion.copy(o.parent.getWorldQuaternion(Q()).invert().multiply(w)).normalize(); o.updateMatrixWorld(true); };
+  const wp = o=> o.getWorldPosition(V());
+  const arms = ['left', 'right'].map(s=> ({ua:HB[s + 'UpperArm'], la:HB[s + 'LowerArm'], h:HB[s + 'Hand'], fi:HB[s + 'MiddleIntermediate'] || HB[s + 'MiddleProximal'], fd:HB[s + 'MiddleDistal'], tips:[['Thumb', 'Distal', 'Proximal'], ['Index', 'Distal', 'Intermediate'], ['Ring', 'Distal', 'Intermediate'], ['Little', 'Distal', 'Intermediate']].map(([f, a, b])=> [HB[s + f + a], HB[s + f + b]]).filter(x=> x[0] && x[1])})).filter(a=> a.ua && a.la && a.h);
+  const P = V(), n = V(), Pe = V(), Pw = V();
+  function guard(){
+    for(const k of cols){ k.inv.copy(k.o.matrixWorld).invert(); k.s = k.o.matrixWorld.getMaxScaleOnAxis(); }
+    let worst = 0;
+    for(const A of arms) for(let it = 0; it < 6; it++){
+      const S0 = wp(A.ua), E = wp(A.la), W = wp(A.h), F = A.fd ? wp(A.fd).addScaledVector(wp(A.fd).sub(A.fi ? wp(A.fi) : W), 0.7) : W.clone();
+      let de = 0, dw = 0; Pe.set(0, 0, 0); Pw.set(0, 0, 0);
+      const hit = (p, rad, ke, kw)=>{ const d = depth(p, rad, n); if(d <= 0) return; if(d*ke > de){ de = d*ke; Pe.copy(n).multiplyScalar(de); } if(d*kw > dw){ dw = d*kw; Pw.copy(n).multiplyScalar(dw); } };
+      hit(P.lerpVectors(S0, E, 0.85), rf*1.15, 1.15, 0);
+      for(const t of [0, 0.25, 0.5, 0.75, 1]) hit(P.lerpVectors(E, W, t), rf*(1.2 - t*0.25), 1 - t*0.5, 0.5 + t*0.5);
+      for(const t of [0.3, 0.65, 1]) hit(P.lerpVectors(W, F, t), rh, 0, 1);
+      for(const [a, b] of A.tips){ const pa = wp(a); hit(pa.addScaledVector(pa.clone().sub(wp(b)), 0.6), rh*0.8, 0, 1); hit(wp(b), rh*0.9, 0, 1); }
+      if(it === 0) worst = Math.max(worst, de, dw);
+      if(de < 0.002 && dw < 0.002) break;
+      const L1 = S0.distanceTo(E), L2 = E.distanceTo(W), W2 = W.clone().addScaledVector(Pw, 1.15), hint = E.clone().addScaledVector(Pe, 1.15);
+      // giải lại hai đốt: khuỷu trên vòng tròn gần chỗ gợi ý nhất
+      const u = W2.clone().sub(S0); let d = u.length(); u.normalize(); d = Math.min(d, (L1 + L2)*0.999);
+      const a = (L1*L1 - L2*L2 + d*d)/(2*d), r = Math.sqrt(Math.max(0, L1*L1 - a*a)), C = S0.clone().addScaledVector(u, a), p = hint.clone().sub(C); p.addScaledVector(u, -p.dot(u));
+      if(p.lengthSq() < 1e-10) p.copy(E).sub(C).addScaledVector(u, -E.clone().sub(C).dot(u)); const E2 = C.addScaledVector(p.normalize(), r);
+      const hw = A.h.getWorldQuaternion(Q());
+      rotW(A.ua, E.clone().sub(S0), E2.clone().sub(S0));
+      const Ec = wp(A.la); rotW(A.la, wp(A.h).sub(Ec), W2.clone().sub(Ec));
+      A.h.quaternion.copy(A.h.parent.getWorldQuaternion(Q()).invert().multiply(hw)).normalize(); A.h.updateMatrixWorld(true); }
+    return worst; }
+  return guard;
+}
+
 // ---- đứng yên: chống cằm suy nghĩ, dồn trọng tâm chân trái (chân phải chùng gối, mũi chân hơi xoay ra) ----
 function thinkPose(K){
   const {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), D2R = Math.PI/180;
@@ -356,8 +443,8 @@ function idlePoses(K){ const {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0)
     standLegs(K, w*0.8, {L:[0.08, 0.01, 8], R:[-0.08, 0.01, -8]});
     K.turn(HB.chest, X, (1 + 0.6*Math.sin(TAU*u*2))*D2R);
     K.turn(HB.head, Y, 14*Math.sin(TAU*u)*D2R); K.turn(HB.head, Z, (-4*w + 3)*D2R); K.turn(HB.head, X, (3 + 2*Math.sin(TAU*u*3))*D2R);
-    const c = wp(HB.hips), mid = V(c.x, c.y + 0.04*sc, c.z + 0.22*sc);
-    for(const [s, sx] of [['left', 1], ['right', -1]]){ const Wp = mid.clone().add(V(sx*0.045*sc, 0, 0)), S = wp(HB[s + 'UpperArm']);
+    const c = wp(HB.hips), mid = V(c.x, c.y + 0.06*sc, c.z + 0.19*sc);
+    for(const [s, sx] of [['left', 1], ['right', -1]]){ const Wp = mid.clone().add(V(sx*0.07*sc, 0, 0)), S = wp(HB[s + 'UpperArm']);
       armTo(K, s, Wp, V(S.x + sx*0.3*sc, S.y - 0.3*sc, S.z + 0.06*sc), V(-sx, 0, 0.4), V(-sx*0.3, 0.6, 0.3), V(-sx*0.6, -1, 0.5), V(-sx, 0.2, 0.3));
       K.curl(s, 40, 25); } });
   // hai tay chắp sau lưng, nhún gót, ngước nhìn trời
@@ -366,7 +453,7 @@ function idlePoses(K){ const {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0)
     K.turn(HB.chest, X, -3*D2R); K.turn(HB.spine, X, -1.5*D2R);
     K.turn(HB.head, X, (-9 - 3*up)*D2R); K.turn(HB.head, Y, 10*Math.sin(TAU*u + 1)*D2R); K.turn(HB.head, Z, 4*Math.sin(TAU*u)*D2R);
     const c = wp(HB.hips), mid = V(c.x, c.y - 0.03*sc, c.z - 0.2*sc);
-    for(const [s, sx] of [['left', 1], ['right', -1]]){ const Wp = mid.clone().add(V(sx*0.04*sc, 0, 0)), S = wp(HB[s + 'UpperArm']);
+    for(const [s, sx] of [['left', 1], ['right', -1]]){ const Wp = mid.clone().add(V(sx*0.065*sc, 0, 0)), S = wp(HB[s + 'UpperArm']);
       armTo(K, s, Wp, V(S.x + sx*0.2*sc, S.y - 0.3*sc, S.z - 0.15*sc), V(-sx, 0, -0.3), V(-sx, 0, -1), V(-sx*0.6, -1, -0.3), V(0, 0, -1));
       K.curl(s, 35, 20); } });
   // vươn vai: giơ hai tay qua đầu, nghiêng người hai bên rồi buông tay
@@ -376,10 +463,11 @@ function idlePoses(K){ const {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0)
     K.turn(HB.head, X, -8*raise*D2R); K.turn(HB.head, Z, 3*lean*D2R);
     const H = wp(HB.head);
     for(const [s, sx] of [['left', 1], ['right', -1]]){ const S = wp(HB[s + 'UpperArm']);
-      // tay đi theo vòng cung phía trước mặt, từ buông xuống tới giơ thẳng qua đầu
-      const th = raise*170*D2R, dir = V(sx*0.1*(1 - raise) - sx*0.25*sm((raise - 0.6)/0.4), -Math.cos(th), 0.95*Math.sin(th)).normalize();
-      const Wp = S.clone().addScaledVector(dir, 0.6*sc), hint = S.clone().addScaledVector(dir, 0.3*sc).add(V(sx*0.2*sc, 0, -0.08*sc));
-      armTo(K, s, Wp, hint, V(-sx, 0, raise*0.8), V(-sx, 0, raise*0.8), raise > 0.4 ? V(-sx*0.3, 1, 0) : null, V(-sx, 0, 0.2));
+      // tay giơ ngang hai bên rồi lên thẳng qua đầu (không quét trước mặt, không cắt qua tóc)
+      const th = raise*172*D2R, top = sm((raise - 0.75)/0.25), dir = V(sx*(0.97*Math.sin(th) + 0.12*(1 - raise) - 0.2*top), -Math.cos(th), 0.1*Math.sin(th) + 0.06*top).normalize();
+      const Wp = S.clone().addScaledVector(dir, 0.6*sc), hint = S.clone().addScaledVector(dir, 0.3*sc).add(V(sx*0.12*sc*(0.3 + top), -0.04*sc, 0.04*sc));
+      const nor = V(-sx*Math.abs(Math.cos(th)), -Math.sin(th), 0.15);
+      armTo(K, s, Wp, hint, nor, nor, top > 0.2 ? V(-sx*0.35, 1, 0.1) : null, nor);
       K.curl(s, 15 + 40*raise, 20); } });
   return out; }
 
@@ -571,6 +659,7 @@ export function createGirlVRM(THREE, T, opts = {}){
     }
   }
 
+  const guard = makeGuard(THREE, T.BODY, HBc);
   const api = {
     object, bones:B, weaponTip, weaponMid, mixer, clips:CL, actions:A, src:'VRoid Studio (kit/girl.vrm) + động tác KayKit Adventurers 1.0 (CC0)', tris:T.tris,
     on(ev, fn){ (CB[ev] = CB[ev] || []).push(fn); return api; },
@@ -612,8 +701,11 @@ export function createGirlVRM(THREE, T, opts = {}){
       if(mv < 0.05 && !cur && holdS < 0.5 && !dead) stillT += dt; else if(mv > 0.3) stillT = 0;
       if(thinking && POOL.includes('idle')) pickPose('idle');   // đang nghĩ bài thì chống cằm
       else if(POOL.length > 1 && !lockPose && stillT > nextSw){ const others = POOL.filter(k=> k !== ip); pickPose(others[Math.floor(Math.random()*others.length)]); }
-      let iws = 0; for(const k of POOL){ iw[k] += ((k === ip ? 1 : 0) - iw[k])*Math.min(1, dt*2.2); iws += iw[k]; }
-      for(const k of POOL) A[k].setEffectiveWeight(base*(1 - mv)*(1 - holdS)*iw[k]/iws); if(IK) A[IK].setEffectiveWeight(base*(1 - mv)*holdS); A.walk.setEffectiveWeight(base*mv*(1 - rn)); A.run.setEffectiveWeight(base*mv*rn);
+      // đổi dáng qua tư thế buông tay (dáng cũ hạ xuống hẳn rồi dáng mới mới lên) để tay không quét xuyên qua người
+      const via = !!IK && POOL.some(k=> k !== ip && iw[k] > 0.04);
+      let iws = 0; for(const k of POOL){ iw[k] += ((k === ip && !via ? 1 : 0) - iw[k])*Math.min(1, dt*(IK ? 3.2 : 2.2)); iws += iw[k]; }
+      const nW = IK ? Math.max(0, 1 - iws) : 0, nrm = IK ? 1 : iws;
+      for(const k of POOL) A[k].setEffectiveWeight(base*(1 - mv)*(1 - holdS)*iw[k]/nrm); if(IK) A[IK].setEffectiveWeight(base*(1 - mv)*(holdS + (1 - holdS)*nW)); A.walk.setEffectiveWeight(base*mv*(1 - rn)); A.run.setEffectiveWeight(base*mv*rn);
       A.run.timeScale = 0.85 + speedS*0.35; A.walk.timeScale = 0.9 + speedS*0.8;
       if(cur) A[cur].setEffectiveWeight(curW); if(prev) A[prev].setEffectiveWeight(prevW);
       Object.keys(A).forEach(k=>{ if(k !== cur && k !== prev && ![...POOL, IK, 'run', 'walk'].includes(k)) A[k].setEffectiveWeight(0); });
@@ -621,9 +713,11 @@ export function createGirlVRM(THREE, T, opts = {}){
       wpnS += ((wpnLeft > 0 ? 1 : 0) - wpnS)*Math.min(1, dt*(wpnLeft > 0 ? 22 : 9)); wpn.visible = wpnS > 0.02; wpn.scale.setScalar(Math.max(0.001, wpnS));
       mixer.update(dt);
       object.updateMatrixWorld(true);
+      guard();
       springs(dt);
     },
     holdWeapon(on){ wpnHold = !!on; },
+    guard,   // đẩy tay ra khỏi thân (update đã tự gọi; trả về độ lún sâu nhất trước khi đẩy)
     // dáng đứng yên: danh sách và chọn một dáng (trang xem thử dùng)
     get idlePoses(){ return POOL.slice(); },
     get idlePose(){ return ip; },
