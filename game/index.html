@@ -950,6 +950,13 @@ const baseH = (x, z)=>{ const f = W.fq, r = Math.hypot(x, z);
   const k = Math.min(1, Math.max(0, (r - 105)/80)); if(k > 0){ const s = k*k*(3 - 2*k); h += s*(30 + 9*Math.sin(x*0.05 + 1.3)*Math.cos(z*0.06) + 5*Math.sin(x*0.13 - z*0.11)); }
   return h; };
 function height(x, z){ let h = baseH(x, z); for(const f of FLAT){ const d = Math.hypot(x - f.x, z - f.z); if(d < f.r){ const t = d < f.r*0.6 ? 1 : 1 - (d - f.r*0.6)/(f.r*0.4), s = t*t*(3 - 2*t); h = h*(1 - s) + f.y*s; } }
+  // San nền trường, trại và chuồng, chuyển dần về địa hình tự nhiên.
+  if(W._campusC && W._school){
+    const {s,c}=W._school, u=Math.abs(x*s-z*c),v=x*c+z*s;
+    const gap=Math.min(Math.max(u-23,-39-v,v+6),Math.hypot(x,z)-13,Math.hypot(x*c+z*s-2.6,x*s-z*c-14.5)-5.2);
+    const k=Math.max(0,Math.min(1,1-gap/4));
+    h+=(FLAT[0].y-h)*k*k*(3-2*k);
+  }
   // quanh trường (trong bán kính ~52 tính từ trại) không có nước: nâng chỗ trũng lên trên mực nước
   const d0 = Math.hypot(x, z); if(d0 < 56){ const t = d0 < 44 ? 1 : (56 - d0)/12, s = t*t*(3 - 2*t), lo = W.wl + 1.1; if(h < lo) h += (lo - h)*s; }
   // hồ nước dời ra chỗ trống xa trường và các khu chương
@@ -963,8 +970,68 @@ let zones = [], monsters = [], grade = 6, campPos = new THREE.Vector3(0, 0, 0), 
 
 // cổng trường THPT Võ Nhai (theo ảnh thật): 2 trụ đá xám, biển đỏ tên trường, mái hình quyển sách mở
 // (bìa trắng, gáy xanh), 2 vòm nâu trên biển, 2 cổng phụ thấp có cửa xếp, tường rào trắng hai bên.
-// Đặt trên đường mòn ngay ngoài cổng trại, mặt biển quay ra ngoài đón người chơi đi vào.
-const GATE_R = 12.5;
+// Hệ trục của trường: +Z đi từ dãy lớp chính ra cổng, +X sang phải.
+const SCHOOL_SCALE=.7, SCHOOL_FRONT=27, SCHOOL_BACK=-9, SCHOOL_HALF=29;
+const CAMPUS_R=28.9, GATE_R=SCHOOL_FRONT*SCHOOL_SCALE-CAMPUS_R, CAMP_OFFSET=3.6;
+const SCHOOL_BLOCKS=[
+  [32,9,3,0,0,0,'🏫 Dãy phòng học A3 – A9'],
+  [17,8,3,-21,13,Math.PI/2,'🔬 Nhà học bộ môn'],
+  [17,8,2,21,13,-Math.PI/2,'🏢 Nhà hiệu bộ']
+];
+function schoolLayout(a){
+  const c=Math.cos(a),s=Math.sin(a), boxes=[];
+  // Cùng một bộ kích thước cho mô hình và vùng cản. Chừa khoảng cho thân nhân vật.
+  function block(x,z,w,d){
+    const r=.38/SCHOOL_SCALE;
+    boxes.push([x-w/2-r,x+w/2+r,z-d/2-r,z+d/2+r]);
+  }
+  for(const [len,dep,f,x,z,rot] of SCHOOL_BLOCKS){
+    block(x,z,rot?dep:len,rot?len:dep);
+    const bays=Math.floor(len/3.4);
+    for(let i=0;i<=bays;i++){
+      const u=len*(i/bays-.5),v=dep/2+2.5;
+      block(x+u*Math.cos(rot)+v*Math.sin(rot),z-u*Math.sin(rot)+v*Math.cos(rot),.44,.44);
+    }
+  }
+  const H=SCHOOL_HALF,B=SCHOOL_BACK,F=SCHOOL_FRONT;
+  block(0,B,H*2,.45);block(0,13.5,2.46,2.46);
+  for(const k of [-1,1]){
+    block(k*H,(B+F)/2,.45,F-B);
+    block(k*(H+2.61)/2,F,H-2.61,1.02);
+    block(k*11,14,1.42,12);
+    block(k*4.27,24.826,2.305,2.407);
+    for(const x of [8,16,23]){
+      block(k*x,24.35,2.77,2.77);
+      block(k*x,22.23,2.71,.813);
+    }
+    for(const z of [8.55,20.76])block(12.932*k,z,.42,.42);
+  }
+  return {c,s,boxes};
+}
+function schoolSolid(A,x,z){
+  if(Math.abs(x)>SCHOOL_HALF+1||z<SCHOOL_BACK-1||z>SCHOOL_FRONT+1.2)return false;
+  for(const b of A.boxes)if(x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])return true;
+  return false;
+}
+function schoolBlocked(x,z){
+  if(!W._campusC)return false;
+  const A=W._school;
+  return schoolSolid(A,(A.s*x-A.c*z)/SCHOOL_SCALE,(A.c*x+A.s*z+CAMPUS_R)/SCHOOL_SCALE);
+}
+// Chia bước dài và xét riêng từng trục để trượt sát mép tường, không xuyên góc.
+function schoolMove(p,ox,oz){
+  if(!W._campusC)return;
+  const A=W._school,{c,s}=A,k=SCHOOL_SCALE;
+  let x=(s*ox-c*oz)/k,z=(c*ox+s*oz+CAMPUS_R)/k;
+  const dx=p.x-ox,dz=p.z-oz,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.18));
+  const u=(s*dx-c*dz)/(k*steps),v=(c*dx+s*dz)/(k*steps);
+  if(schoolSolid(A,x,z)){p.copy(campPos);return;}
+  for(let i=0;i<steps;i++){
+    if(!schoolSolid(A,x+u,z))x+=u;
+    if(!schoolSolid(A,x,z+v))z+=v;
+  }
+  p.x=s*x*k+c*(z*k-CAMPUS_R);p.z=-c*x*k+s*(z*k-CAMPUS_R);
+}
 // vẽ gấp đôi độ phân giải + lọc dị hướng để dấu tiếng Việt (ˆ ˀ ˜) không bị nhoè khi nhìn xa/nghiêng
 function signTex(back){ const t = canvasTex(2048, 384, (x)=>{ x.scale(2, 2); const w = 1024, h = 192;
   const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#9a2222'); g.addColorStop(1, '#6e1414'); x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -977,57 +1044,176 @@ function signTex(back){ const t = canvasTex(2048, 384, (x)=>{ x.scale(2, 2); con
 /* ----- khuôn viên trường (theo ảnh & sơ đồ THPT Võ Nhai): sau trại, đối diện cổng trường; các khu chương bao quanh -----
    dãy phòng học chính 3 tầng (A3–A9) có băng rôn "TIÊN HỌC LỄ, HẬU HỌC VĂN", 2 dãy hai bên (nhà học bộ môn, nhà hiệu bộ),
    bậc tam cấp, cột cờ, hàng tùng trong bồn gạch đỏ, cây cọ */
-const CAMPUS_R = 26;
+
 function bannerTex(txt, bg, fg){ return canvasTex(1024, 96, (x, w, h)=>{ x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffffff'; x.lineWidth = 4; x.strokeRect(4, 4, w - 8, h - 8);
   x.fillStyle = fg; x.font = '800 54px "Segoe UI",Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w/2, h/2 + 3, w - 40); }); }
 function flagTex(){ return canvasTex(192, 128, (x, w, h)=>{ x.fillStyle = '#da251d'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffde00'; x.beginPath();
   for(let i = 0; i < 10; i++){ const r = i % 2 ? 17 : 42, a = -Math.PI/2 + i*Math.PI/5; i ? x.lineTo(w/2 + Math.cos(a)*r, h/2 + Math.sin(a)*r) : x.moveTo(w/2 + Math.cos(a)*r, h/2 + Math.sin(a)*r); } x.closePath(); x.fill(); }); }
 function buildCampus(gA){
-  const [cx, cz] = W._campusC, gy = height(cx, cz), rot = Math.atan2(Math.cos(gA), Math.sin(gA));
-  const C = new THREE.Group(); C.position.set(cx, gy, cz); C.rotation.y = rot; world.add(C);
-  const WALL = 0xf2cf6e, WALL2 = 0xe9bf55, COL = 0xe8a64a, CREAM = 0xf7ecc8, ROOF = 0xc0392b, GLASS = 0x4a6a8e, FRAME = 0x2f5fa8, STONE = 0x9a9a92, BRICK = 0xb5523a;
-  const B = (x, y, z)=> new THREE.BoxGeometry(x, y, z);
-  // một dãy nhà: dài len (trục x), sâu dep, mặt trước +z có hành lang + cột + lan can từng tầng, mái đỏ hai mái
-  function building(len, dep, floors, x, z, ry, label){
-    const fh = 3.2, H = floors*fh, P = [], bays = Math.max(2, Math.floor(len/3.4)), bw = len/bays;
-    P.push({g:B(len, H, dep), m:M4(0, H/2, 0), c:WALL}, {g:B(len + 0.6, 3.2, dep + 3.2), m:M4(0, -1.0, 1.1), c:STONE});
-    for(let f = 0; f < floors; f++){ const y0 = f*fh;
-      if(f) P.push({g:B(len + 0.4, 0.28, 2.6), m:M4(0, y0, dep/2 + 1.3), c:CREAM}, {g:B(len + 0.4, 0.95, 0.14), m:M4(0, y0 + 0.6, dep/2 + 2.55), c:CREAM}, {g:B(len + 0.4, 0.12, 0.2), m:M4(0, y0 + 1.1, dep/2 + 2.55), c:WALL2});
-      for(let b = 0; b < bays; b++){ const wx = -len/2 + bw*(b + 0.5);
-        P.push({g:B(bw*0.5, 1.35, 0.08), m:M4(wx - bw*0.12, y0 + 1.75, dep/2 + 0.04), c:GLASS}, {g:B(bw*0.5 + 0.16, 0.12, 0.1), m:M4(wx - bw*0.12, y0 + 2.48, dep/2 + 0.05), c:FRAME},
-          {g:B(0.95, 2.2, 0.08), m:M4(wx + bw*0.3, y0 + 1.1, dep/2 + 0.04), c:0x8a5a3a},
-          {g:B(bw*0.55, 1.2, 0.08), m:M4(wx, y0 + 1.75, -dep/2 - 0.04), c:GLASS}); } }
-    for(let b = 0; b <= bays; b++) P.push({g:B(0.42, H + 0.1, 0.42), m:M4(-len/2 + bw*b, H/2, dep/2 + 2.5), c:COL});
-    P.push({g:B(len + 0.6, 0.3, 3.0), m:M4(0, H, dep/2 + 1.3), c:CREAM});
-    const tri = new THREE.Shape(); const rw = dep + 4.2; tri.moveTo(-rw/2, 0); tri.lineTo(rw/2, 0); tri.lineTo(0, 1.9); tri.lineTo(-rw/2, 0);
-    const roof = new THREE.ExtrudeGeometry(tri, {depth:len + 1.6, bevelEnabled:false}); roof.rotateY(Math.PI/2); roof.translate(-(len + 1.6)/2, 0, 0);
-    P.push({g:roof, m:M4(0, H + 0.12, 1.2), c:ROOF}, {g:B(len + 1.8, 0.22, rw + 0.2), m:M4(0, H + 0.1, 1.2), c:0x9a2a20});
-    const G = new THREE.Group(); G.position.set(x, 0, z); G.rotation.y = ry; const m = new THREE.Mesh(merge(P), toon({vertexColors:true, flatShading:true})); outline(m, 0.035, true); m.castShadow = m.receiveShadow = tier.shadow; G.add(m); C.add(G);
-    if(label){ const s = textSprite(label, {screen:0.03, color:'#ffe6a3'}); s.position.set(0, H + 3.2, 0); G.add(s); }
-    return {G, H, dep}; }
-  const main = building(34, 9, 3, 0, 0, 0, '🏫 Dãy phòng học A3 – A9');
-  building(20, 8, 3, -21, 11, Math.PI/2, '🔬 Nhà học bộ môn');
-  building(20, 8, 2, 21, 11, -Math.PI/2, '🏢 Nhà hiệu bộ');
-  // băng rôn tầng 2 dãy chính
-  const ban = new THREE.Mesh(new THREE.PlaneGeometry(10, 0.95), toon({map:bannerTex('TIÊN HỌC LỄ, HẬU HỌC VĂN', '#1f5fbf', '#ffffff')})); ban.position.set(0, 3.2 + 0.62, 9/2 + 2.64); C.add(ban);
-  const ban2 = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.9), toon({map:bannerTex('THI ĐUA DẠY TỐT – HỌC TỐT', '#1f5fbf', '#ffffff')})); ban2.position.set(10.5, 6.4 + 0.62, 9/2 + 2.64); C.add(ban2);
-  // bậc tam cấp, bồn cây, tùng, cột cờ, cây cọ
-  const P = [];
-  for(let k = 0; k < 6; k++){ const top = 0.15*(6 - k); P.push({g:B(16, top + 0.6, 1.0), m:M4(0, (top - 0.6)/2, 9/2 + 3.0 + k*1.0), c:k % 2 ? BRICK : STONE}); }
-  [-1, 1].forEach(sd=>{ P.push({g:B(1.1, 0.6, 12), m:M4(sd*11, 0.3, 14), c:BRICK});
-    for(let i = 0; i < 4; i++){ const z = 9.5 + i*3; P.push({g:Co(0.95, 3.4, 8), m:M4(sd*11, 2.2, z), c:0x2f6a3a}, {g:Co(0.7, 2.2, 8), m:M4(sd*11, 3.8, z), c:0x3a7a44}); } });
-  P.push({g:Cy(0.08, 0.12, 11, 8), m:M4(0, 5.5, 13.5), c:0xd8d8d8}, {g:Sp(0.16, 8, 6), m:M4(0, 11.05, 13.5), c:0xf2c14e}, {g:Cy(0.8, 1.0, 0.5, 12), m:M4(0, 0.25, 13.5), c:STONE});
-  // cây cọ góc sân
-  const px = -15.5, pz = 17; for(let i = 0; i < 6; i++) P.push({g:Cy(0.2, 0.24, 1.1, 6), m:M4(px + i*0.08, 0.55 + i*1.05, pz, 1, 1, 1, 0, 0, -0.06), c:0x8a6a44});
-  for(let i = 0; i < 7; i++){ const a = i/7*Math.PI*2; P.push({g:B(0.5, 0.08, 2.6), m:M4(px + 0.5 + Math.cos(a)*1.1, 6.3, pz + Math.sin(a)*1.1, 1, 1, 1, 0.45, -a + Math.PI/2, 0), c:0x3f9a4a}); }
-  const deco = new THREE.Mesh(merge(P), toon({vertexColors:true, flatShading:true})); outline(deco, 0.03, true); deco.castShadow = tier.shadow; C.add(deco);
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), toon({map:flagTex(), side:THREE.DoubleSide})); flag.position.set(1.25, 10.1, 13.5); C.add(flag); W._vnFlag = flag;
-  return C; }
+  const [cx,cz]=W._campusC, C=new THREE.Group(),P=[];
+  C.position.set(cx,height(cx,cz),cz); C.rotation.y=Math.PI/2-gA;
+  C.scale.setScalar(SCHOOL_SCALE);world.add(C);
+  const wall=0xffda88, milk=0xfff1cd, tile=0xb6442d, ridge=0x8b3529, blue=0x27647a,
+    wood=0x844a30, metal=0x335969, stone=0x9b9994, brick=0xb55d43, leaf=0x498152;
+  let frame=M4();
+  function local(m,fn){const prev=frame;frame=prev.clone().multiply(m);fn();frame=prev;}
+  const put=(g,c,m)=>P.push({g,c,m:frame.clone().multiply(m)});
+  const box=(c,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>put(BX(w,h,d),c,M4(x,y,z,1,1,1,rx,ry,rz));
+  const cyl=(c,x,y,z,r,h)=>put(Cy(r,r,h,10),c,M4(x,y,z));
+  function roof(x,y,z,w,d,rise){
+    const a=Math.atan2(rise,d/2),l=Math.hypot(rise,d/2);
+    for(const k of [-1,1]){
+      box(tile,x,y+rise/2,z+k*d/4,w,.21,l,k*a);
+      box(ridge,x,y-.06,z+k*d/2,w+.12,.23,.19);
+      for(let i=1;i<6;i++)box(0xd8663f,x,y+rise*i/6+.112,z+k*d/2*(1-i/6),w,.07,.107,k*a);
+    }
+    box(ridge,x,y+rise+.122,z,w+.25,.22,.29);
+    const tri=new THREE.Shape();tri.moveTo(-d/2,0);tri.lineTo(d/2,0);tri.lineTo(0,rise);tri.closePath();
+    const g=new THREE.ExtrudeGeometry(tri,{depth:w-.83,bevelEnabled:false});
+    g.rotateY(Math.PI/2);
+    put(g,wall,M4(x-(w-.83)/2,y,z));
+  }
+  for(const [len,dep,floors,x,z,rot,label] of SCHOOL_BLOCKS){
+    const H=floors*3.2,bays=Math.floor(len/3.4),span=len/bays,d=dep/2;
+    local(M4(x,0,z,1,1,1,0,rot,0),()=>{
+      box(wall,0,H/2,0,len,H,dep);
+      box(stone,0,.156,1.2,len+.31,.34,dep+2.89);
+      for(let j=0;j<floors;j++){
+        const y=j*3.2;
+        box(milk,0,y+.116,1.18,len+.34,.237,dep+2.97);
+        box(0xd78a46,0,y+2.99,d+2.49,len+.4,.27,.43);
+        for(let i=0;i<bays;i++){
+          const u=-len/2+(i+.5)*span;
+          for(const k of [-1,1]){
+            const wx=u-(k===1 ? .51:0),pz=k*(d+.061);
+            box(blue,wx,y+1.67,pz,1.82,1.51,.11);
+            box(0x79bacc,wx,y+1.82,pz+k*.052,1.623,1.07,.057);
+            box(milk,wx,y+1.67,pz+k*.108,.077,1.46,.057);
+            box(milk,wx,y+2.026,pz+k*.108,1.796,.076,.05);
+            box(milk,wx,y+.905,pz,2.02,.118,.344);
+          }
+          box(wood,u+.99,y+1.17,d+.055,.95,2.31,.123);
+          box(blue,u+.99,y+1.783,d+.134,.711,.725,.071);
+          if(j){
+            box(milk,u,y+.47,d+2.48,span,.602,.16);
+            box(blue,u,y+1.106,d+2.48,span,.104,.177);
+            for(let t=-2;t<=2;t++)box(blue,u+t*span/6,y+.915,d+2.48,.061,.35,.066);
+          }
+        }
+      }
+      for(let i=0;i<=bays;i++){
+        const u=-len/2+i*span;
+        box(milk,u,H/2,d+2.5,.44,H,.44);
+        box(0xe6a359,u,.549,d+2.5,.57,1.05,.563);
+      }
+      box(milk,0,H,1.2,len+.6,.41,dep+3.2);roof(0,H+.233,1.2,len+1.52,dep+4.16,2.046);
+      // Cửa chớp ở hai đầu hồi
+      for(const k of [-1,1])local(M4(k*(len/2+.07),0,0,1,1,1,0,k*Math.PI/2,0),()=>{
+        for(let j=0;j<floors;j++)for(const u of [-1.77,1.77]){
+          box(milk,u,1.7+j*3.2,0,2.13,1.864,.125);
+          box(blue,u,1.7+j*3.2,.088,1.836,1.57,.077);
+          for(let i=-2;i<=2;i++)box(0x7db2af,u,1.7+j*3.2+i*.283,.16,1.692,.14,.125,.26);
+          box(tile,u,2.698+j*3.2,.154,2.35,.117,.63,.144);
+        }
+      });
+      if(!rot){
+        box(wall,0,H+.43,d+2.94,5.52,3.64,1.435);
+        box(milk,0,H+2.2,d+2.94,5.87,.28,1.58);
+        roof(0,H+2.34,d+2.94,6.28,2.29,.652);
+        for(const [r,c,off] of [[1.242,blue,0],[1.085,milk,.088]])put(Cy(r,r,.122,32),c,M4(0,H+.566,d+3.725+off,1,1,1,Math.PI/2));
+        for(let i=0;i<12;i++){const a=i*Math.PI/6;box(blue,.912*Math.sin(a),H+.566+.912*Math.cos(a),d+3.865,.056,.157,.04,0,0,-a);}
+        for(const a of [-1.05,1.04])box(blue,.398*Math.sin(a),H+.566+.398*Math.cos(a),d+3.92,.096,.812,.05,0,0,-a);
+      }
+    });
+    const lab=textSprite(label,{screen:.026,color:'#ffebac'});lab.position.set(x,H+4.4,z);C.add(lab);
+  }
+  for(const [x,y,txt] of [[0,3.91,'TIÊN HỌC LỄ, HẬU HỌC VĂN'],[10,7.121,'THI ĐUA DẠY TỐT – HỌC TỐT']]){
+    const b=new THREE.Mesh(new THREE.PlaneGeometry(10,.94),toon({map:bannerTex(txt,'#185e89','#ffffff')}));b.position.set(x,y,7.31);C.add(b);
+  }
+  // Sân chào cờ: nền gạch đất nung, lối chính và các dải đá viền.
+  box(0xd5bf98,0,-.106,9,58,.304,36);
+  box(0xd58d64,0,.049,16.9,20,.03,19.9);
+  box(0xefd4a7,0,.067,17.1,4.44,.023,19.81);
+  for(let i=-5;i<=5;i++)box(0xc9815b,i*2,.084,17,.038,.012,19.92);
+  for(let i=0;i<14;i++)box(0xc6805b,0,.083,7.37+i*1.46,20,.012,.038);
+  for(let i=0;i<3;i++)box(i%2?stone:milk,0,.189-i*.052,7.38+i*.42,12-i*.482,.212,.47);
+  for(const k of [-1,1]){
+    box(milk,2.34*k,.091,17,.12,.014,19.9);
+    box(0x984d38,k*9.92,.091,17,.18,.014,19.95);
+    box(0x82a94d,k*16.91,.05,24.48,21.65,.042,4.36);
+    box(0x88ad52,k*26.86,.046,6,3.02,.024,30.8);
+    for(let i=0;i<4;i++){
+      const x=k*(3.7+i*1.645);
+      box(0xffedb9,x,.102,11.1,.931,.016,.106);
+      for(let j=0;j<8;j++)box(0xf4ca8a,x,.103,12+j*1.389,.232,.018,.084);
+    }
+    for(let i=0;i<2;i++){
+      const x=k*4.27,z=24.11+i*1.431;
+      box(0xa2543c,x,.107,z,2.305,.097,.977);
+      box(leaf,x,.189,z,2.17,.131,.868);
+      for(let j=0;j<7;j++)put(Ic(.182,0),[0xffaf33,0xff6b55,0xfff8dc][(j+i)%3],M4(x- .91+j*.302,.331,z+.13*Math.sin(j*4)));
+    }
+  }
+  // Huy hiệu ngôi sao lát đá giữa lối vào
+  for(const [r,h,c] of [[1.97,.112,0x9c503a],[1.858,.132,0xffd986],[1.692,.15,0x267985]])
+    put(Cy(r,r,.019,40),c,M4(0,h,20.4));
+  const star=new THREE.Shape();
+  for(let j=0;j<10;j++){const a=j*Math.PI/5,r=j%2 ? .63 : 1.477;
+    if(j)star.lineTo(r*Math.sin(a),r*Math.cos(a));else star.moveTo(0,r);}
+  star.closePath();
+  put(new THREE.ShapeGeometry(star),0xffda65,M4(0,.169,20.4,1,1,1,-Math.PI/2));
+  cyl(0x9e543c,0,.17,13.5,1.341,.16);cyl(milk,0,.333,13.5,1.103,.177);
+  cyl(stone,0,.321,13.5,1,.572);cyl(milk,0,.645,13.5,.749,.137);cyl(0xbac8ca,0,5.76,13.5,.087,10.56);
+  put(Sp(.15,8,6),0xffbf49,M4(0,11.067,13.5));
+  const flag=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.6),toon({map:flagTex(),side:THREE.DoubleSide}));
+  flag.position.set(1.254,10.1,13.5);C.add(flag);W._vnFlag=flag;
+  for(const k of [-1,1]){
+    box(brick,k*11,.281,14,1.41,.56,12);box(leaf,k*11,.575,14,1.26,.099,11.8);
+    for(let j=0;j<4;j++)for(const p of grovePine(false,true))put(p.g,p.c,M4(k*11,.611,9.5+3*j,.679,.926,.679,0,j,0).multiply(p.m));
+    for(let i=0;i<28;i++)put(Ic(.137,0),[0xfe754b,0xffce54,0xfff3cd][i%3],M4(k*10.526,.697,8.396+i*.41));
+    for(const x of [8,16,23]){
+      cyl(brick,k*x,.236,24.35,1.381,.351);
+      cyl(milk,k*x,.43,24.35,1.41,.102);
+      cyl(leaf,k*x,.486,24.35,1.258,.072);
+      for(let j=0;j<12;j++)put(Ic(.181,0),[0xff764b,0xffdf5b,0xfcf6dd][j%3],M4(k*x+Math.sin(j*.524),.636,24.35+Math.cos(j*.524)));
+      cyl(wood,k*x,2.167,24.35,.221,4.25);
+      for(let j=0;j<6;j++)put(Ic(1,1),[0x42824c,0x6aa74d,0x92bf57][j%3],M4(k*x+1.04*Math.sin(j*2.4),4.2+j*.274,24.35+Math.cos(j*2.4),1.623,1.369,1.544));
+      for(const u of [-1,1])box(metal,k*x+u,.41,22.23,.183,.711,.58);
+      box(0xd8d6c8,k*x,.793,22.23,2.71,.151,.69);box(0xbcc4bc,k*x,1.216,22.57,2.71,.531,.123);
+    }
+  }
+  // Trụ xây, chân tường và song sắt bốn phía, nối vào hai cánh cổng.
+  function fence(x,z,l,ry){
+    local(M4(x,0,z,1,1,1,0,ry,0),()=>{
+      const n=Math.ceil(l/4.3);
+      box(0xe8be82,0,.385,0,l,.796,.39);box(milk,0,.791,0,l,.145,.472);
+      for(const h of [1.043,2.063])box(metal,0,h,0,l,.101,.121);
+      for(let i=0;i<=n;i++){
+        const u=l*(i/n-.5);
+        box(milk,u,1.18,0,.48,2.398,.477);box(tile,u,2.424,0,.617,.173,.617);
+        if(i<n)for(let j=1;j<9;j++)box(metal,u+j*l/(9*n),1.52,0,.068,1.386,.08);
+      }
+    });
+  }
+  fence(0,SCHOOL_BACK,2*SCHOOL_HALF,0);
+  for(const k of [-1,1]){
+    fence(k*SCHOOL_HALF,9,36,Math.PI/2);
+    fence(k*(SCHOOL_HALF+10.5)/2,SCHOOL_FRONT,SCHOOL_HALF-10.5,0);
+  }
+  for(const k of [-1,1])for(const z of [8.55,20.76]){
+    const x=12.932*k;
+    cyl(metal,x,1.81,z,.083,3.62);cyl(stone,x,.335,z,.22,.67);
+    put(Sp(.337,10,6),0xffe690,M4(x,3.792,z));cyl(metal,x,4.076,z,.236,.084);
+  }
+  const mesh=new THREE.Mesh(merge(P),toon({vertexColors:true}));mesh.geometry.userData.keep=false;
+  mesh.castShadow=mesh.receiveShadow=!!tier.shadow;C.add(mesh);outline(mesh,.024,true);
+  return C;
+}
 function buildSchoolGate(gA){
   const cx = Math.cos(gA)*GATE_R, cz = Math.sin(gA)*GATE_R, gy = height(cx, cz), rot = Math.atan2(Math.cos(gA), Math.sin(gA));
-  const G = new THREE.Group(); G.position.set(cx, gy, cz); G.rotation.y = rot; W._gate = {x:cx, z:cz};
+  const G = new THREE.Group(); G.position.set(cx, gy, cz); G.scale.setScalar(SCHOOL_SCALE); G.rotation.y = rot; W._gate = {x:cx, z:cz};
   // toạ độ cục bộ: X ngang qua đường, Z hướng ra ngoài; chân từng trụ bám theo mặt đất
-  const ex = Math.sin(gA), ez = -Math.cos(gA), ground = lx=> height(cx + ex*lx, cz + ez*lx) - gy;
+  const ex = Math.sin(gA), ez = -Math.cos(gA), ground = lx=> (height(cx + ex*lx*SCHOOL_SCALE, cz + ez*lx*SCHOOL_SCALE) - gy)/SCHOOL_SCALE;
   const P = [], STONE = 0xb4ada2, STONE2 = 0x8f897f, WHITE = 0xf1eee6, BLUE = 0x2f6fd8, BLUE2 = 0x1f4fa8, BROWN = 0xb8693a, METAL = 0x8a9098;
   const box = (x, y, z, sx, sy, sz, c, rx = 0, ry = 0, rz = 0)=> P.push({g:new THREE.BoxGeometry(sx, sy, sz), m:M4(x, y, z, 1, 1, 1, rx, ry, rz), c});
   const pillar = (x, h, w, d)=>{ const y0 = Math.min(0, ground(x)) - 1.2; box(x, (y0 + h)/2, 0, w, h - y0, d, STONE);
@@ -1542,7 +1728,11 @@ function wbMonNear(x, z){ let d = 1e9; monsters.forEach(M=>{ if(!M.dead && M.g) 
 function wbTarget(nearGate){ const open = zones.filter(z=> !z.lock); if(!open.length && !nearGate) return null;
   const ok = (x, z)=> zones.every(q=> Math.hypot(x - q.x, z - q.z) > q.r + 3) && wbMonNear(x, z) > 10 && Math.hypot(x, z) > 9 && !(W._campusC && Math.hypot(x - W._campusC[0], z - W._campusC[1]) < 34) && !(W._lake && Math.hypot(x - W._lake.x, z - W._lake.z) < W._lake.r + 3) && !(W._gkPos && Math.hypot(x - W._gkPos[0], z - W._gkPos[1]) < 4);
   const gA = W._gA || 0, G0 = [Math.cos(gA)*(GATE_R + 4) + Math.sin(gA)*2.5, Math.sin(gA)*(GATE_R + 4) - Math.cos(gA)*2.5];
-  if(nearGate){ if(ok(G0[0], G0[1])) return {p:G0, Z:open[0] || null}; let best = null, bd = 1e9;   // chỗ thoáng gần cổng trường nhất
+  if(nearGate && W._gate && W._campusC){
+    // Đứng cạnh cổng, không chắn lối vào sân.
+    const gx=W._gate.x+Math.sin(gA)*5+Math.cos(gA)*1.85,gz=W._gate.z-Math.cos(gA)*5+Math.sin(gA)*1.85;
+    if(!schoolBlocked(gx,gz)&&wbMonNear(gx,gz)>10&&zones.every(q=>Math.hypot(gx-q.x,gz-q.z)>q.r+3))return {p:[gx,gz],Z:open[0]||null};
+    if(ok(G0[0], G0[1])) return {p:G0, Z:open[0] || null}; let best = null, bd = 1e9;   // chỗ thoáng gần cổng trường nhất
     for(let r = 4; r <= 40; r += 3) for(let k = 0; k < 24; k++){ const x = G0[0] + Math.cos(k/24*6.283)*r, z = G0[1] + Math.sin(k/24*6.283)*r; if(ok(x, z) && r < bd){ bd = r; best = [x, z]; } }
     return {p:best || G0, Z:open[0] || null}; }
   for(let t = 0; t < 40; t++){ const Z = open[Math.floor(Math.random()*open.length)], a = Math.random()*6.3, r = Z.r + 4 + Math.random()*6, x = Z.x + Math.cos(a)*r, z = Z.z + Math.sin(a)*r;
@@ -1655,7 +1845,7 @@ function buildWorld(g){
   const zc = chs.map((c, i)=>{ const a = i/chs.length*Math.PI*2 - Math.PI/2, r = 30 + i*(52/Math.max(1, chs.length - 1)); return [Math.cos(a)*r, Math.sin(a)*r]; });
   FLAT = []; const lift = (x, z)=> Math.max(baseH(x, z)*0.5, W.wl + 0.9);
   FLAT.push({x:0, z:0, r:15, y:lift(0, 0)}); zc.forEach(([x, z])=> FLAT.push({x, z, r:19, y:lift(x, z)}));
-  { const a0 = zc.length ? Math.atan2(zc[0][1], zc[0][0]) : 0; W._campusC = [-Math.cos(a0)*CAMPUS_R, -Math.sin(a0)*CAMPUS_R]; FLAT.push({x:W._campusC[0], z:W._campusC[1], r:34, y:lift(0, 0)}); }
+  { const a0 = zc.length ? Math.atan2(zc[0][1], zc[0][0]) : 0; W._school=schoolLayout(a0); W._campusC = [-Math.cos(a0)*CAMPUS_R, -Math.sin(a0)*CAMPUS_R]; FLAT.push({x:W._campusC[0], z:W._campusC[1], r:34, y:lift(0, 0)}); }
   PATH = [[0, 0], ...zc];
   // chọn chỗ đào hồ: xa trường/trại, xa các khu chương và đường mòn nhất
   { W._lake = null; let best = null, bs = -1; for(let r = 60; r <= 92; r += 8) for(let k = 0; k < 36; k++){ const a = k/36*Math.PI*2, x = Math.cos(a)*r, z = Math.sin(a)*r;
@@ -1692,7 +1882,8 @@ function buildWorld(g){
   for(let i = 0; i < 12; i++){ const cg = new THREE.Group(); const k = 3 + Math.floor(Math.random()*3); for(let j = 0; j < k; j++){ const s = new THREE.Mesh(geo('cloudBall', ()=>{ const q = Ic(1, 1); q.userData.keep = true; return q; }), cloudMat); s.position.set((j - k/2)*3.2 + Math.random(), Math.random()*1.2, Math.random()*2); s.scale.set(3 + Math.random()*2, 2 + Math.random()*1.2, 2.5 + Math.random()*1.5); cg.add(s); }
     cg.position.set((Math.random() - 0.5)*300, 55 + Math.random()*25, (Math.random() - 0.5)*300); world.add(cg); clouds.push(cg); }
   // trại xuất phát (vùng an toàn): hàng rào gỗ, cổng có đèn lồng, suối pha lê hồi máu, lều chữ A, lửa trại
-  campPos.set(0, height(0, 0), 0); const camp = new THREE.Group(); camp.position.copy(campPos);
+  const homeX=W._school.c*CAMP_OFFSET,homeZ=W._school.s*CAMP_OFFSET;
+  campPos.set(homeX,height(homeX,homeZ),homeZ); const camp = new THREE.Group(); camp.position.copy(campPos);
   const ring = new THREE.Mesh(new THREE.RingGeometry(6.5, 7.1, 64), new THREE.MeshBasicMaterial({color:0x6dffa8, transparent:true, opacity:0.5, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending})); ring.rotation.x = -Math.PI/2; ring.position.y = 0.12; camp.userData.ring = ring;
   const gA = PATH.length > 1 ? Math.atan2(PATH[1][1] - PATH[0][1], PATH[1][0] - PATH[0][0]) : 0, at = (a, r)=> [Math.cos(a)*r, Math.sin(a)*r];
   const cpt = [], lamps = [], halos = [], FR = 7.9, GAP = 0.3;
@@ -1711,7 +1902,7 @@ function buildWorld(g){
   const flags = [0xd94f3a, 0xf2c14e].map((c, i)=>{ const [x, z] = at(gA + (i ? GAP : -GAP), FR), f = new THREE.Group(); f.position.set(x, 3.5, z);
     const pole = new THREE.Mesh(Cy(0.04, 0.04, 1.4, 5), toon({color:0x3a2a20})); pole.position.y = 0.7; const fl = new THREE.Mesh(Co(0.32, 1.2, 3).rotateZ(-Math.PI/2).scale(1, 1, 0.12), toon({color:c, side:THREE.DoubleSide})); fl.position.set(0.6, 1.15, 0); f.add(pole, fl); f.userData.ph = i*1.7; camp.add(f); return f; });
   // suối pha lê hồi máu (đối diện cổng)
-  const [fx0, fz0] = at(gA - 1.9, 3.8), FY = height(fx0, fz0) - campPos.y;
+  const [fx0, fz0] = at(gA - 1.9, 3.8), FY = height(homeX+fx0, homeZ+fz0) - campPos.y;
   cpt.push({g:Cy(1.55, 1.75, 0.55, 14), m:M4(fx0, FY + 0.27, fz0), c:0xb8c0cc}, {g:Cy(1.68, 1.68, 0.14, 14), m:M4(fx0, FY + 0.58, fz0), c:0xdfe6ee}, {g:Cy(0.3, 0.45, 1.1, 8), m:M4(fx0, FY + 1.0, fz0), c:0xc8d0dc}, {g:Cy(0.78, 0.32, 0.32, 12), m:M4(fx0, FY + 1.62, fz0), c:0xdfe6ee});
   for(let i = 0; i < 12; i++){ const a = i/12*Math.PI*2; cpt.push({g:Do(0.26), m:M4(fx0 + Math.cos(a)*2.0, FY + 0.12, fz0 + Math.sin(a)*2.0, 1, 0.6, 1, a, a*2, 0), c:i % 2 ? 0x9aa4b0 : 0x8a929a}); }
   const wMat = new THREE.MeshBasicMaterial({color:0x7ff6ff, transparent:true, opacity:0.78}); const wat = new THREE.Mesh(Cy(1.45, 1.45, 0.06, 24), wMat); wat.position.set(fx0, FY + 0.52, fz0); const wat2 = new THREE.Mesh(Cy(0.66, 0.66, 0.05, 18), wMat); wat2.position.set(fx0, FY + 1.76, fz0);
@@ -1722,7 +1913,7 @@ function buildWorld(g){
   const hl = textSprite(FARM ? '⛲ Suối trong' : '💚 Suối hồi máu', {scale:0.6, bg:'rgba(10,60,40,.75)', color:'#b8ffd6'}); hl.position.set(fx0, FY + 4.3, fz0);
   camp.add(wat, wat2, crystal, cHalo, hl);
   // hạt sáng xanh bay lên từ suối, tàn lửa cam bay lên từ lửa trại
-  const fireAt = new THREE.Vector3(...(()=>{ const [x, z] = at(gA + 0.95, 3.4); return [x, height(x, z) - campPos.y, z]; })());
+  const fireAt = new THREE.Vector3(...(()=>{ const [x, z] = at(gA + 0.95, 3.4); return [x, height(homeX+x, homeZ+z) - campPos.y, z]; })());
   const mkPts = (n, color, size, cx, cy, cz, R)=>{ const P = new Float32Array(n*3), sp = []; for(let i = 0; i < n; i++){ const a = Math.random()*7, r = Math.sqrt(Math.random())*R; P[i*3] = cx + Math.cos(a)*r; P[i*3 + 1] = cy + Math.random()*4; P[i*3 + 2] = cz + Math.sin(a)*r; sp.push(0.6 + Math.random()*0.9); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({map:DOT_TEX, color, size, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false})); p.frustumCulled = false; p.userData = {sp, cx, cy, cz, R}; camp.add(p); return p; };
   const spark = mkPts(Math.round(46*Math.max(0.5, tier.amb)), 0x8affb0, 0.32, fx0, FY + 0.6, fz0, 1.4), ember = mkPts(Math.round(22*Math.max(0.5, tier.amb)), 0xffa040, 0.22, fireAt.x, fireAt.y + 0.8, fireAt.z, 0.45);
@@ -1734,10 +1925,10 @@ function buildWorld(g){
   const tent = new THREE.Mesh(merge([{g:Cy(1.6, 1.6, 3.0, 3), m:M4(0, 0.8, 0, 1, 1, 1, -Math.PI/2, 0, 0), c:0xe8573f}, {g:Cy(1.62, 1.62, 0.5, 3), m:M4(0, 0.8, 0.9, 1, 1, 1, -Math.PI/2, 0, 0), c:0xf2c14e}, {g:Cy(0.78, 0.78, 0.06, 3), m:M4(0, 0.39, 1.51, 1, 1, 1, -Math.PI/2, 0, 0), c:0x4a1610},
     {g:Cy(0.06, 0.06, 3.5, 5), m:M4(0, 2.42, 0, 1, 1, 1, Math.PI/2, 0, 0), c:0x5a3a22}, {g:Cy(0.06, 0.06, 2.45, 5), m:M4(0, 1.22, 1.62), c:0x5a3a22}, {g:Cy(0.06, 0.06, 2.45, 5), m:M4(0, 1.22, -1.62), c:0x5a3a22},
     {g:new THREE.BoxGeometry(3.4, 0.06, 3.8), m:M4(0, 0.03, 0.2), c:0x8a6a4a}]), toon({vertexColors:true, flatShading:true}));
-  { const [x, z] = at(gA - 0.8, 5.2); tent.position.set(x, height(x, z) - campPos.y, z); tent.rotation.y = Math.atan2(-x, -z); } outline(tent, 0.06, true); tent.castShadow = true;
+  { const [x, z] = at(gA - 0.8, 5.2); tent.position.set(x, height(homeX+x, homeZ+z) - campPos.y, z); tent.rotation.y = Math.atan2(-x, -z); } outline(tent, 0.06, true); tent.castShadow = true;
   const crates = new THREE.Mesh(merge([{g:new THREE.BoxGeometry(1, 1, 1), m:M4(0, 0.5, 0), c:0xb07a42}, {g:new THREE.BoxGeometry(0.8, 0.8, 0.8), m:M4(0.15, 1.4, 0.05, 1, 1, 1, 0, 0.4, 0), c:0xc48a4a}, {g:new THREE.BoxGeometry(0.9, 0.9, 0.9), m:M4(1.05, 0.45, 0.2, 1, 1, 1, 0, 0.2, 0), c:0xa86e38}, {g:Cy(0.4, 0.4, 0.9, 10), m:M4(-0.9, 0.45, 0.3), c:0x8a5a32}]), toon({vertexColors:true, flatShading:true}));
-  { const [x, z] = at(gA + 2.35, 5.0); crates.position.set(x, height(x, z) - campPos.y, z); crates.rotation.y = gA; } outline(crates, 0.04, true); crates.castShadow = true;
-  const bench = new THREE.Mesh(geo('log', FLORA.log), toon({vertexColors:true, flatShading:true})); { const [x, z] = at(gA + 1.45, 4.7); bench.position.set(x, height(x, z) - campPos.y, z); bench.rotation.y = -gA - 1.45; } outline(bench, 0.05, true);
+  { const [x, z] = at(gA + 2.35, 5.0); crates.position.set(x, height(homeX+x, homeZ+z) - campPos.y, z); crates.rotation.y = gA; } outline(crates, 0.04, true); crates.castShadow = true;
+  const bench = new THREE.Mesh(geo('log', FLORA.log), toon({vertexColors:true, flatShading:true})); { const [x, z] = at(gA + 1.45, 4.7); bench.position.set(x, height(homeX+x, homeZ+z) - campPos.y, z); bench.rotation.y = -gA - 1.45; } outline(bench, 0.05, true);
   const fence = new THREE.Mesh(merge(cpt), toon({vertexColors:true, flatShading:true})); outline(fence, 0.04, true); fence.castShadow = tier.shadow;
   const lampM = new THREE.Mesh(merge(lamps), new THREE.MeshBasicMaterial({vertexColors:true}));
   camp.add(ring, logs, f1, f2, tent, crates, bench, fence, lampM, ...halos);
@@ -1750,11 +1941,11 @@ function buildWorld(g){
   // giác kế (lớp 10, chương Hệ thức lượng): đặt ở khoảng đất trống NGOÀI khu quái, sát đường mòn cho dễ thấy; cây cỏ không mọc đè lên chỗ này
   W._gkPos = null; { const gi = chs.findIndex(c=> +g === 10 && /Hệ thức lượng/i.test(c.ten)); if(gi >= 0) W._gkPos = gkSpot(zc[gi], zc); }
   if(FARM) fmSpots(W._gA, zc);
-  const avoid = (x, z, d)=> Math.hypot(x, z) < 12 || (FARM && fmAvoid(x, z)) || (W._tgr && Math.hypot(x - W._tgr.x, z - W._tgr.z) < 15) || (W._gkPos && Math.hypot(x - W._gkPos[0], z - W._gkPos[1]) < 8) || (W._gate && Math.hypot(x - W._gate.x, z - W._gate.z) < 11) || (W._campusC && Math.hypot(x - W._campusC[0], z - W._campusC[1]) < 30) || zc.some(([a, b])=> Math.hypot(x - a, z - b) < (d.grass ? 13 : 17.5)) || (!d.grass && pathDist(x, z) < 3.5);
+  const avoid = (x, z, d)=> Math.hypot(x-homeX, z-homeZ) < 11 || (FARM && fmAvoid(x, z)) || (W._tgr && Math.hypot(x - W._tgr.x, z - W._tgr.z) < 15) || (W._gkPos && Math.hypot(x - W._gkPos[0], z - W._gkPos[1]) < 8) || (W._gate && Math.hypot(x - W._gate.x, z - W._gate.z) < 11) || (W._campusC && Math.hypot(x - W._campusC[0], z - W._campusC[1]) < 32) || zc.some(([a, b])=> Math.hypot(x - a, z - b) < (d.grass ? 13 : 17.5)) || (!d.grass && pathDist(x, z) < 3.5);
   scatterFlora(g, rnd, avoid);
   // đá viền quanh khu vực
   zStones = new THREE.InstancedMesh(geo('rock', FLORA.rock), toon({vertexColors:true, flatShading:true, color:W.rock}), zc.length*16); let zk = 0;
-  zc.forEach(([zx, zz])=>{ for(let i = 0; i < 16; i++){ const a = i/16*Math.PI*2 + 0.1, x = zx + Math.cos(a)*15.6, z = zz + Math.sin(a)*15.6; if(pathDist(x, z) < 3) continue; const s = 0.45 + rnd()*0.35; _m4.compose(_p.set(x, height(x, z) - 0.1, z), _q.setFromEuler(_e.set(rnd(), rnd()*6, rnd())), _s.set(s, s*0.8, s)); zStones.setMatrixAt(zk++, _m4); } });
+  zc.forEach(([zx, zz])=>{ for(let i = 0; i < 16; i++){ const a = i/16*Math.PI*2 + 0.1, x = zx + Math.cos(a)*15.6, z = zz + Math.sin(a)*15.6; if(pathDist(x, z) < 3 || schoolBlocked(x,z)) continue; const s = 0.45 + rnd()*0.35; _m4.compose(_p.set(x, height(x, z) - 0.1, z), _q.setFromEuler(_e.set(rnd(), rnd()*6, rnd())), _s.set(s, s*0.8, s)); zStones.setMatrixAt(zk++, _m4); } });
   zStones.count = zk; zStones.frustumCulled = false; world.add(zStones); if(tier.outline) outline(zStones, 0.06, true);
   // các khu vực: cờ, vòng sáng, biển tên, quái
   const flagGeo = geo('flag', ()=>{ const q = new THREE.PlaneGeometry(1.8, 1.1, 8, 1); q.translate(0.9, 0, 0); q.userData.keep = true; return q; });
@@ -2188,6 +2379,7 @@ function posKeep(force){ if(!running || SN.on || LAB.on || deadT > 0 || cine || 
 function posBack(g){ const o = save.pos && save.pos[g]; if(!Array.isArray(o)) return; const [x, z, r] = o.map(Number);
   if(!isFinite(x) || !isFinite(z) || Math.abs(x) > PLAY - 1 || Math.abs(z) > PLAY - 1) return;
   if(zones.some(Z=> Z.lock && Math.hypot(x - Z.x, z - Z.z) < Z.r + 1)) return;   // khu đã khoá lại thì về nhà
+  if(schoolBlocked(x,z))return;
   player.position.set(x, height(x, z), z); if(isFinite(r)){ player.rotation.y = r; yaw = r; } }
 setInterval(()=> posKeep(), 5000); addEventListener('pagehide', ()=> posKeep(true)); document.addEventListener('visibilitychange', ()=>{ if(document.hidden) posKeep(true); });
 async function enterWorld(g){
@@ -2676,7 +2868,7 @@ const fmVeg = ()=> FEED.reduce((t, k)=> t + fmN(fmGet().pr, k), 0);
 /* ---------- vị trí: nhà (trại) và khu vườn mỗi chương ---------- */
 const fmAt = (a, r)=> [Math.cos(a)*r, Math.sin(a)*r];
 function fmSpots(gA, zc){ const S = W._fm = {gA}, av = W._fmAv = [];
-  S.shop = fmAt(gA + Math.PI/2, 13.5); S.coop = fmAt(gA - Math.PI/2, 13.8); S.mill = fmAt(gA + 0.95, 13.6); S.snow = fmAt(gA - 0.95, 13.6);
+  S.shop = fmAt(gA + Math.PI/2, 13.5); S.coop = fmAt(gA - Math.atan2(14.5,2.6), Math.hypot(14.5,2.6)); S.mill = fmAt(gA + 0.95, 13.6); S.snow = fmAt(gA - 0.76, 14.2);
   av.push([...S.shop, 5], [...S.coop, 6.5], [...S.mill, 3.5], [...S.snow, 4.5]);
   // cánh đồng hoa ngắm cảnh: khoảng đất rộng xa khu vườn, đường mòn, hồ, núi, trường
   let best = null, bs = 6;
@@ -4647,6 +4839,7 @@ function loop(t){
     if(L > 0.05){ const sp = 9*(wet ? 0.6 : 1)*slow*snSpd()*Math.min(1, L)*dt, sx = Math.sin(yaw), cz = Math.cos(yaw); const vx = (mx*cz + mz*sx)/Math.max(1, L), vz = (-mx*sx + mz*cz)/Math.max(1, L);
       const ox = player.position.x, oz = player.position.z;
       player.position.x = Math.max(-PLAY, Math.min(PLAY, player.position.x + vx*sp)); player.position.z = Math.max(-PLAY, Math.min(PLAY, player.position.z + vz*sp));
+      schoolMove(player.position,ox,oz);
       moveAcc += Math.hypot(player.position.x - ox, player.position.z - oz);
       const ty = Math.atan2(vx, vz); let d = ty - player.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); player.rotation.y += d*Math.min(1, dt*14);
     }
@@ -4661,8 +4854,13 @@ function loop(t){
     W._hAcc = (W._hAcc || 0) + dt; W._hSum = (W._hSum || 0) + pHp - hp0; if(Math.random() < dt*14) healSpark(); if(W._hAcc > 0.6){ W._hAcc = 0; floatText(player.position, '+' + Math.round(W._hSum), '#6dff9a'); W._hSum = 0; } }
   else { W._healing = false; if(!target && pHp < pMaxHp() && deadT <= 0){ pHp = Math.min(pMaxHp(), pHp + pMaxHp()*0.02*(1 + eqStat('regen')/100)*dt); updHud(); } }
   // vùng đang đứng
+  const beforeZoneX=player.position.x,beforeZoneZ=player.position.z;
   zones.forEach(Z=>{ if(!Z.lock) return; let dx = player.position.x - Z.x, dz = player.position.z - Z.z, d = Math.hypot(dx, dz); if(d < Z.r + 0.6){ if(d < 0.01){ dx = -Z.x; dz = -Z.z; d = Math.hypot(dx, dz) || 1; } const k = (Z.r + 0.6)/d; player.position.x = Z.x + dx*k; player.position.z = Z.z + dz*k; player.position.y = height(player.position.x, player.position.z);
     if(!Z._bumpT || performance.now() - Z._bumpT > 4000){ Z._bumpT = performance.now(); sfx('warn'); toast(`🔒 Khu ${Z.idx + 1} chưa mở — ${lockTxt(Z.lock)}<br><span style="font-size:.62em">Hỏi 🧙 Người gác chương để biết thêm</span>`, 2600); } } });
+  if(W._campusC && (beforeZoneX!==player.position.x||beforeZoneZ!==player.position.z)){
+    schoolMove(player.position,beforeZoneX,beforeZoneZ);
+    player.position.y=height(player.position.x,player.position.z);
+  }
   keepers.forEach(K=>{ const d = K.g.position.distanceTo(player.position); K.bang.position.y = K.g.position.y + 3.9 + Math.sin(t*0.004)*0.15; K.g.rotation.y = d < 12 ? Math.atan2(player.position.x - K.g.position.x, player.position.z - K.g.position.z) : K.base;
     if(d < 10 && !K.greeted){ K.greeted = true; toast(`🧙 “Khu ${K.Z.idx + 1} đang khoá — ${lockTxt(K.Z.lock).toLowerCase()}. Lại đây ta kể cho!”`, 3000); } });
   updWB(dt, t); updGK(dt, t);
