@@ -2576,7 +2576,7 @@ function dim(k){ skyMat.uniforms.dim.value = k; hemi.intensity = W._hemi*(1 - 0.
 
 /* ======================= ĐIỀU KHIỂN ======================= */
 let keys = {}, joyV = {x:0, y:0}, rotAcc = 0, moveAcc = 0;
-addEventListener('keydown', e=>{ if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if(inQuiz || !running) return; keys[e.key.toLowerCase()] = true; if(SN.on && (e.key === ' ' || e.key.toLowerCase() === 'f')){ e.preventDefault(); if(!e.repeat) snAimStart('key'); } if(e.key === ' ' && !FARM){ e.preventDefault(); attack(); } if(e.key.toLowerCase() === 'q'){ if(SN.on){ if(!e.repeat) snBlink(); } else skill(); } if(SN.on && e.key === 'Shift' && !e.repeat) snSprint(); if(e.key.toLowerCase() === 'e') challenge(near); if(e.key.toLowerCase() === 'i') openEquip(); });
+addEventListener('keydown', e=>{ if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if(inQuiz || !running) return; keys[e.key.toLowerCase()] = true; if(SN.on && (e.key === ' ' || e.key.toLowerCase() === 'f')){ e.preventDefault(); if(!e.repeat) snAimStart('key'); } if(e.key === ' ' && !FARM){ e.preventDefault(); attack(); } if(e.key.toLowerCase() === 'q'){ if(SN.on){ if(!e.repeat) snBlink(); } else skill(); } if(SN.on && e.key === 'Shift' && !e.repeat) snSprint(); if(SN.on && (e.key.toLowerCase() === 'r' || e.key === 'Tab') && !e.repeat){ e.preventDefault(); snNextLock(); } if(e.key.toLowerCase() === 'e') challenge(near); if(e.key.toLowerCase() === 'i') openEquip(); });
 addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; if(SN.aim && (e.key === ' ' || e.key.toLowerCase() === 'f')) snAimEnd('key'); });
 let drag = null;
 // thu phóng góc nhìn: lăn chuột, chụm/mở 2 ngón, nút ＋/－ (xa nhất 40 để nhìn toàn cảnh); nhớ mức đã chọn
@@ -2588,9 +2588,9 @@ canvas.addEventListener('pointerdown', e=>{ pts.set(e.pointerId, {x:e.clientX, y
 canvas.addEventListener('pointermove', e=>{ if(pts.has(e.pointerId)) pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); if(pts.size === 2 && pinch0 > 0){ const d = pinchD(); if(d > 10){ setDist(dist*pinch0/d); pinch0 = d; } } });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev=> canvas.addEventListener(ev, e=>{ pts.delete(e.pointerId); if(pts.size < 2) pinch0 = 0; }));
 $('zIn').onclick = ()=> setDist(dist/1.35); $('zOut').onclick = ()=> setDist(dist*1.35);
-canvas.addEventListener('pointerdown', e=>{ if(pts.size > 1) return; drag = {x:e.clientX, y:e.clientY, id:e.pointerId}; try{ canvas.setPointerCapture(e.pointerId); }catch(er){} });
+canvas.addEventListener('pointerdown', e=>{ if(pts.size > 1) return; drag = {x:e.clientX, y:e.clientY, id:e.pointerId, x0:e.clientX, y0:e.clientY, t0:performance.now()}; try{ canvas.setPointerCapture(e.pointerId); }catch(er){} });
 canvas.addEventListener('pointermove', e=>{ if(!drag || drag.id !== e.pointerId || pts.size > 1) return; const dy = (e.clientX - drag.x)*0.006; yaw -= dy; rotAcc += Math.abs(dy); pitch = Math.max(0.12, Math.min(1.2, pitch + (e.clientY - drag.y)*0.004)); drag.x = e.clientX; drag.y = e.clientY; });
-canvas.addEventListener('pointerup', ()=> drag = null);
+canvas.addEventListener('pointerup', e=>{ const D = drag; drag = null; if(SN.on && D && D.id === e.pointerId && Math.hypot(e.clientX - D.x0, e.clientY - D.y0) < 10 && performance.now() - D.t0 < 400) snTapLock(e.clientX, e.clientY); });
 canvas.addEventListener('wheel', e=>{ setDist(dist*Math.exp(e.deltaY*0.0012)); }, {passive:true});
 const joy = $('joy'), knob = joy.firstElementChild; let jid = null;
 joy.addEventListener('pointerdown', e=>{ jid = e.pointerId; joy.setPointerCapture(jid); joyMove(e); });
@@ -4011,7 +4011,7 @@ const SN_OB = (()=>{ const H = [
   {t:'pine', x:-21, z:31, R:1.1, h:4.5}, {t:'ice', x:17, z:30, R:1.3, h:2}, {t:'man', x:21, z:18, R:0.8, h:3}, {t:'man', x:-21, z:20, R:0.8, h:3}, {t:'crate', x:-8, z:30, w:2.2, d:2.2, r:-0.2, h:2.1}];
   return H.concat(H.map(o=> Object.assign({}, o, {x:-o.x, z:-o.z}))).concat([{t:'santa', x:0, z:0, R:1.1, wr:2.6, h:2.6}]); })();
 const SN_TEST = new URLSearchParams(location.search).get('tuyet') === 'thu';
-// tài khoản thử của thầy (lớp thử 10A9): vào sân giờ nào cũng được; ngoài giờ thì vào sân thử, trong giờ chơi cùng học sinh nhưng không lấy giải
+// tài khoản thử của thầy (lớp thử 10A9): trong giờ chơi cùng học sinh nhưng không lấy giải (ngoài giờ ai cũng vào sân chơi thử)
 const SN_TESTER = {ma:'GGT7EV', s:'10090001'};
 const snIsTester = (ma, s)=> ma === SN_TESTER.ma && String(s) === SN_TESTER.s;
 const snMeTester = ()=> !!save.acct && snIsTester(save.acct.ma, save.acct.sbd);
@@ -4231,10 +4231,11 @@ async function snEnterAsk(){ if(SN.on) return;
   SN.busy = true; SN.busyAt = performance.now(); const bd = await acctBind(true); await snPullMan(); SN.busy = false;   // máy còn giữ số báo danh không; thầy/cô có vừa mở sân bằng tay không
   if(bd === 'other') return snInfo('Số báo danh của em đang gắn với một máy khác nên máy này chưa vào sân được. Nhờ thầy/cô bấm "Mở khoá máy" ở bảng điểm lớp trong MathBank, rồi em bấm mở cửa lại là vào được.');
   SN.tst = false; SN.win = null; const mw = snManual(); if(mw && mw.m === 'thu') SN.tst = true;
-  const ph0 = snPhase(); if(!SN.tst && snMeTester() && (ph0 === 'pre' || ph0 === 'post')) SN.tst = true;
-  SN.win = SN.tst ? (mw && mw.m === 'thu' ? mw : null) : snWin(); const ph = snPhase(); if(ph === 'pre') return snInfo(); if(ph === 'post') return snResultDlg(SN.win.dk, String(kh), SN.win);
+  // ngoài giờ ván thật (trước 20:25, sau khi hết ván) ai qua cửa cũng vào sân chơi thử: tự do, vẫn chia hai đội, không thưởng; sau 21:00 thì học sinh xem kết quả tối nay trước (tài khoản thử của thầy vào thẳng)
+  const ph0 = snPhase(); if(!SN.tst && (ph0 === 'pre' || (ph0 === 'post' && (SN.thuGo || snMeTester())))) SN.tst = true; SN.thuGo = false;
+  SN.win = SN.tst ? (mw && mw.m === 'thu' ? mw : null) : snWin(); const ph = snPhase(); if(ph === 'pre') return snInfo(); if(ph === 'post') return snResultDlg(SN.win.dk, String(kh), SN.win, true);
   SN.busy = true; SN.busyAt = performance.now();
-  try{ await snJoin(); }
+  try{ await snJoin(); if(SN.on && SN.tst && !(SN.win && SN.win.man)) toast('❄️ Sân chơi thử: vào tự do, vẫn chia hai đội, không tính thưởng. Ván thật xếp hạng từ 20:30 tối', 4200); }
   catch(e){ console.error(e); toast('❄️ Chưa vào được sân: ' + String(e && e.message || e).slice(0, 80), 4200); }
   finally{ SN.busy = false; if(!SN.on){ SN.tst = false; SN.win = null; } } }
 // khối của em: ghi trong lớp; lớp chưa ghi khối thì đọc số đầu tên lớp (10A9 → 10); tài khoản thử lấy vùng đất đang đứng
@@ -4243,8 +4244,9 @@ function snKhoi(A){ const k = +A.khoi || +((String(A.lop || '').match(/^\s*(\d{1
 // gọi máy chủ có hạn giờ, mạng chập chờn không làm treo cửa
 const snFbT = (path, ms = 10000, ...a)=> Promise.race([fb(path, ...a), new Promise((_, no)=> setTimeout(()=> no(new Error('NET')), ms))]);
 function snRules(){ return `<div class="fmList">${fmRow('⏰', 'Cổng mở 20:25, ném từ 20:30 đến 21:00', 'Mỗi tối một ván. Vào sân lần đầu thì em được chia ngẫu nhiên vào 🔴 Đỏ hoặc 🔵 Xanh, cả tối giữ nguyên đội.')}
+  ${fmRow('🧪', 'Ngoài giờ: sân chơi thử', 'Trước 20:25 và sau khi hết ván, ai qua cửa cũng vào sân chơi thử: vẫn chia hai đội, vẫn ném, nhưng không tính thưởng.')}
   ${fmRow('🎅', 'Giải toán nhận cầu tuyết', `Gặp ông già Noel giữa sân: Dễ +3, Vừa +4, Khó +5 quả. Mang tối đa ${SN_MAX} quả.`)}
-  ${fmRow('🎯', 'Ngắm rồi ném', mobile ? 'Bấm nút ❄️ là tự nhắm bạn gần nhất. Giữ nút rồi kéo để chọn chỗ ném, thả tay là ném.' : 'Bấm nhanh F (hoặc dấu cách) là tự nhắm. Giữ F, đưa chuột tới chỗ muốn ném, thả phím là ném.')}
+  ${fmRow('🎯', 'Ngắm rồi ném', mobile ? 'Bạn có vòng vàng dưới chân là bạn đang bị khoá: bấm ❄️ là ném trúng hướng bạn đó. Chạm thẳng vào một bạn hoặc bấm 🎯 để đổi mục tiêu. Giữ ❄️ rồi kéo về phía một bạn cũng khoá được.' : 'Bạn có vòng vàng dưới chân là bạn đang bị khoá: bấm F (hoặc dấu cách) là ném. Bấm chuột vào một bạn hoặc phím R / Tab để đổi mục tiêu. Giữ F rồi đưa chuột về phía một bạn cũng khoá được.')}
   ${fmRow('🧱', 'Nấp sau vật cản', 'Tường tuyết, khối băng, nhà tuyết, thùng gỗ chặn được cầu tuyết. Nấp sau đó để tránh bị ném trúng.')}
   ${fmRow('🎯', 'Ném trúng bạn đội kia', 'Bạn ấy đóng băng 3 giây, đội em +1 điểm. Bị ném trúng không mất điểm.')}
   ${fmRow('🏰', 'Ném vào pháo đài đội kia', 'Phá đổ pháo đài trước thì đội em thắng. Hết giờ thì đội nhiều điểm hơn thắng.')}
@@ -4687,6 +4689,11 @@ function buildArena(){ clearWorld(); W = Object.assign({}, WORLDS[10], {name:'S�
     const mk = new THREE.Group(); mk.add(ring, dot); A.add(mk); const dots = [], dg = Sp(0.07, 6, 4);
     for(let i = 0; i < 16; i++){ const d = new THREE.Mesh(dg, dm); d.renderOrder = 7; A.add(d); dots.push(d); }
     A.visible = false; world.add(A); SN.aimG = {A, mk, dots, rm, dm}; }
+  // dấu khoá mục tiêu: vòng vàng dưới chân, mũi tên chỉ xuống trên đầu (luôn vẽ đè lên để thấy cả khi bạn nấp sau vật cản)
+  { const g = new THREE.Group(), rm = new THREE.MeshBasicMaterial({color:0xffd23a, transparent:true, opacity:0.95, depthTest:false, depthWrite:false, side:THREE.DoubleSide});
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.08, 32), rm); ring.rotation.x = -Math.PI/2; ring.renderOrder = 9;
+    const ar = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.5, 4), rm); ar.rotation.x = Math.PI; ar.renderOrder = 9; const arG = new THREE.Group(); arG.add(ar);
+    g.add(ring, arG); g.visible = false; world.add(g); SN.lkM = {g, ring, ar:arG, rm}; SN.lk = null; SN.lkMan = false; }
   const sign = textSprite('❄️ SÂN NÉM TUYẾT', {screen:0.03, color:'#ffffff'}); sign.position.set(0, 6, 0); sign.visible = false; world.add(sign);
   // mây
   const cloudMat = toon({color:0xfffaf0, emissive:0x3a3226, fog:false}); for(let i = 0; i < 8; i++){ const cg = new THREE.Group(); for(let j = 0; j < 4; j++){ const s = new THREE.Mesh(Ic(1, 1), cloudMat); s.position.set((j - 2)*3.2, Math.random(), Math.random()*2); s.scale.setScalar(2.2 + Math.random()*1.4); cg.add(s); } cg.position.set((Math.random() - 0.5)*300, 110 + Math.random()*30, (Math.random() - 0.5)*300); world.add(cg); clouds.push(cg); }
@@ -4759,29 +4766,63 @@ function snThrow(aim){ if(!SN.on || inQuiz || cine || !$('farm').classList.conta
 // động tác ném (nhân vật cũ không có thì dùng động tác đánh); trả về số giây tới lúc cầu rời tay
 function snToss(h, n){ if(!h) return 0; if(h.toss) return h.toss(n) || 0; if(h.attack) h.attack(); return 0.15; }
 // chọn đích: aim = {x, z} là điểm ngắm (giữ nút kéo, giữ F đưa chuột); không có aim thì tự nhắm bạn đội kia gần trước mặt
+// bạn đội kia trong tầm ném, chưa bị đóng băng
+function snFoes(){ const P = player.position, out = []; SN.G.forEach((G, u)=>{ const I = SN.I[u]; if(!I || I.tm === SN.tm || snFrozen(u)) return; const R = G.root.position, d = Math.hypot(R.x - P.x, R.z - P.z); if(d <= SN_RANGE && d >= 0.4) out.push({u, R, d}); }); return out; }
+// điểm của một mục tiêu theo hướng (fx, fz): càng gần, càng ở phía trước, không bị vật cản che thì càng nhỏ
+function snScore(f, fx, fz){ const P = player.position, c = ((f.R.x - P.x)*fx + (f.R.z - P.z)*fz)/f.d; let sc = f.d*(2.4 - c); if(snBlock(P.x, P.z, f.R.x, f.R.z)) sc *= 2.5; return sc; }
+const snFwd = ()=> ({x:Math.sin(yaw), z:Math.cos(yaw)});   // hướng máy quay nhìn
+// tự khoá mục tiêu: giữ bạn đang khoá (bấm 🎯 hay chạm vào bạn thì khoá chắc), chỉ đổi khi bạn kia ra khỏi tầm, bị đóng băng, hoặc có bạn khác rõ ràng dễ ném hơn
+function snLockUpd(dt){ const L = snFoes(), cur = L.find(f=> f.u === SN.lk), F = snFwd();
+  if(!cur){ SN.lk = null; SN.lkMan = false; }
+  SN.lkT = (SN.lkT || 0) - dt;
+  if(!SN.lkMan && SN.lkT <= 0){ SN.lkT = 0.3; let best = null, bs = 1e9; L.forEach(f=>{ const sc = snScore(f, F.x, F.z); if(sc < bs){ bs = sc; best = f; } });
+    if(best && (!cur || bs < snScore(cur, F.x, F.z)*0.7)) SN.lk = best.u; }
+  snLockShow(); }
+// chuyển mục tiêu: lần lượt các bạn trong tầm, theo chiều kim đồng hồ quanh hướng nhìn
+function snNextLock(){ if(snBusy()) return; const L = snFoes(); if(!L.length){ toast('Chưa có bạn đội kia trong tầm ném', 1400); sfx('bad'); return; }
+  const P = player.position, F = snFwd(), ang = f=>{ let a = Math.atan2(f.R.x - P.x, f.R.z - P.z) - Math.atan2(F.x, F.z); a = Math.atan2(Math.sin(a), Math.cos(a)); return -a; };
+  L.sort((a, b)=> Math.abs(ang(a)) - Math.abs(ang(b)) || a.d - b.d); const k = L.findIndex(f=> f.u === SN.lk), n = L[(k + 1) % L.length];
+  SN.lk = n.u; SN.lkMan = true; sfx('click'); snLockShow(true); }
+// khoá đúng bạn được chạm vào trên màn hình
+function snTapLock(x, y){ if(snBusy()) return false; const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = mobile ? 70 : 56;
+  SN.G.forEach((G, u)=>{ const I = SN.I[u]; if(!I || I.tm === SN.tm) return; v.set(G.root.position.x, 1.2, G.root.position.z).project(camera); if(v.z > 1) return;
+    const sx = r.left + (v.x + 1)/2*r.width, sy = r.top + (1 - v.y)/2*r.height, d = Math.hypot(sx - x, sy - y); if(d < bd){ bd = d; best = u; } });
+  if(!best) return false; const f = snFoes().find(f=> f.u === best);
+  if(!f){ toast(snFrozen(best) ? '🧊 Bạn này đang bị đóng băng' : 'Bạn này còn xa quá, lại gần hơn nhé', 1400); return true; }
+  SN.lk = best; SN.lkMan = true; sfx('click'); snLockShow(true); return true; }
+// dấu khoá: vòng vàng dưới chân và mũi tên trên đầu bạn bị khoá; tên bạn đó dưới nút ❄️
+function snLockShow(force){ const M = SN.lkM; if(!M) return; const u = SN.aim && SN.aim.on ? SN.aimVic : SN.lk, G = u && SN.G.get(u);
+  if(G){ const t = performance.now()*0.001, R = G.root.position; M.ring.position.set(R.x, 0.08, R.z); M.ring.scale.setScalar(1 + 0.12*Math.sin(t*7)); M.ar.position.set(R.x, 2.75 + 0.15*Math.sin(t*5), R.z); M.ar.rotation.y = t*2;
+    M.rm.color.setHex(SN.lkMan ? 0xffd23a : 0xfff1a8); M.g.visible = true; } else M.g.visible = false;
+  const el = $('snLk'); if(!el) return; const I = SN.lk && SN.I[SN.lk], txt = I ? `🎯 ${I.n}` : '🎯 —';
+  if(force || el._t !== txt){ el._t = txt; el.textContent = txt; el.style.opacity = I ? 1 : 0.55; } }
+// chọn đích: aim = {x, z} là điểm ngắm (giữ nút kéo, giữ F đưa chuột); không có aim thì ném vào bạn đang khoá
 function snTarget(aim){ const P = player.position, EF = SN_FORT[1 - SN.tm], lead = (u, R, d)=>{ const T = 0.35 + d*0.025, v = SN.vel[u] || {x:0, z:0}; return new THREE.Vector3(R.x + v.x*T*0.6, 1.1, R.z + v.z*T*0.6); };
-  const foe = []; SN.G.forEach((G, u)=>{ const I = SN.I[u]; if(!I || I.tm === SN.tm || snFrozen(u)) return; const R = G.root.position, d = Math.hypot(R.x - P.x, R.z - P.z); if(d <= SN_RANGE && d >= 0.4) foe.push({u, R, d}); });
-  if(aim){ let ax = aim.x - P.x, az = aim.z - P.z, ad = Math.hypot(ax, az); if(ad > SN_RANGE){ ax *= SN_RANGE/ad; az *= SN_RANGE/ad; ad = SN_RANGE; } if(ad < 0.5){ ax = Math.sin(player.rotation.y)*3; az = Math.cos(player.rotation.y)*3; }
-    const tx = P.x + ax, tz = P.z + az; let best = null, bs = 1.8;
-    foe.forEach(f=>{ const e = Math.hypot(f.R.x - tx, f.R.z - tz); if(e < bs){ bs = e; best = f; } });
+  const foe = snFoes();
+  if(aim){ let ax = aim.x - P.x, az = aim.z - P.z, ad = Math.hypot(ax, az); if(ad > SN_RANGE){ ax *= SN_RANGE/ad; az *= SN_RANGE/ad; ad = SN_RANGE; } if(ad < 0.5){ ax = Math.sin(player.rotation.y)*3; az = Math.cos(player.rotation.y)*3; ad = 3; }
+    const tx = P.x + ax, tz = P.z + az, ux = ax/ad, uz = az/ad; let best = null, bs = 1e9;
+    // hút vào bạn gần điểm ngắm (≤ 3,5 m), hoặc bạn nằm gần hướng kéo (lệch ≤ 16°) dù xa hay gần hơn điểm ngắm
+    foe.forEach(f=>{ const e = Math.hypot(f.R.x - tx, f.R.z - tz), c = ((f.R.x - P.x)*ux + (f.R.z - P.z)*uz)/f.d, ang = Math.acos(Math.max(-1, Math.min(1, c)));
+      let sc = 1e9; if(e < 3.5) sc = e; else if(ang < 0.28) sc = 3.5 + ang*20 + Math.abs(f.d - ad)*0.15; if(sc < bs){ bs = sc; best = f; } });
     if(best) return {to:lead(best.u, best.R, best.d), kind:1, vic:best.u};
-    const fd = Math.hypot(EF.x - tx, EF.z - tz); if(fd < SN_FR + 0.6){ const dd = Math.hypot(EF.x - P.x, EF.z - P.z), k = Math.max(0, dd - SN_FR + 0.4)/dd; return {to:new THREE.Vector3(P.x + (EF.x - P.x)*k, 1.6, P.z + (EF.z - P.z)*k), kind:2, vic:''}; }
+    const fd = Math.hypot(EF.x - tx, EF.z - tz); if(fd < SN_FR + 1.5){ const dd = Math.hypot(EF.x - P.x, EF.z - P.z), k = Math.max(0, dd - SN_FR + 0.4)/dd; return {to:new THREE.Vector3(P.x + (EF.x - P.x)*k, 1.6, P.z + (EF.z - P.z)*k), kind:2, vic:''}; }
     return {to:new THREE.Vector3(tx, 0.2, tz), kind:0, vic:''}; }
-  const a = player.rotation.y, fx = Math.sin(a), fz = Math.cos(a); let best = null, bs = 1e9;
-  foe.forEach(f=>{ const dx = f.R.x - P.x, dz = f.R.z - P.z, c = (dx*fx + dz*fz)/f.d; if(c < 0.7) return; let sc = f.d*(2.2 - c); if(snBlock(P.x, P.z, f.R.x, f.R.z)) sc *= 3; if(sc < bs){ bs = sc; best = f; } });
+  const lk = foe.find(f=> f.u === SN.lk); if(lk) return {to:lead(lk.u, lk.R, lk.d), kind:1, vic:lk.u};
+  const F = snFwd(); let best = null, bs = 1e9; foe.forEach(f=>{ const sc = snScore(f, F.x, F.z); if(sc < bs){ bs = sc; best = f; } });
   if(best) return {to:lead(best.u, best.R, best.d), kind:1, vic:best.u};
-  const fd = Math.hypot(EF.x - P.x, EF.z - P.z), fc = fd > 0.1 ? ((EF.x - P.x)*fx + (EF.z - P.z)*fz)/fd : 1;
-  if(fd < SN_RANGE + SN_FR && fc > 0.6){ const k = Math.max(0, fd - SN_FR + 0.4)/fd; return {to:new THREE.Vector3(P.x + (EF.x - P.x)*k, 1.6, P.z + (EF.z - P.z)*k), kind:2, vic:''}; }
+  const a = player.rotation.y, fx = Math.sin(a), fz = Math.cos(a), fd = Math.hypot(EF.x - P.x, EF.z - P.z);
+  if(fd < SN_RANGE + SN_FR){ const k = Math.max(0, fd - SN_FR + 0.4)/fd; return {to:new THREE.Vector3(P.x + (EF.x - P.x)*k, 1.6, P.z + (EF.z - P.z)*k), kind:2, vic:''}; }
   return {to:new THREE.Vector3(P.x + fx*12, 0.2, P.z + fz*12), kind:0, vic:''}; }
 // ngắm: giữ nút ❄️ rồi kéo (điện thoại), hoặc giữ F / dấu cách và đưa chuột (máy tính)
 const snRay = new THREE.Raycaster(), snNdc = new THREE.Vector2(), snGround = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 addEventListener('pointermove', e=>{ SN.mouse = {x:e.clientX, y:e.clientY, t:performance.now()}; });
-function snAimStart(src, e){ if(!SN.on || inQuiz || cine) return; SN.aim = {src, t0:performance.now(), on:src === 'key', x0:e ? e.clientX : 0, y0:e ? e.clientY : 0, dx:0, dy:0, pt:null}; }
+function snAimStart(src, e){ if(!SN.on || inQuiz || cine) return; SN.aimVic = null; SN.aim = {src, t0:performance.now(), on:src === 'key', x0:e ? e.clientX : 0, y0:e ? e.clientY : 0, dx:0, dy:0, pt:null}; }
 function snAimMove(e){ const A = SN.aim; if(!A || A.src !== 'btn') return; A.dx = e.clientX - A.x0; A.dy = e.clientY - A.y0; if(!A.on && Math.hypot(A.dx, A.dy) > 12) A.on = true; }
 function snAimEnd(src, cancel){ const A = SN.aim; if(!A || A.src !== src) return; SN.aim = null; if(SN.aimG) SN.aimG.A.visible = false; if(cancel) return;
   const held = performance.now() - A.t0;
-  if(src === 'btn'){ if(!A.on) snThrow(); else if(Math.hypot(A.dx, A.dy) > 12 && A.pt) snThrow(A.pt); return; }
-  if(held < 200 || !A.pt) snThrow(); else snThrow(A.pt); }
+  const pin = ()=>{ if(SN.aimVic){ SN.lk = SN.aimVic; SN.lkMan = true; } };   // ngắm trúng bạn nào thì khoá luôn bạn đó cho lần ném sau
+  if(src === 'btn'){ if(!A.on) snThrow(); else if(Math.hypot(A.dx, A.dy) > 12 && A.pt){ pin(); snThrow(A.pt); } return; }
+  if(held < 200 || !A.pt) snThrow(); else { pin(); snThrow(A.pt); } }
 // điểm ngắm trên mặt sân
 function snAimPt(A){ const P = player.position;
   if(A.src === 'btn'){ const m = Math.min(1, Math.hypot(A.dx, A.dy)/70), n = Math.hypot(A.dx, A.dy) || 1, sx = Math.sin(yaw), cz = Math.cos(yaw), rx = -cz, rz = sx;
@@ -4789,8 +4830,9 @@ function snAimPt(A){ const P = player.position;
   const M = SN.mouse; if(M && performance.now() - M.t < 4000){ const r = renderer.domElement.getBoundingClientRect(); snNdc.set((M.x - r.left)/r.width*2 - 1, -(M.y - r.top)/r.height*2 + 1); snRay.setFromCamera(snNdc, camera);
     const hit = snRay.ray.intersectPlane(snGround, new THREE.Vector3()); if(hit){ let dx = hit.x - P.x, dz = hit.z - P.z, d = Math.hypot(dx, dz); if(d > SN_RANGE){ dx *= SN_RANGE/d; dz *= SN_RANGE/d; } return {x:P.x + dx, z:P.z + dz}; } }
   const a = player.rotation.y, d = Math.min(SN_RANGE, 5 + (performance.now() - A.t0)/1000*14); return {x:P.x + Math.sin(a)*d, z:P.z + Math.cos(a)*d}; }
-function snAimUpd(){ const A = SN.aim, G = SN.aimG; if(!G) return; if(!A || !A.on || !SN.on){ G.A.visible = false; return; }
+function snAimUpd(){ const A = SN.aim, G = SN.aimG; if(!G) return; if(!A || !A.on || !SN.on){ G.A.visible = false; SN.aimVic = null; return; }
   const pt = A.pt = snAimPt(A), P = player.position, T = snTarget(pt), blk = snBlock(P.x, P.z, T.to.x, T.to.z), end = blk ? {x:blk.x, z:blk.z} : {x:T.to.x, z:T.to.z};
+  SN.aimVic = T.kind === 1 ? T.vic : null;
   const col = blk ? 0x9aa8b8 : T.kind === 1 ? 0xffd23a : T.kind === 2 ? SN_TEAM[1 - SN.tm].c : 0xe8f6ff; G.rm.color.setHex(col); G.dm.color.setHex(col);
   G.mk.position.set(end.x, 0, end.z); G.mk.scale.setScalar(T.kind === 1 && !blk ? 1.25 + 0.1*Math.sin(performance.now()*0.012) : 1);
   const d = Math.hypot(end.x - P.x, end.z - P.z), h = 1 + d*0.09; G.dots.forEach((m, i)=>{ const k = (i + 1)/(G.dots.length + 1); m.position.set(P.x + (end.x - P.x)*k, 1.6 + (0.2 - 1.6)*k + Math.sin(k*Math.PI)*h, P.z + (end.z - P.z)*k); });
@@ -4840,7 +4882,7 @@ function snUpdate(dt, t){
   P.x = Math.max(-SN_W + 0.5, Math.min(SN_W - 0.5, P.x)); P.z = Math.max(-SN_L + 0.6, Math.min(SN_L - 0.6, P.z));
   const push = (x, z, r)=>{ const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz); if(d < r){ const k = d > 1e-3 ? r/d : 1; P.x = x + (d > 1e-3 ? dx : 0.01)*k; P.z = z + (d > 1e-3 ? dz : r)*(d > 1e-3 ? k : 1); } };
   SN_FORT.forEach(F=> push(F.x, F.z, SN_FR + 0.5)); snCollide(P, 0.45); P.y = 0;
-  snSantaAnim(dt, t); if(SN.flags) snFlags(t); snAimUpd(); snSkUi();
+  snSantaAnim(dt, t); if(SN.flags) snFlags(t); snAimUpd(); snLockUpd(dt); snSkUi();
   const run = snSpd() > 1; if(hero.boost) hero.boost(run ? 1.35 : 1); if(run && moveAmt > 0.3){ SN.dustT = (SN.dustT || 0) - dt; if(SN.dustT <= 0){ SN.dustT = 0.09; snPuff(P.x - Math.sin(player.rotation.y)*0.5, P.z - Math.cos(player.rotation.y)*0.5); } }
   if(SN.ice) SN.ice.visible = snFrozenMe();
   // các bạn: gần nhất vẽ nhân vật, còn lại vẽ hình nhỏ màu đội
@@ -4896,7 +4938,7 @@ function snHud(on){ let el = $('snHud');
     // bảng gọn một dòng sát mép trên, nền mờ, chỉ các nút bấm được (bấm xuyên qua phần chữ); ▾ mở thêm chi tiết, máy nhớ lựa chọn
     el.style.cssText = 'position:fixed;top:calc(6px + env(safe-area-inset-top));left:0;right:0;margin:0 auto;width:fit-content;z-index:30;background:rgba(14,22,44,.5);color:#fff;border-radius:12px;padding:3px 8px;font:600 12px/1.4 system-ui,sans-serif;text-align:center;max-width:94vw;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.5)';
     document.body.appendChild(el);
-    const b = document.createElement('button'); b.id = 'snThrowB'; b.textContent = '❄️'; b.title = 'Bấm: tự nhắm và ném. Giữ rồi kéo: ngắm chỗ ném (phím F / dấu cách)'; b.style.cssText = 'position:absolute;left:0;top:0;width:76px;height:76px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 30%,#ffffff,#b8e6ff 60%,#5fb0e8);font-size:32px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer';
+    const b = document.createElement('button'); b.id = 'snThrowB'; b.textContent = '❄️'; b.title = 'Bấm: ném vào bạn đang khoá (vòng vàng). Giữ rồi kéo về phía một bạn: ngắm và khoá bạn đó (phím F / dấu cách)'; b.style.cssText = 'position:absolute;left:0;top:0;width:76px;height:76px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 30%,#ffffff,#b8e6ff 60%,#5fb0e8);font-size:32px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer';
     b.style.touchAction = 'none'; b.addEventListener('contextmenu', e=> e.preventDefault());
     b.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); try{ b.setPointerCapture(e.pointerId); }catch(er){} snAimStart('btn', e); });
     b.addEventListener('pointermove', e=> snAimMove(e)); b.addEventListener('pointerup', e=>{ e.preventDefault(); snAimEnd('btn'); }); b.addEventListener('pointercancel', ()=> snAimEnd('btn', true));
@@ -4906,7 +4948,8 @@ function snHud(on){ let el = $('snHud');
       k.style.cssText = `position:absolute;left:${38 + dx - 26}px;top:${38 - dy - 26}px;width:52px;height:52px;border-radius:50%;border:2px solid #fff;background:radial-gradient(circle at 35% 30%,rgba(120,170,230,.95),rgba(30,60,120,.92));color:#fff;font-size:24px;line-height:1;padding:0;cursor:pointer;overflow:hidden;touch-action:none;box-shadow:0 4px 12px rgba(0,0,0,.35)`;
       k.innerHTML = `<span style="position:relative;z-index:1">${ic}</span><div class="cd" style="position:absolute;inset:0;border-radius:50%;pointer-events:none"></div><div class="n" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 18px system-ui,sans-serif;z-index:2;text-shadow:0 1px 3px #000;pointer-events:none"></div>${mobile ? '' : `<div style="position:absolute;right:5px;bottom:2px;font:700 9px system-ui,sans-serif;opacity:.85;z-index:2;pointer-events:none">${key}</div>`}`;
       k.addEventListener('contextmenu', e=> e.preventDefault()); k.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); fn(); }); return k; };
-    pad.append(b, sk('snBl', '⚡', 'Q', 'Tốc biến: lướt nhanh tới trước, gặp vật cản thì dừng (phím Q)', -76, 0, snBlink), sk('snSp', '💨', '⇧', 'Chạy nhanh trong 3 giây (phím Shift)', -54, 54, snSprint));
+    const lk = document.createElement('div'); lk.id = 'snLk'; lk.style.cssText = 'position:absolute;left:-30px;right:-30px;top:80px;text-align:center;font:700 12px system-ui,sans-serif;color:#ffe9a0;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    pad.append(b, lk, sk('snBl', '⚡', 'Q', 'Tốc biến: lướt nhanh tới trước, gặp vật cản thì dừng (phím Q)', -76, 0, snBlink), sk('snSp', '💨', '⇧', 'Chạy nhanh trong 3 giây (phím Shift)', -54, 54, snSprint), sk('snNx', '🎯', 'R', 'Đổi mục tiêu: khoá bạn đội kia tiếp theo trong tầm ném (phím R hoặc Tab). Chạm thẳng vào một bạn trên màn hình cũng khoá được bạn đó', 0, 76, snNextLock));
     document.body.appendChild(pad); }
   if(!SN.on) return; const ph = snPhase(), F = [snFort(0), snFort(1)], pts = [snPts(0), snPts(1)], me = SN_TEAM[SN.tm];
   let mo = false; try{ mo = localStorage.getItem('mbp_game_snhud') === '1'; }catch(e){}
@@ -4947,9 +4990,10 @@ async function snSettleAll(){ const S = save.sn; if(!S || !S.pend || SN.on) retu
   if(S.du) snBonus(); }
 function snPrize(dk, {A, R}){ const d = dk.slice(8, 10) + '/' + dk.slice(5, 7), m = dk.match(/-m(\d\d)(\d\d)$/);
   toast(`❄️ Sân ném tuyết ${m ? `ván ${m[1]}:${m[2]} ngày` : 'tối'} ${d}: ${A.b ? `em hạng <b>${A.r}</b> cả sân, <b>+${A.b}</b> điểm thường xuyên` : ''}${A.b && A.x ? ' · ' : ''}${A.x ? `đội em thắng, <b>+${A.x}</b> 🪙` : ''}`, 5200, true); sfx('lvl'); }
-async function snResultDlg(dk, k, W){ const man = W && W.man, again = man ? '' : 'Sân mở lại 20:25 tối mai.'; let I, K; try{ [I, K] = await Promise.all([fb(`game/tuyet/${k}/${dk}/i`), fb(`game/tuyet/${k}/${dk}/k`)]); }catch(e){ return snInfo(); }
-  if(!I) return snInfo(man ? 'Ván thầy/cô mở chưa có bạn nào vào chơi.' : 'Tối nay chưa có ván nào. Sân mở lại từ 20:25 tối mai.');
-  const R = snResult(I, K || {}), w = R.win; fmOpen(fmHd(man ? '❄️ Kết quả ván thầy/cô mở' : '❄️ Kết quả tối nay', w < 0 ? '🤝 Hai đội hoà.' : `${SN_TEAM[w].ic} Đội ${SN_TEAM[w].n} thắng ${R.pts[0]}–${R.pts[1]} điểm${R.how === 'fort' ? ', phá đổ pháo đài đội kia' : ''}.`) + snBoard(R) + (again ? `<p style="font-size:13px;opacity:.85">${again}</p>` : '')); snSettleAll(); }
+async function snResultDlg(dk, k, W, thu){ const man = W && W.man, again = man ? '' : 'Sân mở lại 20:25 tối mai.'; let I, K; try{ [I, K] = await Promise.all([fb(`game/tuyet/${k}/${dk}/i`), fb(`game/tuyet/${k}/${dk}/k`)]); }catch(e){ return snInfo(); }
+  const go = ()=>{ const b = $('snThu'); if(b) b.onclick = ()=>{ fmClose(); SN.thuGo = true; snEnterAsk(); }; }, tb = thu ? '<div style="margin-top:10px"><button class="ibtn" id="snThu">❄️ Vào sân chơi thử</button></div>' : '';
+  if(!I){ snInfo((man ? 'Ván thầy/cô mở chưa có bạn nào vào chơi.' : 'Tối nay chưa có ván nào. Sân mở lại từ 20:25 tối mai.') + tb); go(); return; }
+  const R = snResult(I, K || {}), w = R.win; fmOpen(fmHd(man ? '❄️ Kết quả ván thầy/cô mở' : '❄️ Kết quả tối nay', w < 0 ? '🤝 Hai đội hoà.' : `${SN_TEAM[w].ic} Đội ${SN_TEAM[w].n} thắng ${R.pts[0]}–${R.pts[1]} điểm${R.how === 'fort' ? ', phá đổ pháo đài đội kia' : ''}.`) + snBoard(R) + (again ? `<p style="font-size:13px;opacity:.85">${again}</p>` : '') + tb); go(); snSettleAll(); }
 setInterval(()=>{ if(running && !SN.on && save.sn && save.sn.pend && Object.keys(save.sn.pend).length) snSettleAll(); }, 60000);
 
 let lastT = 0, near = null, lastFps = 0; const perfM = {t:0, n:0, skip:1}; const tmp = new THREE.Vector3(), camTarget = new THREE.Vector3(), fpos = new THREE.Vector3();
