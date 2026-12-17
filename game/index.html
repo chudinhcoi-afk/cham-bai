@@ -974,7 +974,23 @@ const baseH = (x, z)=>{ const f = W.fq, r = Math.hypot(x, z);
   let h = W.amp*(2.4*Math.sin(x*0.045*f)*Math.cos(z*0.04*f) + 1.3*Math.sin((x*0.11 + z*0.07)*f) + 0.8*Math.cos((z*0.13 - x*0.05)*f));
   const k = Math.min(1, Math.max(0, (r - 105)/80)); if(k > 0){ const s = k*k*(3 - 2*k); h += s*(30 + 9*Math.sin(x*0.05 + 1.3)*Math.cos(z*0.06) + 5*Math.sin(x*0.13 - z*0.11)); }
   return h; };
-function height(x, z){ let h = baseH(x, z); for(const f of FLAT){ const d = Math.hypot(x - f.x, z - f.z); if(d < f.r){ const t = d < f.r*0.6 ? 1 : 1 - (d - f.r*0.6)/(f.r*0.4), s = t*t*(3 - 2*t); h = h*(1 - s) + f.y*s; } }
+// Chừa thêm một đường chéo ô lưới để các tam giác sát hàng rào cũng nằm ngang.
+const GARDEN_FENCE=13.4, GARDEN_FLAT=GARDEN_FENCE+Math.SQRT2*SIZE/TIERS.low.seg+.2;
+const GARDEN_BLEND=8;
+function height(x,z){
+  let h=baseH(x,z),gardenWeight=0;
+  for(const f of FLAT){
+    const d=Math.hypot(x-f.x,z-f.z);
+    if(d>=f.r)continue;
+    if(f.garden){
+      // Dùng chung cao độ trại để hai vườn kề nhau không tạo bậc.
+      if(d<=GARDEN_FLAT)return FLAT[0].y;
+      gardenWeight=Math.max(gardenWeight,(f.r-d)/GARDEN_BLEND);
+      continue;
+    }
+    const t=Math.min(1,(f.r-d)/(f.r*.4));
+    h+=(f.y-h)*t*t*(3-2*t);
+  }
   // San nền trường, trại và chuồng, chuyển dần về địa hình tự nhiên.
   if(W._campusC && W._school){
     const {s,c}=W._school, u=Math.abs(x*s-z*c),v=x*c+z*s;
@@ -986,6 +1002,7 @@ function height(x, z){ let h = baseH(x, z); for(const f of FLAT){ const d = Math
   const d0 = Math.hypot(x, z); if(d0 < 56){ const t = d0 < 44 ? 1 : (56 - d0)/12, s = t*t*(3 - 2*t), lo = W.wl + 1.1; if(h < lo) h += (lo - h)*s; }
   // hồ nước dời ra chỗ trống xa trường và các khu chương
   const L = W._lake; if(L){ const d = Math.hypot(x - L.x, z - L.z); if(d < L.r){ const t = d < L.r*0.55 ? 1 : 1 - (d - L.r*0.55)/(L.r*0.45), s = t*t*(3 - 2*t); h = h*(1 - s) + (W.wl - 2.2)*s; } }
+  if(gardenWeight) h+=(FLAT[0].y-h)*gardenWeight*gardenWeight*(3-2*gardenWeight);
   return h; }
 const segDist = (x, z, a, b)=>{ const dx = b[0] - a[0], dz = b[1] - a[1], L = dx*dx + dz*dz, t = L ? Math.max(0, Math.min(1, ((x - a[0])*dx + (z - a[1])*dz)/L)) : 0; return Math.hypot(x - a[0] - t*dx, z - a[1] - t*dz); };
 const pathDist = (x, z)=>{ let d = 1e9; for(let i = 1; i < PATH.length; i++) d = Math.min(d, segDist(x, z, PATH[i - 1], PATH[i])); return d; };
@@ -1960,7 +1977,9 @@ function buildWorld(g){
   const chs = META[g].map((c, ci)=> ({...c, ci})).filter(c=> c.n > 0);
   const zc = chs.map((c, i)=>{ const a = i/chs.length*Math.PI*2 - Math.PI/2, r = 30 + i*(52/Math.max(1, chs.length - 1)); return [Math.cos(a)*r, Math.sin(a)*r]; });
   FLAT = []; const lift = (x, z)=> Math.max(baseH(x, z)*0.5, W.wl + 0.9);
-  FLAT.push({x:0, z:0, r:15, y:lift(0, 0)}); zc.forEach(([x, z])=> FLAT.push({x, z, r:19, y:lift(x, z)}));
+  FLAT.push({x:0, z:0, r:15, y:lift(0, 0)}); zc.forEach(([x,z])=>FLAT.push(FARM
+    ? {x,z,r:GARDEN_FLAT+GARDEN_BLEND,garden:true}
+    : {x,z,r:19,y:lift(x,z)}));
   { const a0 = zc.length ? Math.atan2(zc[0][1], zc[0][0]) : 0; W._school=schoolLayout(a0); W._campusC = [-Math.cos(a0)*CAMPUS_R, -Math.sin(a0)*CAMPUS_R]; FLAT.push({x:W._campusC[0], z:W._campusC[1], r:34, y:lift(0, 0)}); }
   PATH = [[0, 0], ...zc];
   // chọn chỗ đào hồ: xa trường/trại, xa các khu chương và đường mòn nhất
@@ -3129,17 +3148,151 @@ function wellGeos(){ return geo('fm_well3', ()=>{ const R = fmRng(3), S = [], Wd
 function wellObj(){ const G = wellGeos(), M = wellMats(), o = new THREE.Group();
   for(const k of ['stone', 'wood', 'rope', 'metal', 'hole', 'water']){ const m = new THREE.Mesh(G[k], M[k]); m.castShadow = !!tier.shadow && k !== 'water' && k !== 'hole'; m.receiveShadow = !!tier.shadow; o.add(m); }
   return o; }
-function stallParts(){ const P = [{g:BX(2.6, 0.9, 1.0), m:M4(0, 0.45, 0), c:0xb07a42}, {g:BX(2.7, 0.08, 1.1), m:M4(0, 0.92, 0), c:0xd8a868}];
-  [[-1.2, -0.45], [1.2, -0.45], [-1.2, 0.45], [1.2, 0.45]].forEach(([x, z])=> P.push({g:Cy(0.06, 0.07, 2.3, 6), m:M4(x, 1.15, z), c:0x7a5232}));
-  for(let i = 0; i < 6; i++) P.push({g:BX(0.47, 0.06, 1.5), m:M4(-1.18 + i*0.47, 2.35, 0.1, 1, 1, 1, 0.18, 0, 0), c:i % 2 ? 0xfff4e0 : 0xd94f3a});
-  [[-0.8, 0xf08a2a], [-0.25, 0xe0402e], [0.3, 0x5fbf4a], [0.85, 0xf2c94a]].forEach(([x, c])=>{ P.push({g:Cy(0.24, 0.18, 0.18, 8), m:M4(x, 1.05, 0.1), c:0x9a6a3e}); for(let k = 0; k < 3; k++) P.push({g:Sp(0.09, 6, 4), m:M4(x - 0.08 + k*0.08, 1.18, 0.1 + (k % 2)*0.06), c}); });
-  return P; }
-function shopParts(){ const P = [{g:BX(3.8, 1.0, 1.3), m:M4(0, 0.5, 0), c:0xa86e3a}, {g:BX(3.9, 0.1, 1.4), m:M4(0, 1.05, 0), c:0xd8a868}, {g:BX(3.8, 2.6, 0.12), m:M4(0, 1.3, -1.0), c:0xc48a4a}];
-  [[-1.85, 0.6], [1.85, 0.6], [-1.85, -1.0], [1.85, -1.0]].forEach(([x, z])=> P.push({g:Cy(0.08, 0.09, 3.0, 6), m:M4(x, 1.5, z), c:0x7a5232}));
-  for(let i = 0; i < 8; i++) P.push({g:BX(0.5, 0.07, 2.0), m:M4(-1.75 + i*0.5, 3.05, -0.2, 1, 1, 1, 0.22, 0, 0), c:i % 2 ? 0xfff4e0 : 0x3f9a4a});
-  P.push({g:BX(2.2, 0.55, 0.08), m:M4(0, 3.45, -0.95), c:0xf2c14e});
-  for(let i = 0; i < 6; i++){ const x = -1.5 + i*0.6, c = [0x5fbf4a, 0xf08a2a, 0xe0402e, 0xf2c94a, 0x3c9a3a, 0xf6a02a][i]; P.push({g:Cy(0.26, 0.2, 0.2, 8), m:M4(x, 1.2, 0.15), c:0x9a6a3e}); for(let k = 0; k < 3; k++) P.push({g:Sp(0.1, 6, 4), m:M4(x - 0.09 + k*0.09, 1.35, 0.15 + (k % 2)*0.07), c}); }
-  [[-2.4, 0.8], [2.4, 0.9]].forEach(([x, z])=> P.push({g:BX(0.7, 0.6, 0.7), m:M4(x, 0.3, z, 1, 1, 1, 0, 0.3, 0), c:0xc48a4a})); return P; }
+// Quầy chợ nhìn theo +Z. Mỗi phiên chợ dùng chung hình học, có tay chào riêng.
+function marketParts(small,arm){
+  const P=[],{box,oval,post}=penKit(P);
+  const wood=0x78412e,honey=0xdf9553,light=0xffce86,ivory=0xffefcc,
+    stripe=small?0xd9523c:0x208678,shadow=small?0xa4342b:0x154e50,
+    skin=0xffc089,hair=0x472732,ink=0x291e29,red=small?0x347989:0xd94337,gold=0xffbe32;
+  if(arm){
+    oval(red,0,-.119,0,.134,.199,.141);
+    post(ivory,0,-.246,0,.115,.081,.122);
+    oval(skin,0,-.368,0,.082,.165,.082);
+    oval(skin,0,-.548,0,.11,.14,.081);
+    oval(skin,.087,-.505,.012,.056,.079,.055,-.52);
+    return P;
+  }
+  // Ván sàn, kệ gỗ và cột buộc dây.
+  box(wood,0,.054,-.263,4.15,.146,2.37);
+  for(let i=0;i<12;i++)box(i%2?honey:0xc67a41,(i-5.5)*.34,.144,-.263,.331,.06,2.34);
+  for(let i=0;i<10;i++)box(i%2?0xb86636:0xc57a43,0,.27+i*.231,-1.33,3.85,.22,.117);
+  for(const s of [-1,1]){
+    for(const z of [-1.28,.36]){
+      post(wood,s*1.87,1.426,z,.093,2.772,.081);
+      for(const y of [.28,2.57,2.66])post(light,s*1.87,y,z,.109,.065);
+    }
+    box(wood,s*1.87,2.46,-.48,.139,.118,1.88);
+    // Đèn lồng
+    const x=s*1.553;
+    post(wood,x,2.655,.196,.018,.388);
+    oval(0xff8136,x,2.282,.196,.178,.235,.174);
+    for(const y of [2.079,2.482])post(wood,x,y,.196,.111,.061);
+    post(gold,x,1.968,.196,.038,.162,.021);
+    box(wood,s*1.11,1.44,-1.07,1.28,.105,.52);
+    for(let j=0;j<3;j++){
+      const u=s*(.82+j*.333);
+      post([0x427c72,0xe9bd79,0x985439][j],u,1.682,-1.046,.116,.364,.153);
+      post(light,u,1.887,-1.046,.164,.062);
+      box(ivory,u,1.689,-.906,.141,.111,.025);
+    }
+  }
+  // Mái bạt hai dốc, diềm lượn và biển hình cà rốt.
+  box(wood,0,2.869,-.582,4.08,.154,.151);
+  for(let i=0;i<11;i++){
+    const x=.396*(i-5),c=i%2?ivory:stripe;
+    for(const s of [-1,1])P.push({g:BX(.398,.093,1.184),c,m:M4(x,3.075,-.575+s*.546,1,1,1,s*.367)});
+    for(const z of [.52,-1.67]){
+      box(c,x,2.784,z,.395,.189,.089);
+      oval(c,x,2.705,z,.198,.159,.051);
+    }
+  }
+  for(const [r,c,z] of [[.457,wood,.55],[.399,light,.603],[.348,ivory,.655]])oval(c,0,3.08,z,r,r,.064);
+  post(0xff751c,0,3.01,.748,.023,.39,.121,-.44);
+  for(let i=-1;i<=1;i++)oval(0x529345,.094+i*.071,3.231,.739,.05,.109,.033,-.44-i*.68);
+  // Người bán đứng giữa kệ và bàn, tóc búi, khăn buộc tóc và tạp dề.
+  for(const s of [-1,1]){
+    post(0x373246,s*.158,.535,-.22,.104,.621);
+    oval(wood,s*.158,.254,-.141,.139,.095,.214);
+  }
+  post(shadow,0,.821,-.196,.404,.632,.295);
+  oval(red,0,1.225,-.185,.356,.413,.259);
+  post(skin,0,1.583,-.167,.124,.287);
+  box(ivory,0,1.249,.059,.406,.427,.056);
+  for(const s of [-1,1]){
+    box(ivory,s*.176,1.449,.011,.075,.283,.067,-s*.27);
+    oval(gold,s*.149,1.389,.099,.035,.035,.017);
+  }
+  oval(red,-.341,1.344,-.109,.163,.228,.16,-.41);
+  oval(skin,-.461,1.205,.121,.103,.115,.267,.12,-.39);
+  oval(skin,-.474,1.154,.348,.133,.091,.114);
+  oval(hair,0,1.987,-.259,.481,.499,.409);
+  oval(hair,.191,2.353,-.419,.254,.211,.242);
+  oval(red,0,2.197,-.215,.49,.228,.392);
+  oval(skin,0,1.892,-.087,.434,.43,.398);
+  oval(hair,-.185,2.184,.116,.282,.132,.193,.403);
+  oval(hair,.225,2.17,.11,.223,.127,.184,-.48);
+  for(const s of [-1,1]){
+    oval(skin,s*.42,1.861,-.053,.088,.109,.083);
+    oval(gold,s*.439,1.766,.006,.045,.062,.043);
+    oval(hair,s*.39,2.011,.043,.081,.191,.105,s*.14);
+    oval(ink,s*.164,1.911,.278,.052,.081,.036);
+    oval(0xffffff,s*.164-.015,1.943,.31,.018,.024,.012);
+    oval(hair,s*.167,2.041,.252,.074,.016,.022,s*.087);
+    oval(0xfa8371,s*.256,1.794,.22,.077,.037,.026);
+    oval(red,-.355+s*.064,2.273,.127,.076,.116,.051,-s*.59);
+  }
+  oval(gold,-.354,2.268,.182,.053,.052,.038);
+  for(let j=-3;j<=3;j++)oval(0x872637,j*.028,1.751+j*j*.004,.287,.024,.027,.022);
+  oval(0xff7164,0,1.742,.306,.041,.012,.009);
+  // Quầy bày nông sản
+  box(wood,0,.595,.634,3.73,.859,.691);
+  for(let j=0;j<14;j++)box(j%2?stripe:shadow,(j-6.5)*.261,.592,.991,.25,.78,.059);
+  for(const y of [.223,.94])box(honey,0,y,1.044,3.77,.093,.088);
+  box(light,0,1.028,.655,3.97,.122,.942);
+  for(let j=0;j<5;j++){
+    const x=(j-2)*.744;
+    box(wood,x,1.146,.773,.711,.141,.594);
+    for(const s of [-1,1]){
+      box(honey,x+s*.331,1.206,.773,.05,.207,.61);
+      box(honey,x,1.187,.773+s*.293,.702,.178,.049);
+    }
+    box(ivory,x,1.164,1.108,.252,.128,.024);
+    oval([0x659336,0xe14425,0xf99617,0xd69b56,0x468cb1][j],x,1.164,1.126,.043,.042,.011);
+    for(let i=0;i<6;i++){
+      const u=x+(i%3-1)*.203,z=.682+Math.floor(i/3)*.196;
+      if(j===4){
+        post(ivory,u,1.346,z,.091,.294,.083);
+        post(ivory,u,1.511,z,.08,.06,.048);
+        post(0x4d93ba,u,1.561,z,.053,.048);
+      }else if(j===3)oval(0xffe4af,u,1.327,z,.086,.128,.088);
+      else if(j===0){
+        for(let k=-1;k<=1;k++)oval(k?0x5b973e:0x98c749,u+.051*k,1.356,z,.071,.153,.105,-k*.49);
+      }else{
+        oval(j===1?0xf04b31:0xff9823,u,1.314,z,.113,.107,.11);
+        oval(0x497429,u+.023,1.418,z,.063,.026,.036,.44);
+      }
+    }
+  }
+  if(!small)for(const s of [-1,1]){
+    const x=s*2.236;
+    post(0xab5439,x,.284,.62,.251,.553,.356);
+    post(0xe18853,x,.533,.62,.39,.108);
+    for(let i=0;i<7;i++){
+      const a=i*2.4,u=x+.236*Math.cos(a),z=.62+.221*Math.sin(a);
+      oval(0x538744,u,.685,z,.144,.244,.153,-.52*Math.cos(a));
+      oval(i%2?0xffca37:0xff7252,u,.86+.068*(i%3),z,.108,.104,.101);
+    }
+  }
+  return P;
+}
+function makeMarket(small){
+  const group=new THREE.Group();
+  const part=arm=>{
+    const g=fmGeo('market_'+small+'_'+arm,()=>marketParts(small,arm));
+    const mesh=new THREE.Mesh(g,FM.mat);mesh.castShadow=!!tier.shadow;group.add(mesh);
+    outline(mesh,arm?.007:.009,true);return mesh;
+  };
+  part(false);
+  const hand=part(true);hand.position.set(.341,1.408,-.075);
+  hand.rotation.set(-.555,0,.46);
+  group.scale.setScalar(small?.683:1);
+  return {group,hand,wave:0};
+}
+function greetMarket(M,dt,t,near){
+  M.wave+=((near?1:0)-M.wave)*(1-Math.exp(-5*dt));
+  const w=M.wave;
+  M.hand.rotation.set(-.555+.32*w,0,.46+w*(2.052+.357*Math.sin(t*.0068)));
+}
 // Mái ngói, sân quây và vật nuôi dùng cùng bảng màu.
 function penKit(P){
   const box=(c,x,y,z,w,h,d,rz=0,ry=0)=>P.push({g:BX(w,h,d),c,m:M4(x,y,z,1,1,1,0,ry,rz)});
@@ -3495,8 +3648,9 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
   const S = W._fm; if(!S) return;
   const gy0 = height(0, 0);
   // 🛒 chợ ở nhà
-  { const [x, z] = S.shop, y = height(x, z), ry = Math.atan2(-x, -z), P = []; fmPut(P, shopParts(), 0, 0, 0); const m = fmMesh(P); m.position.set(x, y, z); m.rotation.y = ry; world.add(m); outline(m, 0.04, true);
-    fmLabel('🛒 Chợ', x, y + 4.3, z, 0.75); FM.it.push({farm:true, kind:'shop', x:x - Math.sin(ry)*1.2, z:z - Math.cos(ry)*1.2, r:3.6}); }
+  { const [x, z] = S.shop, y = height(x, z), ry = Math.atan2(-x, -z), market=makeMarket(false);
+    market.group.position.set(x,y,z); market.group.rotation.y=ry; world.add(market.group);
+    fmLabel('🛒 Chợ', x, y + 4.3, z, 0.75); FM.it.push({farm:true, kind:'shop', market, x:x - Math.sin(ry)*1.2, z:z - Math.cos(ry)*1.2, r:3.6}); }
   // 🐔 chuồng gà, bò
   { const [x, z] = S.coop, y = height(x, z), ry = Math.atan2(-x, -z), P = []; fmPut(P, coopParts(), 0, 0, 0); const m = fmMesh(P); m.position.set(x, y, z); m.rotation.y = ry; world.add(m); outline(m, 0.014, true);
     fmLabel('🐔 Chuồng', x - Math.sin(ry)*2.2, y + 3.4, z - Math.cos(ry)*2.2, 0.7); FM.coop = {x, z, ry}; FM.it.push({farm:true, kind:'coop', x, z, r:5.35}); }
@@ -3512,13 +3666,15 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
       const cm = new THREE.Mesh(cropGeo('cai', 0), FM.mat); cm.position.set(x, y, z); cm.rotation.y = ry; cm.visible = false; world.add(cm);
       const it = {farm:true, kind:'plot', Z, i, x, z, r:1.9, mesh:cm, earth, ground:y}; FM.it.push(it); fmRefresh(it); });
     { const [x, y, z] = at(FM_WELL); const W = wellObj(); W.position.set(x, y, z); W.rotation.y = face(x, z); world.add(W); fmLabel('🪣 Giếng toán', x, y + 3.75, z, 0.62, 'rgba(20,70,110,.85)'); FM.it.push({farm:true, kind:'well', Z, x, z, r:2.5}); }
-    { const [x, y, z] = at(FM_STALL); fmPut(P, stallParts(), x - Z.x, y - gy, z - Z.z, face(x, z)); fmLabel('🏪 Phiên chợ', x, y + 3.3, z, 0.62, 'rgba(130,40,30,.85)'); FM.it.push({farm:true, kind:'stall', Z, x, z, r:2.8}); }
+    { const [x, y, z] = at(FM_STALL); const market=makeMarket(true);
+      market.group.position.set(x,y,z); market.group.rotation.y=face(x,z); world.add(market.group);
+      fmLabel('🏪 Phiên chợ', x, y + 3.3, z, 0.62, 'rgba(130,40,30,.85)'); FM.it.push({farm:true, kind:'stall', market, Z, x, z, r:2.8}); }
     { const [x, y, z] = at(FM_TREE); const tm = new THREE.Mesh(treeGeo(0), FM.mat); tm.position.set(x, y, z); tm.castShadow = !!tier.shadow; world.add(tm); outline(tm, 0.016, true); const it = {farm:true, kind:'tree', Z, x, z, r:2.6, mesh:tm}; FM.it.push(it); fmRefresh(it); }
     fenceParts(P, Z, gy);
     const m = fmMesh(P); m.position.set(Z.x, gy, Z.z); world.add(m); outline(m, 0.035, true); });
   fmHud(); }
 // 🪵 hàng rào gỗ quanh khu vườn, chừa cổng chỗ đường đi vào
-function fenceParts(P, Z, gy){ const R = 13.4, N = 60, pts = [];
+function fenceParts(P, Z, gy){ const R = GARDEN_FENCE, N = 60, pts = [];
   for(let i = 0; i < N; i++){ const a = i/N*Math.PI*2, x = Z.x + Math.cos(a)*R, z = Z.z + Math.sin(a)*R; pts.push({x, z, y:height(x, z) - gy, ok:pathDist(x, z) > 2.6}); }
   const post = geo('fence_post', ()=> Cy(0.11, 0.13, 1.5, 5)), cap = geo('fence_cap', ()=> Co(0.15, 0.22, 5)), rail = geo('fence_rail', ()=> new THREE.BoxGeometry(1, 0.13, 0.07)), gate = geo('fence_gate', ()=> Cy(0.15, 0.18, 2.1, 6));
   pts.forEach((p, i)=>{ if(!p.ok) return; const q = pts[(i + 1)%N], o = pts[(i + N - 1)%N], edge = !q.ok || !o.ok, h = edge ? 2.1 : 1.5, lx = p.x - Z.x, lz = p.z - Z.z, j = ((i*37)%7)/70;
@@ -3742,7 +3898,14 @@ function fmShot(){ VIEW.shot = false; let url = ''; try{ url = renderer.domEleme
 /* ---------- vòng lặp, bản đồ nhỏ, hướng dẫn ---------- */
 function farmUpd(dt, t){ if(LAB.on || SN.on) return; fmFlush();
   if(FM.it.length){ fmPull(); if(fmNow() - VU.rt > 30000){ VU.rt = fmNow(); fmRefreshPlots(); }
-    const P = player.position; for(const it of FM.it) if(it.lab) it.lab.visible = !VIEW.on && Math.hypot(P.x - it.x, P.z - it.z) < 9; }
+    const P = player.position;
+    for(const it of FM.it){
+      if(it.lab) it.lab.visible = !VIEW.on && Math.hypot(P.x-it.x,P.z-it.z)<9;
+      if(it.market){
+        const M=it.market,Q=M.group.position,near=Math.hypot(P.x-Q.x,P.z-Q.z)<5.5;
+        if(near||M.wave>.001) greetMarket(M,dt,t,near);
+      }
+    } }
   for(const A of FM.anim){ const m = A.m, C = FM.coop; if(!C) break;
     penPose(A,t,A.wait<=0);
     if(A.wait>0){A.wait-=dt;continue;}
