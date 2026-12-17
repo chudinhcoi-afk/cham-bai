@@ -1083,19 +1083,157 @@ const Cy = (rt, rb, h, s = 6)=> new THREE.CylinderGeometry(rt, rb, h, s), Co = (
 const TRUNK = 0x7a5232, TRUNK_D = 0x3a2a20;
 const GEO = {};
 const geo = (k, f)=> GEO[k] || (GEO[k] = f());
+// Tán lá có đường viền lượn, gốc và ngọn nằm trên trục Y.
+// Mỗi hàng gồm độ cao, bán kính và độ rủ của các chùm lá.
+function groveCrown(rows,n,phase){
+  const xyz=[],idx=[];
+  for(let j=0;j<rows.length;j++){
+    const [y,r,drop]=rows[j];
+    for(let i=0;i<n;i++){
+      const a=i*2*Math.PI/n, lobe=i%2 ? .13 : .98, k=lobe+.18*Math.sin(a*3+phase);
+      const radius=r*(.924+.146*k+.045*Math.cos(a*2+phase));
+      xyz.push(radius*Math.sin(a),y-drop*k,radius*Math.cos(a));
+      if(j){
+        const u=(j-1)*n+i,v=(j-1)*n+(i+1)%n;
+        if(rows[j-1][1])idx.push(u,v,u+n);
+        if(r)idx.push(v,v+n,u+n);
+      }
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+  g.setIndex(idx);g.computeVertexNormals();return g;
+}
+function grovePine(snow=true,far=false){
+  const P=[{g:Cy(.116,.209,2,7),m:M4(0,1,0),c:0x754634}];
+  const leaf=snow?[0x174e46,0x216555,0x297c63,0x399675]:[0x145438,0x20754b,0x349454,0x61ad53];
+  const count=far?3:4;
+  for(let i=0;i<count;i++){
+    const t=i/(count-1), y=.98+2.34*t, r=1.365-.753*t, h=i===count-1?4.5-y:1.66;
+    const m=M4(0,y,0,r,h,r,0,i*.91,0),n=far?10:16;
+    const layer=(rows,c)=>P.push({g:groveCrown(rows,n,i),m,c});
+    layer([[.06,0,0],[.013,.99,.129],[.24,.664,.066],[snow ? .821 : 1,0,0]],leaf[i]);
+    if(snow)layer([[.195,0,0],[.263,.794,.182],[.344,.696,.118],[.674,.323,.038],[1,0,0]],i%2?0xfffcf0:0xe1f0f9);
+    if(!far&&i<3)for(let j=0;j<4;j++){
+      const a=j*Math.PI/2+i*.49;
+      const tip=M4(Math.sin(a)*r*.819,y+.018,Math.cos(a)*r*.819,.107,.172,.101,0,a,.254);
+      P.push({g:Ic(1,0),m:tip,c:snow?0xb36a32:0x9f5d2e});
+    }
+  }
+  return P;
+}
+function groveParts(kind,stage=0){
+  const P=[], bark=kind==='deadTree'?0x643c37:0x956945;
+  function branch(a,b,r,t,c=bark){
+    const v=new THREE.Vector3(...a),w=new THREE.Vector3(...b),d=w.clone().sub(v);
+    const length=d.length();
+    const m=new THREE.Matrix4().compose(v.lerp(w,.5),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()),new THREE.Vector3(1,1,1));
+    P.push({g:Cy(t,r,length,5),m,c});
+  }
+  const oval=(x,y,z,w,h,d,c,tilt=0,n=7)=>P.push({g:Sp(1,n,Math.max(4,Math.floor(n*.64))),m:M4(x,y,z,w,h,d,0,0,tilt),c});
+  const tuft=(x,y,z,w,h,c,k=0)=>{
+    const rows=[[-.76,0,0],[-.27,.866,.28],[.26,1,.21],[.78,.678,.13],[1,0,0]];
+    P.push({g:groveCrown(rows,kind==='orange'?14:10,k),m:M4(x,y,z,w,h,w*.941,0,k,0),c});
+  };
+  if(kind==='bush'){
+    tuft(0,.561,0,.72,.69,0xe4f2d1);tuft(.604,.348,.13,.508,.46,0xffffff,1);
+    tuft(-.457,.304,.234,.415,.41,0xbcd5b4,2);return P;
+  }
+  if(kind==='cactus'){
+    for(const [x,y,h,r] of [[0,0,2.61,.37],[-.73,1.26,.91,.194],[.792,.85,1.012,.21]]){
+      if(x)branch([0,y+.072,0],[x,y+.151,0],r,r,0xb2d5b1);
+      branch([x,y,0],[x,y+h,0],r*.962,r,0xe5fff0);oval(x,y+h,0,r,r,r,0xffffff);
+      for(let i=0;i<5;i++){
+        const a=i*1.257,dx=x+r*.922*Math.cos(a),dz=r*.922*Math.sin(a);
+        branch([dx,y+.088,dz],[dx,y+h,dz],r*.105,r*.1,0xb5d88c);
+      }
+      for(let i=0;i<4;i++)oval(x+.077*Math.cos(i*1.571),y+h+r,.078*Math.sin(i*1.571),.072,.115,.071,0xffc868,i*.45);
+    }
+    return P;
+  }
+  if(kind==='deadTree'||kind==='deadBush'){
+    const h=kind==='deadTree'?1:.264;
+    const twig=(a,b,r,t)=>branch(a.map(v=>v*h),b.map(v=>v*h),r*h,t*h);
+    twig([0,0,0],[.124,1.37,0],.349,.226);
+    twig([.124,1.29,0],[-.18,2.346,.035],.24,.162);
+    twig([-.18,2.29,.035],[.214,3.19,.09],.165,.077);
+    twig([.214,3.15,.09],[.104,3.69,.11],.081,.013);
+    for(let i=0;i<3;i++){
+      const x=Math.cos(i*2.26),z=Math.sin(i*2.26),y=1.36+i*.386;
+      twig([.12-i*.139,y,0],[x*.92,y+.47,z*.92],.158,.093);
+      twig([x*.92,y+.45,z*.92],[x*1.16,y+1.222,z*1.16],.101,.014);
+      twig([x*.954,y+.613,z*.954],[x*1.42,y+.789,z*1.42],.071,.009);
+    }
+    return P;
+  }
+  const orange=kind==='orange', bog=kind==='swampTree';
+  if(orange&&stage===0){
+    branch([0,0,0],[0,1.12,0],.089,.047);
+    for(let i=0;i<5;i++)oval(i%2 ? .181:-.181,.592+i*.155,Math.sin(i*2)*.132,.284,.095,.152, i%2?0x398547:0x8abf42,i%2 ? .543:-.543);
+    return P;
+  }
+  const y=bog?3.06:orange?1.781:2.246;
+  branch([0,0,0],[.102,y*.59,0],bog ? .41:.257,.185);
+  branch([.102,y*.54,0],[-.088,y+.49,.03],.193,.098);
+  for(let j=0;j<4;j++){
+    const a=j*1.571+.428,x=Math.sin(a),z=Math.cos(a);
+    branch([.06,.622,0],[.552*x,.062,.552*z],.146,.072);
+    branch([.056,y*.606,0],[.811*x,y+.319,.811*z],.135,.062);
+  }
+  const palette=orange?[0x276d45,0x388d45,0x5ba842,0x87bd43]:[0x9db7a2,0xc1d6b4,0xe4f3ca,0xfffce0];
+  const size=orange ? .857:1.054;
+  for(let i=0;i<5;i++){
+    const a=i*1.257,x=Math.sin(a),z=Math.cos(a);
+    tuft(x*.808*size,y+.25+(orange ? .184 : .354)*Math.sin(i*3.7),z*.808*size,.842*size,bog ? .574:.77*size,palette[i%3],a);
+    if(bog)for(let k=0;k<2;k++){
+      const d=1.35+k*.16,h=1+.58*Math.cos(i+k);
+      P.push({g:Co(.213,h,5),m:M4(x*d,y+.19-h/2,z*d,1,1,1,Math.PI,0,.132*k),c:palette[k+1]});
+    }
+  }
+  tuft(orange ? -.117 : -.307,y+.889*size,0,1.07*size,bog ? .597:.943*size,palette[3],.51);
+  // Chồi lá đón nắng trên mép tán
+  for(let j=0;j<5;j++){
+    const a=j*1.257,b=y+.25+(orange ? .184 : .354)*Math.sin(j*3.7), d=1.18*size;
+    const x=Math.sin(a)*d,z=Math.cos(a)*d;
+    if(!orange){
+      P.push({g:Ic(.425,0),m:M4(x,b+.441,z,1.12,.868,1,0,a,.18),c:palette[2+j%2]});
+    }
+    for(const k of [-1,1]){
+      const m=M4(x,b+(bog ? .716 : orange ? .575 : .818),z,1,1,1,0,a,0);
+      m.multiply(M4(.103*k,0,0,.188,.063,.084,0,0,.54*k));
+      P.push({g:Ic(1,0),m,c:orange?0xa2c747:0xfff9bc});
+    }
+  }
+  if(orange&&stage>=2)for(let i=0;i<5;i++)for(const j of [-1,1]){
+    const a=i*1.257+j*.279,x=Math.sin(a)*1.283,z=Math.cos(a)*1.283,b=y+.242+.184*Math.sin(i*3.7)+j*.16;
+    if(stage===2){
+      for(let k=0;k<5;k++){
+        const q=k*1.257;
+        oval(x+.082*Math.cos(q)*Math.cos(a),b+.082*Math.sin(q),z-.082*Math.cos(q)*Math.sin(a),.071,.071,.071,0xfff8e4,0,5);
+      }
+      oval(x*1.05,b,z*1.05,.055,.055,.055,0xffb739);
+    }else{
+      oval(x,b,z,.178,.183,.178,0xff8917,0,10);
+      oval(x+.052,b+.181,z,.12,.038,.069,0x88bc42,.39);
+    }
+  }
+  return P;
+}
+
+const groveFine=new Set(['roundTree','bush','pine','swampTree','cactus','deadTree']);
 const FLORA = {
-  roundTree:()=> merge([{g:Cy(0.25, 0.38, 1.8), m:M4(0, 0.9, 0), c:TRUNK}, {g:Ic(1.35), m:M4(0, 2.5, 0), c:0xffffff}, {g:Ic(1.0), m:M4(0.7, 3.1, 0.2), c:0xe8ffe8}, {g:Ic(0.95), m:M4(-0.6, 2.9, -0.35), c:0xdcefdc}]),
-  bush:()=> merge([{g:Ic(0.8), m:M4(0, 0.5, 0), c:0xffffff}, {g:Ic(0.6), m:M4(0.6, 0.4, 0.2), c:0xe6f5e6}]),
+  roundTree:()=> merge(groveParts('roundTree')),
+  bush:()=> merge(groveParts('bush')),
   grass:()=> merge([{g:Co(0.07, 0.65, 3), m:M4(0, 0.3, 0, 1, 1, 1, 0.15, 0, 0.1)}, {g:Co(0.07, 0.5, 3), m:M4(0.15, 0.24, 0.05, 1, 1, 1, 0, 0, -0.35)}, {g:Co(0.07, 0.55, 3), m:M4(-0.12, 0.26, -0.06, 1, 1, 1, -0.2, 0, 0.3)}]),
   flower:()=> merge([{g:Cy(0.02, 0.02, 0.4, 3), m:M4(0, 0.2, 0), c:0x3f8f3a}, {g:Ic(0.13), m:M4(0, 0.42, 0), c:0xffffff}]),
-  cactus:()=> merge([{g:Cy(0.36, 0.42, 2.6, 8), m:M4(0, 1.3, 0)}, {g:Sp(0.36, 8, 5), m:M4(0, 2.6, 0)}, {g:Cy(0.2, 0.2, 0.8, 6), m:M4(0.5, 1.2, 0, 1, 1, 1, 0, 0, Math.PI/2)}, {g:Cy(0.2, 0.2, 0.9, 6), m:M4(0.85, 1.6, 0)}, {g:Cy(0.18, 0.18, 0.6, 6), m:M4(-0.45, 1.6, 0, 1, 1, 1, 0, 0, Math.PI/2)}, {g:Cy(0.18, 0.18, 0.7, 6), m:M4(-0.7, 1.95, 0)}]),
-  deadBush:()=> merge([{g:Cy(0.04, 0.06, 0.9, 4), m:M4(0, 0.45, 0, 1, 1, 1, 0.4, 0, 0.2), c:0x8a6a45}, {g:Cy(0.04, 0.06, 0.8, 4), m:M4(0.1, 0.4, 0, 1, 1, 1, -0.3, 0, -0.5), c:0x8a6a45}, {g:Cy(0.04, 0.06, 0.7, 4), m:M4(-0.1, 0.35, 0.1, 1, 1, 1, 0.1, 0, 0.6), c:0x8a6a45}]),
-  swampTree:()=> merge([{g:Cy(0.25, 0.55, 3.4, 6), m:M4(0, 1.7, 0), c:0x4a3a2a}, {g:Ic(1.6), m:M4(0, 3.6, 0, 1, 0.55, 1), c:0xffffff}, {g:Co(0.25, 1.4, 4), m:M4(0.9, 2.7, 0.3, 1, 1, 1, Math.PI, 0, 0), c:0xbfd9a0}, {g:Co(0.22, 1.2, 4), m:M4(-0.8, 2.8, -0.4, 1, 1, 1, Math.PI, 0, 0), c:0xbfd9a0}]),
+  cactus:()=> merge(groveParts('cactus')),
+  deadBush:()=> merge(groveParts('deadBush')),
+  swampTree:()=> merge(groveParts('swampTree')),
   reed:()=> merge([{g:Cy(0.03, 0.04, 1.6, 4), m:M4(0, 0.8, 0), c:0x6f8f3a}, {g:Cy(0.07, 0.07, 0.35, 5), m:M4(0, 1.6, 0), c:0x6b4a2b}, {g:Cy(0.03, 0.04, 1.3, 4), m:M4(0.15, 0.65, 0.05, 1, 1, 1, 0, 0, -0.15), c:0x7a9a40}, {g:Cy(0.03, 0.04, 1.1, 4), m:M4(-0.12, 0.55, -0.05, 1, 1, 1, 0, 0, 0.2), c:0x7a9a40}]),
   mushroom:()=> merge([{g:Cy(0.12, 0.16, 0.5, 6), m:M4(0, 0.25, 0), c:0xf2ead8}, {g:new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI*2, 0, Math.PI/2), m:M4(0, 0.48, 0), c:0xffffff}]),
-  pine:()=> merge([{g:Cy(0.2, 0.3, 1.2), m:M4(0, 0.6, 0), c:TRUNK_D}, {g:Co(1.5, 1.8), m:M4(0, 1.9, 0), c:0x2d5a4a}, {g:Co(1.15, 1.6), m:M4(0, 2.9, 0), c:0x2f6350}, {g:Co(0.8, 1.4), m:M4(0, 3.8, 0), c:0x336b57}, {g:Co(0.55, 0.5), m:M4(0, 4.35, 0), c:0xffffff}, {g:Co(1.0, 0.45), m:M4(0, 3.25, 0), c:0xf4f8ff}, {g:Co(1.35, 0.45), m:M4(0, 2.25, 0), c:0xf4f8ff}]),
+  pine:()=> merge(grovePine()),
   iceCrystal:()=> merge([{g:Oc(0.6), m:M4(0, 0.9, 0, 0.7, 2, 0.7), c:0xbfeaff}, {g:Oc(0.4), m:M4(0.5, 0.5, 0.1, 0.6, 1.5, 0.6, 0, 0, -0.5), c:0xd8f4ff}]),
-  deadTree:()=> merge([{g:Cy(0.18, 0.35, 3.2, 5), m:M4(0, 1.6, 0), c:0x6a4030}, {g:Cy(0.07, 0.12, 1.4, 4), m:M4(0.55, 2.6, 0, 1, 1, 1, 0, 0, -0.9), c:0x6a4030}, {g:Cy(0.06, 0.1, 1.2, 4), m:M4(-0.45, 2.2, 0.1, 1, 1, 1, 0.2, 0, 0.9), c:0x6a4030}, {g:Cy(0.05, 0.08, 0.9, 4), m:M4(0.1, 3.3, 0.3, 1, 1, 1, 0.6, 0, 0.2), c:0x6a4030}]),
+  deadTree:()=> merge(groveParts('deadTree')),
   spike:()=> merge([{g:Co(0.5, 2.6, 5), m:M4(0, 1.2, 0), c:0x6a3a4a}, {g:Co(0.3, 1.5, 5), m:M4(0.5, 0.7, 0.2, 1, 1, 1, 0, 0, -0.3), c:0x7a4458}]),
   crystal:()=> merge([{g:Oc(0.6), m:M4(0, 1.4, 0, 0.7, 2.6, 0.7)}, {g:Oc(0.45), m:M4(0.6, 0.9, 0.2, 0.6, 2, 0.6, 0, 0, -0.45), c:0xe8e0ff}, {g:Oc(0.4), m:M4(-0.5, 0.8, -0.2, 0.6, 1.8, 0.6, 0.2, 0, 0.5), c:0xf0eaff}]),
   rock:()=> merge([{g:Do(1), m:M4(0, 0.3, 0)}]),
@@ -1128,7 +1266,7 @@ function scatterFlora(g, rnd, avoid){
       _m4.compose(_p.set(x, y - (d.rock ? 0.25*s : 0.05), z), _q.setFromEuler(_e.set(d.rock ? rnd() : 0, rnd()*6.28, d.rock ? rnd() : 0)), _s.set(s, s*sy, s)); mesh.setMatrixAt(k, _m4);
       mesh.setColorAt(k, _c.set(d.tint[Math.floor(rnd()*d.tint.length)]).offsetHSL(0, 0, (rnd() - 0.5)*0.06)); k++; }
     mesh.count = k; mesh.castShadow = !d.grass; mesh.receiveShadow = true; world.add(mesh);
-    if(d.ol && tier.outline) outline(mesh, 0.06, true);
+    if(d.ol && tier.outline) outline(mesh, groveFine.has(d.k) ? .023 : .06, true);
   });
 }
 
@@ -2631,11 +2769,11 @@ function coopParts(){ const P = [{g:BX(2.6, 1.6, 2.0), m:M4(0, 0.8, -2.2), c:0xc
   const N = 22; for(let i = 0; i < N; i++){ const a = i/N*Math.PI*2; if(Math.abs(Math.atan2(Math.sin(a - Math.PI/2), Math.cos(a - Math.PI/2))) < 0.28) continue; P.push({g:Cy(0.06, 0.07, 0.9, 5), m:M4(Math.cos(a)*3.6, 0.45, Math.sin(a)*3.6), c:0xc49a62}); }
   for(let i = 0; i < N; i++){ const a = (i + 0.5)/N*Math.PI*2; if(Math.abs(Math.atan2(Math.sin(a - Math.PI/2), Math.cos(a - Math.PI/2))) < 0.36) continue; P.push({g:BX(1.04, 0.07, 0.06), m:M4(Math.cos(a)*3.6, 0.62, Math.sin(a)*3.6, 1, 1, 1, 0, -a + Math.PI/2, 0), c:0xd8b07a}); }
   P.push({g:BX(1.2, 0.3, 0.5), m:M4(1.6, 0.15, 0.6), c:0x9a6a3e}, {g:BX(1.0, 0.06, 0.38), m:M4(1.6, 0.31, 0.6), c:0xe8d070}); return P; }
-function treeParts(s){ const P = s === 0 ? [{g:Cy(0.08, 0.12, 0.9, 6), m:M4(0, 0.45, 0), c:0x7a5232}, {g:Ic(0.5, 0), m:M4(0, 1.05, 0), c:0x5fae4a}]
-    : [{g:Cy(0.18, 0.28, 1.6, 7), m:M4(0, 0.8, 0), c:0x7a5232}, {g:Ic(1.25, 1), m:M4(0, 2.25, 0, 1, 0.9, 1), c:0x3f9a4a}, {g:Ic(0.8, 0), m:M4(0.55, 2.7, 0.3), c:0x5fae4a}];
-  if(s === 2) for(let i = 0; i < 8; i++){ const a = i*2.4, y = 1.8 + (i % 3)*0.4; P.push({g:Sp(0.08, 5, 3), m:M4(Math.cos(a)*1.1, y, Math.sin(a)*1.1), c:0xfff8e8}); }
-  if(s === 3) for(let i = 0; i < 9; i++){ const a = i*2.3, y = 1.75 + (i % 3)*0.42; P.push({g:Sp(0.17, 7, 5), m:M4(Math.cos(a)*1.12, y, Math.sin(a)*1.12), c:0xf6a02a}); }
-  return P; }
+function treeParts(s){return groveParts('orange',s);}
+
+
+
+
 function cropParts(t, s){ const C = CROPS[t], P = [], k = [0.4, 0.62, 0.85, 1][s], L = 0x5fbf4a, L2 = 0x3f8a3a;
   const spots = t === 'dua' ? [[-0.45, -0.3], [0.45, 0.35]] : [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]];
   for(const [x, z] of spots){ const y0 = 0.3;
@@ -2694,7 +2832,7 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
       const it = {farm:true, kind:'plot', Z, i, x, z, r:1.9, mesh:cm}; FM.it.push(it); fmRefresh(it); });
     { const [x, y, z] = at(FM_WELL); const W = wellObj(); W.position.set(x, y, z); W.rotation.y = face(x, z); world.add(W); fmLabel('🪣 Giếng toán', x, y + 3.75, z, 0.62, 'rgba(20,70,110,.85)'); FM.it.push({farm:true, kind:'well', Z, x, z, r:2.5}); }
     { const [x, y, z] = at(FM_STALL); fmPut(P, stallParts(), x - Z.x, y - gy, z - Z.z, face(x, z)); fmLabel('🏪 Phiên chợ', x, y + 3.3, z, 0.62, 'rgba(130,40,30,.85)'); FM.it.push({farm:true, kind:'stall', Z, x, z, r:2.8}); }
-    { const [x, y, z] = at(FM_TREE); const tm = new THREE.Mesh(treeGeo(0), FM.mat); tm.position.set(x, y, z); tm.castShadow = !!tier.shadow; world.add(tm); outline(tm, 0.04, true); const it = {farm:true, kind:'tree', Z, x, z, r:2.6, mesh:tm}; FM.it.push(it); fmRefresh(it); }
+    { const [x, y, z] = at(FM_TREE); const tm = new THREE.Mesh(treeGeo(0), FM.mat); tm.position.set(x, y, z); tm.castShadow = !!tier.shadow; world.add(tm); outline(tm, 0.016, true); const it = {farm:true, kind:'tree', Z, x, z, r:2.6, mesh:tm}; FM.it.push(it); fmRefresh(it); }
     fenceParts(P, Z, gy);
     const m = fmMesh(P); m.position.set(Z.x, gy, Z.z); world.add(m); outline(m, 0.035, true); });
   fmHud(); }
@@ -2980,10 +3118,17 @@ function labLakeQ(x, z, m = 0){ const L = labSc().lk, c = Math.cos(L.rot), s = M
 const LAB_RIVER = -66.5;   // mép bờ sông phía tây (x)
 const labNotes = ()=> LAB.exam ? (save.labEx.N = save.labEx.N || []) : (save.labN = save.labN || []);
 function labNote(t, v, extra){ const N = labNotes(); N.push(Object.assign({t, v, at:Date.now()}, extra || {})); if(N.length > 30) N.shift(); persist(); labHud(); }
-function labTreeMesh(h){ const G = new THREE.Group(), th = h*0.16, mk = (parts)=>{ const m = new THREE.Mesh(merge(parts), toon({vertexColors:true, flatShading:true})); outline(m, 0.05, true); m.castShadow = tier.shadow; return m; };
-  const parts = [{g:Cy(0.22*h/12, 0.32*h/12, th + 0.6, 7), m:M4(0, (th + 0.6)/2 - 0.3, 0), c:TRUNK}];
-  const L = 4; for(let i = 0; i < L; i++){ const y0 = th + (h - th)*i/L*0.92, top = i === L - 1 ? h : th + (h - th)*(i + 1.6)/L*0.92, rr = (h*0.26)*(1 - i/(L + 0.6)); parts.push({g:Co(rr, top - y0, 9), m:M4(0, y0 + (top - y0)/2, 0), c:i % 2 ? 0x2f8f4e : 0x3aa35a}); }
-  G.add(mk(parts)); return G; }
+function labTreeMesh(h){
+  // Tỉ lệ theo trục Y giữ đỉnh đúng độ cao của mục tiêu đo.
+  const G=new THREE.Group(), parts=grovePine(false);
+  const scale=M4(0,0,0,h*.18,h/4.5,h*.18);
+  parts.forEach(p=>p.m.premultiply(scale));
+  const m=new THREE.Mesh(merge(parts),toon({vertexColors:true}));
+  m.castShadow=!!tier.shadow;outline(m,.022,true);G.add(m);return G;
+}
+
+
+
 function labMountain(H){ const G = new THREE.Group(), R = LAB_MT.r + 6, n = 24, base = -2;
   const g = new THREE.ConeGeometry(R, H - base, n, 6, false); g.translate(0, (H - base)/2 + base, 0);
   const p = g.attributes.position, col = new Float32Array(p.count*3), c = new THREE.Color();
@@ -3725,9 +3870,12 @@ function snObParts(P, o){ const R = new THREE.Matrix4().makeTranslation(o.x, 0, 
       add(BX(c + 0.06, 0.12, c + 0.06), M4(x, y + c/2 + 0.05, z, 1, 1, 1, 0, ry, 0), 0xffffff); };
     [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]].forEach(([x, z])=> box(x, c/2, z, (rnd() - 0.5)*0.12));
     box(0.05, c*1.5 + 0.12, 0, 0.35); }
-  else if(o.t === 'pine'){ const s = o.h/4.5;
-    add(Cy(0.2, 0.28, 1.2, 6), M4(0, 0.6*s, 0, s), TRUNK); add(Co(1.5, 2.2, 8), M4(0, 1.9*s, 0, s), 0x2f7a5a); add(Co(1.55, 0.5, 8), M4(0, 1.35*s, 0, s), 0xffffff);
-    add(Co(1.15, 1.9, 8), M4(0, 3.0*s, 0, s), 0x3a8a66); add(Co(1.2, 0.45, 8), M4(0, 2.4*s, 0, s), 0xffffff); add(Co(0.75, 1.2, 8), M4(0, 3.95*s, 0, s), 0x438f6b); add(Co(0.5, 0.65, 8), M4(0, 4.3*s, 0, s), 0xffffff); }
+  else if(o.t === 'pine'){
+    const scale=M4(0,0,0,o.h/4.5, o.h/4.5, o.h/4.5,0,o.x*.67,0);
+    for(const p of grovePine())add(p.g,p.m.premultiply(scale),p.c);
+  }
+
+
   else if(o.t === 'mound'){ add(Sp(o.R, 14, 8), M4(0, -0.2, 0, 1.25, o.h/o.R, 1), 0xf4f9ff); add(Sp(o.R*0.6, 10, 6), M4(0.4, o.h*0.55, -0.2, 1, 0.75, 1), 0xffffff); add(Sp(o.R*0.45, 10, 6), M4(-0.6, o.h*0.35, 0.4, 1, 0.7, 1), 0xf9fcff); }
   else if(o.t === 'man'){
     const sm = makeSnowman();
@@ -4065,7 +4213,8 @@ function buildArena(){ clearWorld(); W = Object.assign({}, WORLDS[10], {name:'S�
   // cây thông phủ tuyết quanh sân (ngoài tường)
   let rs = 4242; const rnd = ()=> (rs = (rs*16807) % 2147483647)/2147483647;
   for(let i = 0; i < 56; i++){ const a = rnd()*Math.PI*2, r = 60 + rnd()*32, x = Math.cos(a)*r*0.8, z = Math.sin(a)*r*1.2, y = height(x, z) + Math.max(0, Math.hypot(Math.max(0, Math.abs(x) - SN_W), Math.max(0, Math.abs(z) - SN_L)) - 6)*0.12, s = 0.8 + rnd()*0.7;
-    P.push({g:Cy(0.18, 0.25, 1.2, 5), m:M4(x, y + 0.6*s, z, s), c:TRUNK}, {g:Co(1.5, 2.4, 7), m:M4(x, y + 2.1*s, z, s), c:0x2f7a5a}, {g:Co(1.1, 1.9, 7), m:M4(x, y + 3.2*s, z, s), c:0x3a8a66}, {g:Co(0.75, 1.1, 7), m:M4(x, y + 3.6*s, z, s*1.02), c:0xffffff}); }
+    const place=M4(x,y,z,s,s,s,0,a,0);
+    for(const p of grovePine(true,true))P.push({g:p.g,m:p.m.premultiply(place),c:p.c}); }
   const deco = new THREE.Mesh(merge(P), VM); deco.castShadow = !!tier.shadow; deco.receiveShadow = true; world.add(deco); outline(deco, 0.035, true);
   // hai pháo đài: tường vòng, tháp chính, 4 tháp canh, cổng, cờ bay
   SN.flags = []; SN.aim = null;
