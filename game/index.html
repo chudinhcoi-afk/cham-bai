@@ -358,6 +358,7 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
   <h3 style="margin:0 0 6px">⚙ Cài đặt</h3>
   <div class="row"><div class="lbl">Chất lượng hình ảnh</div><div class="seg" id="oQ"><button data-q="auto">Tự động</button><button data-q="low">Thấp</button><button data-q="mid">Vừa</button><button data-q="high">Cao</button></div>
     <div class="lbl" id="oFps" style="margin-top:6px"></div></div>
+  <div class="row"><div class="lbl">Nhạc nền khi đi dạo</div><div class="seg" id="oBai"><button data-b="sf">🎼 Scarborough Fair</button><button data-b="vung">🌄 Nhạc từng vùng đất</button></div></div>
   <div class="row"><label class="tog"><input type="checkbox" id="oMus"> 🎵 Nhạc nền</label><label class="tog"><input type="checkbox" id="oSfx"> 🔊 Âm thanh hiệu ứng</label><label class="tog"><input type="checkbox" id="oPeer"> 👥 Hiện các bạn khác (tắt nếu máy chậm)</label><label class="tog"><input type="checkbox" id="oFull"> ⛶ Luôn chạy toàn màn hình</label></div>
   <div class="row" style="display:flex;gap:8px"><button class="ibtn" id="oTut">🎓 Xem lại hướng dẫn</button><button class="ibtn" id="oClose" style="margin-left:auto">Đóng</button></div>
 </div></div>
@@ -441,7 +442,7 @@ const loadSave = key=>{ try{ return JSON.parse(localStorage.getItem(key)) || nul
 const LAST_KEY = 'mbp_game_last';
 let saveKey = (()=>{ try{ return localStorage.getItem(LAST_KEY) || SAVE_KEY; }catch(e){ return SAVE_KEY; } })();
 let save = loadSave(saveKey) || loadSave(SAVE_KEY) || {name:'', lv:1, xp:0, stars:0, kills:0, stat:{}};
-save.opt = Object.assign({q:'auto', music:true, sfx:true, auto:null}, save.opt || {});
+save.opt = Object.assign({q:'auto', music:true, sfx:true, auto:null, bai:'sf'}, save.opt || {});
 const persist = ()=>{ try{ localStorage.setItem(saveKey, JSON.stringify(save)); if(!GUEST) localStorage.setItem(LAST_KEY, saveKey); }catch(e){} };
 // mỗi học sinh (mã lớp + SBD) một bản lưu riêng — dùng chung máy vẫn không lẫn
 function switchSave(key){ const opt = save.opt, tut = save.tut; saveKey = key; save = loadSave(key) || {name:'', lv:1, xp:0, stars:0, kills:0, stat:{}}; eqDirty(); save.opt = Object.assign({}, opt, save.opt || {}); if(tut && !save.tut) save.tut = tut; persist(); }
@@ -824,14 +825,31 @@ const MUS = {
   10:{root:67, sc:[0,2,4,7,9], bpm:88, lead:'sine', prog:[0,2,3,1], bell:true},
   11:{root:45, sc:[0,2,3,5,7,8,11], bpm:118, lead:'square', prog:[0,5,3,4], filt:1800},
   12:{root:60, sc:[0,2,4,6,7,9,11], bpm:80, lead:'sine', prog:[0,4,5,1], bell:true}};
-const mus = {timer:null, g:6, step:0, next:0, mode:'explore'};
+const mus = {timer:null, g:6, step:0, ss:0, next:0, mode:'explore'};
+/* "Scarborough Fair": giai điệu dân ca cổ của Anh (phạm vi công cộng), game tự phát bằng âm tổng hợp, không dùng bản thu âm nào.
+   Rê Dorian, nhịp 3/4; mỗi nốt [cao độ MIDI, số móc đơn] (0 = nghỉ); hợp âm theo từng ô nhịp. */
+const SF = {bpm:96, mel:[
+  [62,4],[62,2], [69,4],[69,2], [64,3],[65,1],[64,2], [62,6],
+  [69,4],[72,2], [74,4],[72,2], [69,2],[71,2],[67,2], [69,6],
+  [74,4],[74,2], [74,4],[72,2], [69,2],[69,2],[67,2], [65,2],[64,2],[60,2],
+  [62,4],[69,2], [67,4],[65,2], [64,2],[62,2],[60,2], [62,6], [0,12]],
+  ch:[[50,53,57],[50,53,57],[48,52,55],[50,53,57], [53,57,60],[50,53,57],[43,47,50],[45,48,52],
+      [50,53,57],[53,57,60],[48,52,55],[45,48,52], [50,53,57],[43,47,50],[48,52,55],[50,53,57], [50,53,57],[50,53,57]]};
+SF.on = []; { let t = 0; SF.mel.forEach(([m, d])=>{ SF.on[t] = [m, d]; t += d; }); SF.len = t; }
+const songOn = ()=> save.opt.bai !== 'vung' && mus.mode === 'explore';
+function songStep(s, t, e8){
+  const k = s % SF.len, bar = Math.floor(k/6), b = k % 6, C = SF.ch[bar % SF.ch.length], hz = m=> 440*Math.pow(2, (m - 69)/12), n = SF.on[k];
+  if(b === 0){ C.forEach(m=> tone(hz(m), e8*6.2, {at:t, type:'sawtooth', v:0.022, a:0.5, filt:650, dest:AU.mus})); tone(hz(C[0] - 12), e8*5, {at:t, type:'triangle', v:0.17, a:0.02, dest:AU.mus}); }
+  if(b === 2 || b === 4) tone(hz(C[b/2] + 12), e8*2.5, {at:t, type:'sine', v:0.028, a:0.01, dest:AU.mus});
+  if(n && n[0]){ const d = e8*n[1]*0.95; tone(hz(n[0]), d, {at:t, type:'triangle', v:0.085, a:0.03, filt:2400, send:true, dest:AU.mus}); tone(hz(n[0] + 12), d*0.8, {at:t, type:'sine', v:0.018, a:0.03, dest:AU.mus}); }
+}
 const hsh = a=>{ const x = Math.sin(a*12.9898)*43758.5453; return x - Math.floor(x); };
-function musStart(g){ musStop(); if(!AU.ctx) return; mus.g = g; mus.step = 0; mus.next = now() + 0.1; mus.timer = setInterval(musTick, 50); }
+function musStart(g){ musStop(); if(!AU.ctx) return; mus.g = g; mus.step = 0; mus.ss = 0; mus.next = now() + 0.1; mus.timer = setInterval(musTick, 50); }
 function musStop(){ clearInterval(mus.timer); mus.timer = null; }
 function musTick(){
-  if(!AU.ctx || !save.opt.music) return; const cfg = MUS[mus.g], spb = 60/(cfg.bpm*(mus.mode === 'battle' ? 1.22 : 1))/2;
+  if(!AU.ctx || !save.opt.music) return; const cfg = MUS[mus.g], spb = 60/(cfg.bpm*(mus.mode === 'battle' ? 1.22 : 1))/2, e8 = 60/SF.bpm/2;
   if(mus.next < now() - 0.3) mus.next = now() + 0.05;
-  while(mus.next < now() + 0.25){ musStep(cfg, mus.step, mus.next, spb); mus.next += spb; mus.step++; }
+  while(mus.next < now() + 0.25){ if(songOn()){ songStep(mus.ss, mus.next, e8); mus.next += e8; mus.ss++; } else { musStep(cfg, mus.step, mus.next, spb); mus.next += spb; mus.step++; } }
 }
 function musStep(cfg, s, t, spb){
   const L = cfg.sc.length, nt = i=> cfg.root + cfg.sc[((i % L) + L) % L] + 12*Math.floor(i/L), hz = m=> 440*Math.pow(2, (m - 69)/12);
@@ -2866,7 +2884,7 @@ $('equip').onclick = e=>{ if(e.target.id === 'equip') closeEquip(); };
 eqBadge();
 // cài đặt
 function openOpts(){ $('opts').classList.remove('hidden'); updOpts(); }
-function updOpts(){ $('oQ').querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.q === save.opt.q)); $('oMus').checked = save.opt.music; $('oSfx').checked = save.opt.sfx; $('oPeer').checked = save.opt.peers !== false; $('oFull').checked = fsOn();
+function updOpts(){ $('oQ').querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.q === save.opt.q)); $('oMus').checked = save.opt.music; $('oBai').querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.b === (save.opt.bai || 'sf'))); $('oSfx').checked = save.opt.sfx; $('oPeer').checked = save.opt.peers !== false; $('oFull').checked = fsOn();
   $('oFps').textContent = `Đang dùng mức: ${tier.name}` + (save.opt.q === 'auto' ? ' (tự chọn theo sức máy)' : '') + (lastFps ? ` · ${Math.round(lastFps)} khung hình/giây` : ''); }
 $('bGear').onclick = $('menuGear').onclick = ()=>{ auInit(); sfx('click'); openOpts(); };
 $('oClose').onclick = ()=> $('opts').classList.add('hidden');
@@ -2875,6 +2893,7 @@ $('oQ').onclick = e=>{ const b = e.target.closest('button'); if(!b) return; save
 $('oMus').onchange = ()=>{ save.opt.music = $('oMus').checked; persist(); auInit(); auVol(); if(running && save.opt.music && !mus.timer) musStart(grade); };
 $('oPeer').onchange = ()=>{ save.opt.peers = $('oPeer').checked; persist(); if(running){ if(save.opt.peers) peerStart(); else { peerStop(); const el = $('peerN'); if(el) el.textContent = ''; } } };
 $('oFull').onchange = ()=>{ save.opt.full = $('oFull').checked; persist(); if(save.opt.full) goFull(); else if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); };
+$('oBai').querySelectorAll('button').forEach(b=> b.onclick = ()=>{ save.opt.bai = b.dataset.b; persist(); updOpts(); auInit(); mus.ss = 0; if(running && save.opt.music && !mus.timer) musStart(grade); });
 $('oSfx').onchange = ()=>{ save.opt.sfx = $('oSfx').checked; persist(); auInit(); auVol(); sfx('click'); };
 $('oTut').onclick = ()=>{ $('opts').classList.add('hidden'); save.tut = 0; save.tutF = 0; persist(); if(running) tutStart(); else toast('Hướng dẫn sẽ hiện khi vào vùng đất', 2000); };
 setInterval(async ()=>{ if(!running || document.hidden || !save.acct || +grade !== +save.acct.khoi) return;
