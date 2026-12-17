@@ -4034,7 +4034,7 @@ function snHud(on){ let el = $('snHud');
   if(on === false){ if(el) el.remove(); const b = $('snThrowB'); if(b) b.remove(); document.body.classList.remove('snOn'); return; }
   if(!el){ el = document.createElement('div'); el.id = 'snHud'; document.body.classList.add('snOn');   // trong sân: ẩn dòng tên vùng (khỏi chồng lên bảng)
     // bảng gọn một dòng sát mép trên, nền mờ, chỉ các nút bấm được (bấm xuyên qua phần chữ); ▾ mở thêm chi tiết, máy nhớ lựa chọn
-    el.style.cssText = 'position:fixed;top:calc(6px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;background:rgba(14,22,44,.5);color:#fff;border-radius:12px;padding:3px 8px;font:600 12px/1.4 system-ui,sans-serif;text-align:center;max-width:94vw;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.5)';
+    el.style.cssText = 'position:fixed;top:calc(6px + env(safe-area-inset-top));left:0;right:0;margin:0 auto;width:fit-content;z-index:30;background:rgba(14,22,44,.5);color:#fff;border-radius:12px;padding:3px 8px;font:600 12px/1.4 system-ui,sans-serif;text-align:center;max-width:94vw;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.5)';
     document.body.appendChild(el);
     const b = document.createElement('button'); b.id = 'snThrowB'; b.textContent = '❄️'; b.title = 'Bấm: tự nhắm và ném. Giữ rồi kéo: ngắm chỗ ném (phím F / dấu cách)'; b.style.cssText = 'position:fixed;right:18px;bottom:' + (mobile ? 168 : 120) + 'px;z-index:30;width:76px;height:76px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 30%,#ffffff,#b8e6ff 60%,#5fb0e8);font-size:32px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer';
     b.style.touchAction = 'none'; b.addEventListener('contextmenu', e=> e.preventDefault());
