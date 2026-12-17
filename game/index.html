@@ -83,6 +83,11 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-
 #mini{width:150px;height:150px;border-radius:50%;border:2px solid var(--line);background:rgba(40,56,46,.55)}
 .ibtn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:8px 12px;font-size:14px;cursor:pointer}
 #toast{position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:8;font-weight:800;font-size:clamp(18px,3vw,28px);text-shadow:0 2px 10px #000;pointer-events:none;opacity:0;transition:opacity .3s;text-align:center}
+#snBan{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 54px);transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:6px;max-width:min(92vw,460px);padding:5px 6px 5px 12px;border-radius:14px;background:rgba(20,40,70,.62);color:#eaf6ff;font-weight:700;font-size:14px;line-height:1.3;box-shadow:0 2px 10px #0004;pointer-events:none;transition:opacity .4s}
+#snBan.hidden{display:none}#snBan b{color:#ffe08a;font-variant-numeric:tabular-nums}#snBan button{pointer-events:auto;flex:none;width:30px;height:30px;border:0;border-radius:50%;background:#ffffff22;color:#fff;font-size:15px;cursor:pointer}
+@media (max-width:700px){#snBan{top:auto;bottom:calc(212px + env(safe-area-inset-bottom,0px));font-size:12.5px}}
+@media (max-width:600px) and (orientation:portrait){#snBan{bottom:calc(184px + env(safe-area-inset-bottom,0px))}}
+body.scenic #snBan{display:none!important}
 #toast.big{font-size:clamp(30px,7vw,64px);color:#ff5a5a;letter-spacing:2px}
 #act{position:fixed;right:18px;bottom:22px;z-index:6;display:flex;gap:12px;align-items:flex-end}
 #labBar{position:fixed;right:14px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:6;display:flex;flex-direction:column;gap:7px;align-items:stretch}
@@ -316,6 +321,7 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
   <div id="topR"><div id="zoomB"><button id="zIn" title="Phóng to (lăn chuột / chụm 2 ngón)">＋</button><button id="zOut" title="Thu nhỏ — nhìn toàn cảnh">－</button></div><canvas id="mini" width="300" height="300"></canvas>
     <div class="tbtns"><button class="ibtn" id="bChat" title="Kênh chat">💬<span class="t"> Chat</span><span class="cbadge hidden" id="chatBadge"></span></button><button class="ibtn" id="bQ" title="Nhiệm vụ">📜<span class="t"> Nhiệm vụ</span><span class="cbadge hidden" id="qBadge"></span></button><button class="ibtn" id="bKho" title="Kho">🧺<span class="t"> Kho</span></button><button class="ibtn" id="bEq" title="Ngoại hình">👗<span class="t"> Ngoại hình</span><span class="cbadge hidden" id="eqBadge"></span></button><button class="ibtn" id="bBook" title="Sổ tay">📖<span class="t"> Sổ tay</span></button><button class="ibtn" id="bGear" title="Cài đặt">⚙</button><button class="ibtn" id="bHome" title="Bản đồ">🗺<span class="t"> Bản đồ</span></button><button class="ibtn" id="bFold" title="Thu gọn">›</button></div></div>
   <div id="toast"></div>
+  <div id="snBan" class="hidden" role="status"><span id="snBanT"></span><button id="snBanX" aria-label="Đóng thông báo">✕</button></div>
   <div id="tip" class="hidden"></div>
   <button id="challenge" class="hidden">⚔ Thách đấu</button>
   <div id="viewBar" class="hidden"><button class="ibtn" id="vTime">🌅 Đổi giờ</button><button class="ibtn" id="vShot">📷 Chụp ảnh</button><button class="ibtn" id="vX">✕ Thoát</button></div>
@@ -2552,6 +2558,7 @@ async function enterWorld(g){
   perfM.t = 0; perfM.n = 0; perfM.skip = 1; mus.mode = 'explore'; musStart(g);
   if(WBo) setTimeout(()=>{ if(running && WBo) toast('👨‍🏫 Thầy Định đang đứng gần cổng trường — đến thách đấu nhé!<br><span style="font-size:.6em">Thầy đi lại giữa các khu; tìm chấm vàng <b>Đ</b> trên bản đồ nhỏ</span>', 3800); }, 3000);
   if(FARM ? !save.tutF : !save.tut) tutStart(); if(FARM) fmEnter(); lowTip = 0; if(lowGrade()) setTimeout(()=> toast(`📘 Ôn tập Lớp ${g}: không nhận kinh nghiệm và điểm thường xuyên`, 3200), 2800);
+  setTimeout(()=>{ if(running) snBanner(); }, 2200);   // ❄️ báo giờ ván ném tuyết
   lastT = performance.now(); requestAnimationFrame(loop); peerStart();
 }
 function updHud(){
@@ -4840,6 +4847,20 @@ const snWin = (ms = snNow())=> SN.on && SN.win ? SN.win : (snManual(ms) || snReg
 function snPhase(ms = snNow()){ if(snTst()) return 'play'; const W = snWin(ms); return ms < W.o ? 'pre' : ms < W.s ? 'lobby' : ms < W.e ? 'play' : 'post'; }
 const snLeft = k=> Math.max(0, Math.round((snWin()[k] - snNow())/1000));    // số giây còn đến mốc: 'o' mở cổng, 's' bắt đầu ném, 'e' hết giờ
 async function snPullMan(){ const A = save.acct; if(!A) return; try{ const v = await snFbT(`game/lop/${A.ma}/sn`, 6000); A.snm = v || null; }catch(e){} }
+// thông báo giờ ném tuyết mỗi lần vào vùng đất: đếm ngược tới ván (20:30 hoặc ván thầy/cô mở tay), đang diễn ra thì báo còn bao lâu,
+// sau 21:00 thì báo ván tối mai. Dòng nhỏ dưới mép trên, không chặn bấm, tự ẩn sau 12 giây hoặc bấm ✕.
+const SN_BAN_MS = 12000;
+function snBanTxt(){ const now = snNow(), m0 = snManual(now), mw = m0 && m0.m === 'that' && now < m0.e ? m0 : null, W = mw || snReg(now), tay = mw ? ' (thầy/cô mở)' : '';
+  if(now < W.s) return `❄️ Giờ ném tuyết${tay} sắp bắt đầu sau: <b>${snWaitTxt(Math.round((W.s - now)/1000))}</b>` + (mw ? '' : ' (20:30)') + (now >= W.o ? ' · cổng đã mở' : '');
+  if(now < W.e) return `❄️ Ván ném tuyết${tay} đang diễn ra, còn <b>${mmss(Math.round((W.e - now)/1000))}</b> · ra 🚪 cửa sân ngay`;
+  const N = snReg(now + 86400e3); return `❄️ Ván ném tuyết tối mai lúc 20:30, còn <b>${snWaitTxt(Math.round((N.s - now)/1000))}</b>`; }
+async function snBanner(){ const el = $('snBan'); if(!el || !save.acct) return; clearInterval(el._i); clearTimeout(el._t);
+  await snPullMan();
+  if(!running || SN.on) return; const t0 = performance.now();
+  const tick = ()=>{ const tx = running && !SN.on && performance.now() - t0 < SN_BAN_MS ? snBanTxt() : null;
+    if(!tx){ el.classList.add('hidden'); clearInterval(el._i); return; } $('snBanT').innerHTML = tx; el.classList.remove('hidden'); };
+  tick(); el._i = setInterval(tick, 1000);
+  $('snBanX').onclick = ()=>{ el.classList.add('hidden'); clearInterval(el._i); }; }
 const snUid = ()=> fbAuth && fbAuth.uid;
 const snSc = k=> ((k && k.h) || 0) + ((k && k.f) || 0);
 const snFrozen = u=> (SN.fz[u] || 0) > performance.now();
