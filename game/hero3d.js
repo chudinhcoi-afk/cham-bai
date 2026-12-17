@@ -261,6 +261,8 @@ export function createGirl3D(THREE, rig, opts = {}){
         if(k > 0.5){ const n = +cur.slice(-1) + 1; play('attack' + n); return n; }
         queued = true; return 0; }
       const n = clock - lastAtkEnd < 0.35 && api._lastCombo && api._lastCombo < 3 ? api._lastCombo + 1 : 1; play('attack' + n); return n; },
+    // ném cầu tuyết (bản dự phòng: dùng động tác đánh); boost: chạy nhanh
+    toss(){ return api.attack() ? 0.15 : 0; }, boost(){},
     skill(){ if(dead || cur === 'skill' || cur === 'revive') return false; play('skill'); return true; },
     hurt(){ if(dead) return; api.emote('pain', 0.5); if(busy()) return; play('hurt'); },
     die(){ if(dead) return; dead = true; emoteT = 0; play('die'); },
