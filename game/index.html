@@ -799,6 +799,22 @@ const SFX = {
   click(){ tone(660, 0.06, {type:'square', v:0.04}); },
   ok(){ [523, 659, 784, 1047].forEach((f, i)=> tone(f, 0.22, {type:'triangle', v:0.16, t:i*0.08})); },
   bad(){ tone(320, 0.4, {type:'sawtooth', f2:140, v:0.12, filt:1400}); tone(250, 0.45, {type:'square', f2:110, v:0.06, filt:900, t:0.05}); },
+  // Tiếng tuyết vụn ở tay, tiếp theo là luồng gió hạ dần khi cầu bay xa.
+  snowThrow(){
+    const pitch = .94 + Math.random()*.12;
+    noise(.084, {f:3900*pitch, f2:1500, q:.9, v:.15});
+    noise(.22, {f:850*pitch, f2:2450*pitch, q:1.3, a:.033, v:.24});
+    noise(.29, {t:.034, f:1950*pitch, f2:310, q:2, a:.025, v:.24});
+  },
+  snowPower(){
+    SFX.snowThrow();
+    noise(.34, {f:570, f2:155, q:.85, a:.032, v:.32});
+    tone(245, .19, {f2:83, a:.023, v:.082});
+  },
+  snowLand(){
+    noise(.125, {type:'lowpass', f:1550, f2:340, v:.32});
+    noise(.17, {t:.012, f:4200, f2:1200, q:.85, v:.105});
+  },
   swing(){ noise(0.16, {f:700, f2:3500, v:0.12, q:2}); },
   hit(){ tone(170, 0.14, {f2:55, v:0.35}); noise(0.08, {f:1600, v:0.18}); },
   crit(){ SFX.hit(); tone(1400, 0.18, {type:'square', f2:700, v:0.05}); },
@@ -4819,7 +4835,7 @@ async function snSculpt(p){
   snUnhide();SN.balls--;snHud();faceTo(p.root.position);
   const pos=p.root.position.clone();pos.y=snPadHeight(p.n)*.84;
   const from=player.position.clone();from.y=1.42;
-  snToss(hero,1);snBall(from,pos,()=>snPuff(pos.x,pos.z));
+  snToss(hero,1);sfx('snowThrow');snBall(from,pos,()=>{snPuff(pos.x,pos.z);sfx('snowLand');});
   try{
     // Chờ máy chủ xác nhận trước khi hiện điểm thưởng.
     await snFbT(base+'/k/'+uid,8000,'PUT',record,'&print=silent');
@@ -5775,13 +5791,14 @@ function snThrow(aim){ if(!SN.on || inQuiz || cine || !$('farm').classList.conta
   if(blk){ to = new THREE.Vector3(blk.x, 1.0, blk.z); kind = 0; vic = ''; }
   SN.balls--; const rel = snToss(hero, aim ? 3 : (SN.tn = SN.tn === 1 ? 2 : 1));
   Object.assign(SN.pack,{start:tn,ms:rel*1000,until:tn+rel*1000,initial:SN.pack.group.visible?Math.min(1,SN.pack.ball.scale.y):0}); snHud();   // tự nhắm: ném vai, ném ngang xen kẽ; ngắm: bật nhảy ném mạnh
-  setTimeout(()=>{ if(!SN.on) return; sfx('swing'); const from = player.position.clone(); from.y = 1.6;
+  setTimeout(()=>{ if(!SN.on) return; sfx(aim ? 'snowPower' : 'snowThrow'); const from = player.position.clone(); from.y = 1.6;
   snBall(from, to, ()=>{ snPuff(to.x, to.z); let k = 0, v = '';
     if(blk) floatText(new THREE.Vector3(to.x, 0.4, to.z), '🧱', '#d8f2ff', false);
     if(kind === 1){ const G = SN.G.get(vic); if(G && !snFrozen(vic) && !snSafe(G.root.position.x, G.root.position.z) && !snSafe(to.x, to.z) && Math.hypot(G.root.position.x - to.x, G.root.position.z - to.z) < 1.5){ k = 1; v = vic; SN.h++; SN.fz[vic] = performance.now() + SN_FRZ;
         floatText(G.root.position, '🎯 +1', '#ffe08a', true); sfx('hit'); } }
     else if(kind === 2 && !SN.end){ k = 2; SN.f++; SN.forts[1 - SN.tm].shake = 0.4; floatText(new THREE.Vector3(EF.x, 3, EF.z), '🏰 −1', SN_TEAM[1 - SN.tm].css, true); sfx('thud'); }
     else if(kind===3&&SN.pads?.[1-SN.tm]===pad&&snPadHit(pad))k=3;
+    if(!k) sfx('snowLand');
     if(k===1||k===2){ SN.st = snNow(); SN.kDirty = true; snMine(); }
     SN.q.push({i:Math.round(snNow()), x:Math.round(to.x*10)/10, z:Math.round(to.z*10)/10, k, v, t:snNow()}); SN.lastSend = 0; snHud(); }); }, rel*1000); }
 // động tác ném (nhân vật cũ không có thì dùng động tác đánh); trả về số giây tới lúc cầu rời tay
