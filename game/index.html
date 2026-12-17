@@ -1045,7 +1045,7 @@ function height(x,z){
       gardenWeight=Math.max(gardenWeight,(f.r-d)/GARDEN_BLEND);
       continue;
     }
-    const t=Math.min(1,(f.r-d)/(f.r*.4));
+    const t=Math.min(1,(f.r-d)/(f.blend || f.r*.4));
     h+=(f.y-h)*t*t*(3-2*t);
   }
   // San nền trường, trại và chuồng, chuyển dần về địa hình tự nhiên.
@@ -3296,6 +3296,7 @@ function moonOpen(it){
   };
   more.onclick=()=>load(false);reload.onclick=()=>load(true);load(true);
 }
+const MEADOW_R=16;
 function fmSpots(gA, zc){ const S = W._fm = {gA}, av = W._fmAv = [];
   S.shop = fmAt(gA + Math.PI/2, 13.5); S.coop = fmAt(gA - Math.atan2(PEN_SIDE,PEN_FRONT), Math.hypot(PEN_SIDE,PEN_FRONT)); S.mill = fmAt(gA + 0.95, 13.6); S.snow = fmAt(gA - 0.76, 14.2);
   const c=Math.cos(gA),s=Math.sin(gA);
@@ -3303,32 +3304,47 @@ function fmSpots(gA, zc){ const S = W._fm = {gA}, av = W._fmAv = [];
   av.push([...S.moon,4.1]);
   av.push([...S.shop, 5], [...S.coop, 7.5], [...S.mill, 3.5], [...S.snow, 4.5]);
   // Chọn đất khô trước khi tạo lưới địa hình. Kiểm tra cả nền thấp ngoài hồ.
-  let best=null,score=-Infinity;
-  for(let r=48;r<=96;r+=4)for(let j=0;j<72;j++){
+  let best=null,score=-Infinity,level=0;
+  for(let r=48;r<=136;r+=4)for(let j=0;j<72;j++){
     const a=j*Math.PI/36+r*.014,x=r*Math.cos(a),z=r*Math.sin(a);
+    if(Math.max(Math.abs(x),Math.abs(z))+MEADOW_R+2>PLAY)continue;
     const clearance=Math.min(
       ...zc.map(([u,v])=>Math.hypot(x-u,z-v)-25),
       pathDist(x,z)-1,W._lake?Math.hypot(x-W._lake.x,z-W._lake.z)-W._lake.r-10:100,
       W._tgr?Math.hypot(x-W._tgr.x,z-W._tgr.z)-27:100,
       W._campusC?Math.hypot(x-W._campusC[0],z-W._campusC[1])-31:100,
       W._gkPos?Math.hypot(x-W._gkPos[0],z-W._gkPos[1])-10:100);
-    if(clearance<15)continue;
+    if(clearance<MEADOW_R+8 || av.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+MEADOW_R+7))continue;
     const y=height(x,z);let lo=y,hi=y;
-    for(let i=0;i<24;i++){
-      const t=i*Math.PI/6,d=i<12?6:11;
+    for(let i=0;i<48;i++){
+      const t=i*Math.PI/8,d=i<16?6:i<32?12:MEADOW_R+2;
       const h=height(x+d*Math.cos(t),z+d*Math.sin(t));
       lo=Math.min(lo,h);hi=Math.max(hi,h);
     }
-    if(lo<W.wl+.85)continue;
-    const value=Math.min(clearance,24)+Math.min(lo-W.wl,4)*2-(hi-lo)*2-r*.045;
-    if(value>score){score=value;best=[x,z];}
+    if(y<W.wl+.85)continue;
+    // Đo địa hình cả ngoài bìa, ưu tiên bãi thoải thay vì phải đắp sườn cao.
+    let sum=0,minEdge=Infinity,maxEdge=-Infinity;
+    for(let i=0;i<24;i++){
+      const t=i*Math.PI/12,u=x+31*Math.cos(t),v=z+31*Math.sin(t);
+      const h=height(u,v);
+      sum+=h;minEdge=Math.min(minEdge,h);maxEdge=Math.max(maxEdge,h);
+    }
+    const target=Math.max(W.wl+1.6,(sum/24+y)*.5);
+    const rise=Math.max(maxEdge-target,target-minEdge);
+    const value=Math.min(clearance,34)*.6+Math.min(lo-W.wl,4)-(hi-lo)-rise*1.7-r*.055-Math.max(0,r-84)*.8;
+    if(value>score){score=value;best=[x,z];level=target;}
   }
   S.field=best;
   if(best){
     const [x,z]=best;
-    // Lõi phẳng 15,3 m chứa cả các đỉnh tam giác sát mép ở cấu hình thấp.
-    FLAT.push({x,z,r:25.5,y:Math.max(height(x,z),W.wl+1.6)});
-    av.push([x,z,12]);
+    // Chừa một đường chéo ô địa hình ngoài mép hoa để nền không bị lún.
+    const core=MEADOW_R+.6+Math.SQRT2*SIZE/TIERS.low.seg;
+    // Dải chuyển tiếp rộng, kết thúc trước bờ hồ và chân núi.
+    const blend=Math.min(22,
+      W._lake?Math.hypot(x-W._lake.x,z-W._lake.z)-W._lake.r-core-2:22,
+      W._tgr?Math.hypot(x-W._tgr.x,z-W._tgr.z)-core-16:22);
+    FLAT.push({x,z,r:core+blend,blend,y:level});
+    av.push([x,z,MEADOW_R+3]);
   }
 }
 const fmAvoid = (x, z)=> !!(W._fmAv && W._fmAv.some(([a, b, r])=> Math.hypot(x - a, z - b) < r));
@@ -3870,8 +3886,9 @@ function fmMeadow(cx,cz){
   const add=(g,c,m)=>P.push({g,c,m}),wood=0x865035,oak=0xca8448;
   const box=(c,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>add(BX(w,h,d),c,M4(x,y,z,1,1,1,rx,ry,rz));
   // Thảm cỏ và lối đá dẫn tới ghế.
-  add(Cy(9.16,9.44,.092,56),0x83b35b,M4(0,-.018,0));
-  for(let j=-13;j<=13;j++){
+  add(Cy(MEADOW_R+.2,MEADOW_R+.48,.092,80),0x83b35b,M4(0,-.018,0));
+  const steps=Math.floor(MEADOW_R/.673);
+  for(let j=-steps;j<=steps;j++){
     const z=j*.673;
     add(Cy(.493,.528,.061,7),j%3?0xe2c497:0xf5dcae,M4(meadowPath(z)+.09*Math.sin(j*3.52),.058,z,1.21,.93,.693,0,.19*Math.sin(j),0));
   }
@@ -3911,12 +3928,13 @@ function fmMeadow(cx,cz){
   furniture.geometry.userData.keep=false;furniture.castShadow=!!tier.shadow;furniture.receiveShadow=true;root.add(furniture);
   const sets=[[],[],[],[],[],[]],low=tier.amb<.6;
   // Các dải hoa lượn theo địa hình, không trồng trên lối đi và trong giàn nghỉ.
-  const spacing=low ? .705:tier.amb<1 ? .562:.489;
-  for(let i=0;i<18/spacing;i++)for(let j=0;j<18/spacing;j++){
-    const x=-9+(i+.19+.6*rng())*spacing,z=-9+(j+.19+.6*rng())*spacing;
-    if(x*x+z*z>80||Math.abs(x-meadowPath(z))<.941||(Math.abs(x-gx)<1.94&&Math.abs(z-gz)<1.5))continue;
+  const spacing=low ? .93:tier.amb<1 ? .721:.594;
+  const cells=Math.ceil(2*MEADOW_R/spacing);
+  for(let i=0;i<cells;i++)for(let j=0;j<cells;j++){
+    const x=-MEADOW_R+(i+.19+.6*rng())*spacing,z=-MEADOW_R+(j+.19+.6*rng())*spacing;
+    if(x*x+z*z>MEADOW_R*MEADOW_R||Math.abs(x-meadowPath(z))<.941||(Math.abs(x-gx)<1.94&&Math.abs(z-gz)<1.5))continue;
     const band=Math.floor((x+Math.sin(z*.67)*1.02+Math.cos(z*.29)*1.48+13)/2.18);
-    const kind=rng()<.125?Math.floor(rng()*5):[3,2,1,4,0,2,3,1,0,4,2,1][band%12];
+    const kind=rng()<.125?Math.floor(rng()*5):[3,2,1,4,0,2,3,1,0,4,2,1][((band%12)+12)%12];
     const scale=.779+rng()*.523;
     sets[kind].push(M4(x,.023,z,scale,scale,scale,0,kind===0?(rng()-.5)*1.45:rng()*6.283,0));
     if(!low||rng()<.61)sets[5].push(M4(x+.174,.024,z-.169,.73+rng()*.61,1,1,0,rng()*6.283,0));
@@ -4181,7 +4199,7 @@ function fmBook(){
 const TOD = [null, {n:'Chiều tà', top:0x7fa8d8, hor:0xffd2a0, sun:0xffc890, si:0.95, hi:0.8, hc:0xffe2c0, fog:0xf6d2a8},
   {n:'Hoàng hôn', top:0x5a5aa8, hor:0xff9a6a, sun:0xff8a5a, si:0.6, hi:0.62, hc:0xffc8b0, fog:0xe8a088}];
 function viewEnter(it){ if(VIEW.on || inQuiz || cine) return; VIEW.on = true; VIEW.it = it; VIEW.s = {dist, pitch};
-  if(it && it.id==='field'){VIEW.s.yaw=yaw;yaw=Math.PI-.19;dist=11.5;pitch=.36;}else{dist=Math.max(dist,17);pitch=.2;} document.body.classList.add('scenic'); $('viewBar').classList.remove('hidden'); keys = {}; joyV = {x:0, y:0}; sfx('heal');
+  if(it && it.id==='field'){VIEW.s.yaw=yaw;yaw=Math.PI-.19;dist=17;pitch=.39;}else{dist=Math.max(dist,17);pitch=.2;} document.body.classList.add('scenic'); $('viewBar').classList.remove('hidden'); keys = {}; joyV = {x:0, y:0}; sfx('heal');
   const F = fmGet(); if(it && it.id && !F.vw[it.id]){ F.vw[it.id] = today(); F.x += 10; fmSave(); toast('🌅 Lần đầu ngắm cảnh ở đây: +10 xu', 2400); } }
 function viewExit(){ if(!VIEW.on) return; VIEW.on = false; if(VIEW.s){ dist = VIEW.s.dist; pitch = VIEW.s.pitch; if(VIEW.s.yaw!=null)yaw=VIEW.s.yaw; } viewTod(0); document.body.classList.remove('scenic'); $('viewBar').classList.add('hidden'); }
 function viewTod(i){ VIEW.tod = i; const T = TOD[i], U = skyMat.uniforms;
