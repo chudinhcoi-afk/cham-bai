@@ -425,6 +425,28 @@ export function createHero(THREE, opts = {}){
       [0.85, {'hips.p':[0, 0.95, 0], head:[-15, 0, 6], 'eyes.s':[1, 0.35, 1], thighL:[0, 0, 3], shinL:[0, 0, 0], thighR:[0, 0, -3], shinR:[0, 0, 0]}, 'out'],
       [1.4, {head:[-12, 0, -6], armL:[-10, 0, 60], hatTip:[-20, 0, 0]}, 'sm'],
       [1.7, {'eyes.s':[1, 1, 1]}, 'sm']]),
+    // ném cầu tuyết 1: ném vai (lấy đà xoay người, tay vòng qua sau đầu, bước chân trái lên, vung tay ra trước)
+    toss1: bake('toss1', 0.56, [
+      [0, {}],
+      [0.15, {'hips.p':[0, 0.9, -0.06], hips:[0, -22, 0], spine:[-6, 0, 0], chest:[-4, -28, 0], head:[0, 28, 0], armR:[-160, 0, -40], foreR:[-80, 0, 0], armL:[-75, 0, 20], foreL:[-15, 0, 0], thighL:[-28, 0, 5], shinL:[10, 0, 0], thighR:[12, 0, -6], shinR:[18, 0, 0], cape1:[6, 0, -8], scarf1:[14, -10, 0]}, 'out'],
+      [0.24, {'hips.p':[0, 0.86, 0.14], hips:[0, 18, 0], spine:[16, 0, 0], chest:[6, 26, 0], head:[-8, -24, 0], armR:[-70, 0, -14], foreR:[-10, 0, 0], armL:[20, 0, 28], foreL:[-40, 0, 0], thighL:[-40, 0, 5], shinL:[30, 0, 0], thighR:[22, 0, -6], shinR:[25, 0, 0], cape1:[34, 0, 10], cape2:[22, 0, 0], scarf1:[50, 30, 0]}, 'snap'],
+      [0.34, {armR:[-35, 0, -10], foreR:[-20, 0, 0], chest:[8, 32, 0]}, 'out'],
+      [0.56, {}, 'sm']]),
+    // ném cầu tuyết 2: ném ngang (vung tay từ bên hông quét ra trước, hạ thấp người)
+    toss2: bake('toss2', 0.5, [
+      [0, {}],
+      [0.13, {'hips.p':[0, 0.84, -0.04], hips:[0, -30, 0], chest:[0, -30, -6], head:[0, 40, 0], armR:[-15, -10, -95], foreR:[-40, 0, 0], armL:[-60, 0, 35], foreL:[-20, 0, 0], thighL:[-25, 0, 8], shinL:[25, 0, 0], thighR:[15, 0, -10], shinR:[25, 0, 0], cape1:[8, 0, -10]}, 'out'],
+      [0.21, {'hips.p':[0, 0.84, 0.14], hips:[0, 30, 0], chest:[4, 38, 0], head:[0, -36, 0], armR:[-85, 45, -20], foreR:[-5, 0, 0], armL:[15, 0, 30], foreL:[-40, 0, 0], thighL:[-35, 0, 8], shinL:[25, 0, 0], thighR:[25, 0, -8], cape1:[28, 0, 18], scarf1:[45, 45, 0]}, 'snap'],
+      [0.3, {armR:[-70, 60, -10], chest:[4, 44, 0]}, 'out'],
+      [0.5, {}, 'sm']]),
+    // ném cầu tuyết 3: ngồi lấy đà, bật nhảy, ném mạnh trên không, đáp xuống (khi ngắm ném)
+    toss3: bake('toss3', 0.8, [
+      [0, {}],
+      [0.16, {'hips.p':[0, 0.72, 0], spine:[22, 0, 0], head:[-18, 0, 0], thighL:[-65, 0, 8], shinL:[95, 0, 0], footL:[-25, 0, 0], thighR:[-65, 0, -8], shinR:[95, 0, 0], footR:[-25, 0, 0], armR:[30, 0, -25], foreR:[-50, 0, 0], armL:[30, 0, 25], foreL:[-40, 0, 0]}, 'out'],
+      [0.32, {'hips.p':[0, 1.45, -0.05], hips:[0, -25, 0], spine:[-10, 0, 0], chest:[-6, -30, 0], head:[-10, 32, 0], thighL:[-35, 0, 8], shinL:[55, 0, 0], footL:[0, 0, 0], thighR:[5, 0, -8], shinR:[60, 0, 0], footR:[10, 0, 0], armR:[-165, 0, -40], foreR:[-85, 0, 0], armL:[-110, 0, 20], foreL:[-10, 0, 0], cape1:[55, 0, 0], cape2:[25, 0, 0], scarf1:[70, 20, 0], hatTip:[-40, 0, 0]}, 'out'],
+      [0.4, {'hips.p':[0, 1.3, 0.2], hips:[0, 20, 0], spine:[18, 0, 0], chest:[8, 28, 0], head:[-10, -24, 0], armR:[-70, 0, -14], foreR:[-10, 0, 0], armL:[20, 0, 30], foreL:[-40, 0, 0], cape1:[30, 0, 10]}, 'snap'],
+      [0.54, {'hips.p':[0, 0.78, 0.3], spine:[20, 0, 0], thighL:[-55, 0, 8], shinL:[70, 0, 0], footL:[-10, 0, 0], thighR:[-20, 0, -8], shinR:[75, 0, 0], footR:[10, 0, 0], armR:[-30, 0, -12], cape1:[60, 0, 0], hatTip:[0, 0, 0]}, 'in'],
+      [0.8, {}, 'sm']]),
     think: bake('think', 2.0, [
       [0, {'hips.p':[0, 0.94, 0], hips:[0, 0, 4], head:[6, -12, 12], armL:[-30, -30, 40], foreL:[-130, 0, 0], handL:[0, 0, 0], armR:[-5, 0, -10], foreR:[-15, 0, 0], weapon:[95, 0, 0], thighL:[0, 0, 8], thighR:[0, 0, -2]}],
       [0.5, {'eyes.s':[1, 1, 1]}], [0.54, {'eyes.s':[1, 0.1, 1]}, 'lin'], [0.6, {'eyes.s':[1, 1, 1]}, 'lin'],
@@ -438,7 +460,9 @@ export function createHero(THREE, opts = {}){
   const EVT = {attack1:[{t:0.17, ev:'hit', d:{combo:1, dmgScale:1}}], attack2:[{t:0.2, ev:'hit', d:{combo:2, dmgScale:1.15}}], attack3:[{t:0.34, ev:'hit', d:{combo:3, dmgScale:1.6}}], skill:[{t:0.63, ev:'impact', d:{}}]};
   const CB = {hit:[], impact:[], end:[]};
   let speed = 0, speedS = 0, cur = null, curW = 0, prev = null, prevW = 0, fired = new Set(), dead = false, thinking = false, thinkW = 0, queued = false, lastAtkEnd = -9, clock = 0;
-  const FADE_IN = {attack1:0.06, attack2:0.05, attack3:0.06, skill:0.08, hurt:0.04, die:0.15, revive:0.1, victory:0.12};
+  const FADE_IN = {attack1:0.06, attack2:0.05, attack3:0.06, skill:0.08, hurt:0.04, die:0.15, revive:0.1, victory:0.12, toss1:0.05, toss2:0.05, toss3:0.06};
+  const REL = {toss1:0.22, toss2:0.19, toss3:0.38};   // lúc cầu rời tay (giây)
+  let boost = 1;   // chạy nhanh: tăng nhịp chân
   function play(name){
     if(cur && cur !== name){ prev = cur; prevW = curW; }
     cur = name; curW = cur === prev ? curW : 0; fired = new Set(); const a = A[name]; a.reset(); a.paused = false; a.play();
@@ -457,6 +481,9 @@ export function createHero(THREE, opts = {}){
         queued = true; return 0; }
       const n = clock - lastAtkEnd < 0.35 && api._lastCombo && api._lastCombo < 3 ? api._lastCombo + 1 : 1; play('attack' + n); return n; },
     skill(){ if(dead || cur === 'skill' || cur === 'revive') return false; play('skill'); return true; },
+    // ném cầu tuyết: n = 1 ném vai, 2 ném ngang, 3 bật nhảy ném mạnh; trả về số giây tới lúc cầu rời tay
+    toss(n){ const k = 'toss' + n; if(dead || !A[k] || cur === 'skill' || cur === 'revive' || cur === 'victory') return 0; play(k); return REL[k]; },
+    boost(k){ boost = k > 0 ? k : 1; },
     hurt(){ if(dead) return; api.emote('pain', 0.6); if(busy()) return; play('hurt'); },
     die(){ if(dead) return; dead = true; emoteT = 0; play('die'); },
     revive(){ if(!dead) return; dead = false; api.emote('happy', 1.2); play('revive'); },
@@ -481,7 +508,7 @@ export function createHero(THREE, opts = {}){
       thinkW += ((thinking && !dead ? 1 : 0) - thinkW)*Math.min(1, dt*6);
       const act = (cur ? curW : 0) + (prev ? prevW : 0), base = Math.max(0, 1 - act);
       A.run.setEffectiveWeight(base*speedS); A.idle.setEffectiveWeight(base*(1 - speedS)*(1 - thinkW)); A.think.setEffectiveWeight(base*(1 - speedS)*thinkW);
-      A.run.timeScale = 0.75 + speedS*0.45;
+      A.run.timeScale = (0.75 + speedS*0.45)*boost;
       if(cur) A[cur].setEffectiveWeight(curW); if(prev) A[prev].setEffectiveWeight(prevW);
       Object.keys(A).forEach(k=>{ if(k !== cur && k !== prev && !['idle', 'run', 'think'].includes(k)) A[k].setEffectiveWeight(0); });
       if(SHEATHE){ if(wpnHold || (cur && /^(attack|skill)/.test(cur))) wpnLeft = 0.45; else wpnLeft = Math.max(0, wpnLeft - dt);

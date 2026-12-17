@@ -458,6 +458,7 @@ async function login(ma, sbd, ten){
   if(!save.eq && kq.prof && kq.prof.eq) save.eq = kq.prof.eq;
   if(!save.look && kq.prof && kq.prof.look) save.look = kq.prof.look; if(kq.fm && typeof kq.fm === 'object' && (!save.fm || (+kq.fm.v || 0) > (+save.fm.v || 0))) save.fm = kq.fm;
   if(kq.prof && kq.prof.rv > (save.reviveAt || 0)) save.reviveAt = kq.prof.rv;
+  if(kq.prof && kq.prof.pos && typeof kq.prof.pos === 'object') Object.keys(kq.prof.pos).forEach(g=>{ const b = kq.prof.pos[g], a = save.pos && save.pos[g]; if(Array.isArray(b) && (!Array.isArray(a) || (+b[3] || 0) > (+a[3] || 0))){ save.pos = save.pos || {}; save.pos[g] = b; } });
   if(kq.qd) save.qd = Object.assign({}, kq.qd, save.qd || {}); if(kq.wq > (save.wq || 0)) save.wq = kq.wq;
   if(kq.ac && (!save.ac || (kq.ac.off || 0) + (kq.ac.cp || 0) > (save.ac.off || 0) + (save.ac.cp || 0))) save.ac = kq.ac;
   if(kq.gk) Object.keys(kq.gk).forEach(g=> Object.keys(kq.gk[g]).forEach(ci=> gkSet(g, ci, Math.max(gkGet(g, ci), kq.gk[g][ci] || 0))));
@@ -477,7 +478,7 @@ function cloudTxt(t){ const el = $('cloud'); if(el) el.textContent = t; }
 function syncSoon(ms = 3000){ if(!save.acct) return; clearTimeout(syncT); cloudTxt('☁ đang chờ gửi…'); syncT = setTimeout(syncNow, ms); }
 async function syncNow(){ if(!save.acct) return; clearTimeout(syncT); const {ma, sbd} = save.acct;
   const sc = {}; Object.keys(save.ch || {}).forEach(g=>{ sc[g] = {}; Object.keys(save.ch[g]).forEach(ci=>{ const C = META && META[g] && META[g][ci]; if(C) sc[g][ci] = chScore(save.ch[g][ci], C).s; }); });
-  try{ await fb(`game/kq/${ma}/${sbd}`, 'PATCH', {ch:save.ch || {}, tx:save.tx || {}, prof:{ten:save.acct.ten, lv:save.lv, xp:save.xp, kills:save.kills, stars:save.stars, badges:save.badges || null, char:save.char || null, eq:save.eq || null, look:save.look || null, rv:save.reviveAt || null, last:Date.now()}, gk:save.gk || null, ac:save.ac || null, wb:save.wb || null, lab:save.lab || null, qd:save.qd || null, wq:save.wq || 0, sc});
+  try{ await fb(`game/kq/${ma}/${sbd}`, 'PATCH', {ch:save.ch || {}, tx:save.tx || {}, prof:{ten:save.acct.ten, lv:save.lv, xp:save.xp, kills:save.kills, stars:save.stars, badges:save.badges || null, char:save.char || null, eq:save.eq || null, look:save.look || null, rv:save.reviveAt || null, pos:save.pos || null, last:Date.now()}, gk:save.gk || null, ac:save.ac || null, wb:save.wb || null, lab:save.lab || null, qd:save.qd || null, wq:save.wq || 0, sc});
     if(save.labEQ && Object.keys(save.labEQ).length){ const Q = save.labEQ; await fb(`game/kq/${ma}/${sbd}/labE`, 'PATCH', Q); Object.keys(Q).forEach(k=> delete save.labEQ[k]); persist(); }
     if(save.labQ && Object.keys(save.labQ).length){ const Q = save.labQ; await fb(`game/kq/${ma}/${sbd}/labLog`, 'PATCH', Q); Object.keys(Q).forEach(k=> delete save.labQ[k]); persist(); }
     if(FARM && save.fm) try{ await fb(`game/kq/${ma}/${sbd}/fm`, 'PUT', save.fm); }catch(e){}
@@ -842,6 +843,7 @@ function renderAcct(err){
     try{ await login(qsLop || $('aMa').value, $('aSbd').value, $('aTen').value); renderAcct(); showMenu(); chatPull(); chatLoop(); }catch(e){ renderAcct(e.message); } };
 }
 async function showMenu(){
+  posKeep(true); if(save.pos) syncSoon(800);
   labReset();
   $('menu').classList.remove('hidden'); $('game').classList.add('hidden'); document.body.classList.remove('playing'); running = false; musStop(); $('tip').classList.add('hidden'); peerStop();
   renderAcct();
@@ -2039,6 +2041,17 @@ function hurtFx(){ const el = $('hurt'); el.style.transition = 'none'; el.style.
 function toast(t, ms = 1800, big){ const el = $('toast'); el.innerHTML = t; el.classList.toggle('big', !!big); el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(()=> el.style.opacity = 0, ms); }
 
 /* ======================= VÀO THẾ GIỚI ======================= */
+// nhớ chỗ đứng: mỗi vùng đất lưu vị trí, hướng mặt và lúc lưu [x, z, góc, ms] (trên máy và cùng hồ sơ lên lớp), vào lại thì đứng đúng chỗ cũ
+// không lưu khi ở sân ném tuyết, phòng thực hành, đang chờ hồi sinh
+function posKeep(force){ if(!running || SN.on || LAB.on || deadT > 0 || cine || !player) return; const P = player.position, o = save.pos && save.pos[grade];
+  const v = [Math.round(P.x*10)/10, Math.round(P.z*10)/10, Math.round(player.rotation.y*100)/100, Date.now()];
+  if(o && Math.hypot(o[0] - v[0], o[1] - v[1]) < 0.5 && Math.abs((o[2] || 0) - v[2]) < 0.3 && !force) return;
+  save.pos = save.pos || {}; save.pos[grade] = v; persist(); }
+function posBack(g){ const o = save.pos && save.pos[g]; if(!Array.isArray(o)) return; const [x, z, r] = o.map(Number);
+  if(!isFinite(x) || !isFinite(z) || Math.abs(x) > PLAY - 1 || Math.abs(z) > PLAY - 1) return;
+  if(zones.some(Z=> Z.lock && Math.hypot(x - Z.x, z - Z.z) < Z.r + 1)) return;   // khu đã khoá lại thì về nhà
+  player.position.set(x, height(x, z), z); if(isFinite(r)){ player.rotation.y = r; yaw = r; } }
+setInterval(()=> posKeep(), 5000); addEventListener('pagehide', ()=> posKeep(true)); document.addEventListener('visibilitychange', ()=>{ if(document.hidden) posKeep(true); });
 async function enterWorld(g){
   labReset();
   if(!save.acct && !TESTER && !GUEST){ toast('🎓 Vào lớp bằng mã lớp + SBD + họ tên để bắt đầu chơi', 2800); return; }
@@ -2049,7 +2062,7 @@ async function enterWorld(g){
   try{ grade = g; await loadMeta(); await loadPack(g); }catch(e){ $('loadTxt').textContent = 'Không tải được dữ liệu, kiểm tra mạng rồi thử lại.'; setTimeout(()=> $('loading').classList.add('hidden'), 2500); return; }
   await new Promise(r=> setTimeout(r, 30));
   $('menu').classList.add('hidden'); $('game').classList.remove('hidden'); document.body.classList.add('playing');
-  buildWorld(g); player.position.copy(campPos); player.rotation.y = Math.atan2(Math.cos(W._gA || 0), Math.sin(W._gA || 0)); yaw = Math.PI/2 - (W._gA || 0); pHp = pMaxHp(); target = null; running = true; cine = null; camW = 0; if(deadT > 0){ deadT = 0; $('over').classList.add('hidden'); hero.revive(); }
+  buildWorld(g); player.position.copy(campPos); player.rotation.y = Math.atan2(Math.cos(W._gA || 0), Math.sin(W._gA || 0)); yaw = Math.PI/2 - (W._gA || 0); posBack(g); pHp = pMaxHp(); target = null; running = true; cine = null; camW = 0; if(deadT > 0){ deadT = 0; $('over').classList.add('hidden'); hero.revive(); }
   scene.remove(nameTag); const nt = textSprite(save.name, {screen:0.03, color:'#ffe6a3'}); nameTag.material = nt.material; nameTag.scale.copy(nt.scale); scene.add(nameTag);
   $('avTxt').textContent = (save.name || '?').trim().split(' ').pop().slice(0,1).toUpperCase(); updHud(); cloudTxt(save.acct ? '☁ ' + save.acct.lop + ' · SBD ' + save.acct.sbd : 'Chơi tự do (không tính điểm)'); toast(`${WORLDS[g].mood} ${WORLDS[g].name}<br><span style="font-size:.6em">Lớp ${g} · ${zones.length} khu vực</span>`, 2600);
   renderer.compile(scene, camera); $('loading').classList.add('hidden');
@@ -2213,7 +2226,7 @@ function dim(k){ skyMat.uniforms.dim.value = k; hemi.intensity = W._hemi*(1 - 0.
 
 /* ======================= ĐIỀU KHIỂN ======================= */
 let keys = {}, joyV = {x:0, y:0}, rotAcc = 0, moveAcc = 0;
-addEventListener('keydown', e=>{ if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if(inQuiz || !running) return; keys[e.key.toLowerCase()] = true; if(SN.on && (e.key === ' ' || e.key.toLowerCase() === 'f')){ e.preventDefault(); if(!e.repeat) snAimStart('key'); } if(e.key === ' ' && !FARM){ e.preventDefault(); attack(); } if(e.key.toLowerCase() === 'q') skill(); if(e.key.toLowerCase() === 'e') challenge(near); if(e.key.toLowerCase() === 'i') openEquip(); });
+addEventListener('keydown', e=>{ if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if(inQuiz || !running) return; keys[e.key.toLowerCase()] = true; if(SN.on && (e.key === ' ' || e.key.toLowerCase() === 'f')){ e.preventDefault(); if(!e.repeat) snAimStart('key'); } if(e.key === ' ' && !FARM){ e.preventDefault(); attack(); } if(e.key.toLowerCase() === 'q'){ if(SN.on){ if(!e.repeat) snBlink(); } else skill(); } if(SN.on && e.key === 'Shift' && !e.repeat) snSprint(); if(e.key.toLowerCase() === 'e') challenge(near); if(e.key.toLowerCase() === 'i') openEquip(); });
 addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; if(SN.aim && (e.key === ' ' || e.key.toLowerCase() === 'f')) snAimEnd('key'); });
 let drag = null;
 // thu phóng góc nhìn: lăn chuột, chụm/mở 2 ngón, nút ＋/－ (xa nhất 40 để nhìn toàn cảnh); nhớ mức đã chọn
@@ -3409,6 +3422,8 @@ const SN_OPEN = 20*60 + 25, SN_START = 20*60 + 30, SN_END = 21*60, SN_CAP = 30, 
 const SN_TEAM = [{n:'Đỏ', ic:'🔴', c:0xff5a4a, css:'#ff9a8a'}, {n:'Xanh', ic:'🔵', c:0x3fa0ff, css:'#9fd0ff'}];
 const SN_FORT = [{x:0, z:33}, {x:0, z:-33}], SN_FR = 4, SN_W = 24, SN_L = 40, SN_XU = 30;
 const SN_BALLS = {NB:3, TH:4, VD:5}, SN_PRIZE = [2, 1, 1];
+// kỹ năng trong sân: tốc biến (lướt tới trước tối đa d mét, gặp vật cản thì dừng; hồi cd ms), chạy nhanh (nhanh gấp k lần trong t ms; hồi cd ms tính từ lúc bấm)
+const SN_BLINK = {d:7, cd:8000}, SN_RUN = {k:1.6, t:3000, cd:12000};
 // vật cản để nấp (chặn người và chặn cầu tuyết): nửa sân đội Đỏ (z > 0), nửa kia đối xứng qua tâm cho công bằng
 // t: wall tường gạch tuyết (w dài, d dày, r góc xoay), ice khối băng, igloo nhà tuyết, crate thùng gỗ, pine cây thông, mound đụn tuyết, man người tuyết
 const SN_OB = (()=>{ const H = [
@@ -3681,14 +3696,14 @@ function snGateBack(){ if(!SN.gate) return; const p = SN.gate.G.position, x = p.
 function snEnter(){ const g = grade; SN.g = g;
   SN.cis = zones.filter(z=> !z.lock && z.ci != null && META[g][z.ci] && META[g][z.ci].n).map(z=> z.ci);
   if(!SN.cis.length) SN.cis = META[g].map((c, ci)=> c.n && !chLock(g, ci) ? ci : null).filter(x=> x != null);
-  SN.on = true; SN.end = null; SN.seen = {}; SN.fz = {}; SN.vel = {}; SN.q = []; SN.frz = 0; SN.fx = []; SN.lastSend = SN.lastPull = SN.kt = 0; SN.it = Date.now();
+  SN.on = true; SN.end = null; SN.seen = {}; SN.fz = {}; SN.vel = {}; SN.q = []; SN.frz = 0; SN.fx = []; SN.blT = SN.spT = SN.spEnd = 0; SN.tn = 0; SN.lastSend = SN.lastPull = SN.kt = 0; SN.it = Date.now();
   sfx('lvl'); flashScreen('#e8f8ff', 0.7); fmClose(); target = null; inZone = null; peerStop(true); FM.it = []; FM.anim = [];
   buildArena(); const sp = snSpawn(); player.position.set(sp.x, 0, sp.z); player.rotation.y = SN.tm ? 0 : Math.PI; yaw = SN.tm ? Math.PI : 0;
   $('zone').textContent = `❄️ Sân ném tuyết · ${SN_TEAM[SN.tm].ic} đội ${SN_TEAM[SN.tm].n}`; snHud(true);
   clearInterval(SN.timer); SN.timer = setInterval(snTick, 250); snTick();
   const ph = snPhase(); toast(`❄️ Em ở <b>${SN_TEAM[SN.tm].ic} đội ${SN_TEAM[SN.tm].n}</b>!<br><span style="font-size:.62em">${ph === 'lobby' ? `Còn ${mmss(snLeft('s'))} nữa bắt đầu ném — ra 🎅 ông già Noel giữa sân nhận cầu trước nhé` : 'Ra 🎅 ông già Noel giữa sân giải toán nhận cầu, rồi ném vào đội kia và pháo đài của họ'}</span>`, 4600); }
 const snSpawn = ()=> ({x:(Math.random() - 0.5)*12, z:(SN.tm ? -1 : 1)*(26 + Math.random()*1.5)});
-function snExit(){ if(!SN.on) return; SN.on = false; SN.tst = false; SN.win = null; clearInterval(SN.timer); SN.timer = null; snDropAll(); fmClose();
+function snExit(){ if(!SN.on) return; SN.on = false; SN.spEnd = 0; if(hero.boost) hero.boost(1); SN.tst = false; SN.win = null; clearInterval(SN.timer); SN.timer = null; snDropAll(); fmClose();
   if(snUid() && SN.base) fb(`${SN.base}/p/${snUid()}`, 'DELETE').catch(()=>{}); if(SN.kDirty) snPutK();
   snHud(false); sfx('lvl'); flashScreen('#ffc24a', 0.6); buildWorld(SN.g);
   snGateBack();
@@ -4008,7 +4023,7 @@ function snQ(u, v){ const Q = Array.isArray(v.q) ? v.q : v.q ? Object.values(v.q
   for(const q of Q){ if(!q || !(q.i > (s0 || 0))) continue; mx = Math.max(mx, q.i); if(s0 == null) continue; snBallFrom(u, q); }
   SN.seen[u] = mx; }
 function snBallFrom(u, q){ const G = SN.G.get(u), o = SN.P[u] || SN.P[u], from = G ? G.root.position.clone() : new THREE.Vector3(o ? o.x : q.x, 0, o ? o.z : q.z); from.y = 1.6;
-  if(G && G.hero) G.hero.attack && G.hero.attack();
+  if(G && G.hero) snToss(G.hero, Math.random() < 0.5 ? 1 : 2);
   snBall(from, new THREE.Vector3(q.x, q.k === 2 ? 1.6 : 1.1, q.z), ()=>{ snPuff(q.x, q.z);
     if(q.k === 1 && q.v){ if(q.v === snUid()) snHitMe(u); else SN.fz[q.v] = performance.now() + SN_FRZ; }
     if(q.k === 2){ const F = SN.forts[1 - ((SN.I[u] && SN.I[u].tm) || 0)]; if(F) F.shake = 0.4; } }); }
@@ -4024,15 +4039,17 @@ function snThrow(aim){ if(!SN.on || inQuiz || cine || !$('farm').classList.conta
   const tn = performance.now(); if(tn - SN.cdT < SN_CD) return; SN.cdT = tn;
   const P = player.position, T = snTarget(aim), EF = SN_FORT[1 - SN.tm]; let to = T.to, kind = T.kind, vic = T.vic;
   faceTo(to); const blk = snBlock(P.x, P.z, to.x, to.z); if(blk){ to = new THREE.Vector3(blk.x, 1.0, blk.z); kind = 0; vic = ''; }
-  SN.balls--; hero.attack(); sfx('swing'); snHud();
-  const from = P.clone(); from.y = 1.6;
+  SN.balls--; const rel = snToss(hero, aim ? 3 : (SN.tn = SN.tn === 1 ? 2 : 1)); snHud();   // tự nhắm: ném vai, ném ngang xen kẽ; ngắm: bật nhảy ném mạnh
+  setTimeout(()=>{ if(!SN.on) return; sfx('swing'); const from = player.position.clone(); from.y = 1.6;
   snBall(from, to, ()=>{ snPuff(to.x, to.z); let k = 0, v = '';
     if(blk) floatText(new THREE.Vector3(to.x, 0.4, to.z), '🧱', '#d8f2ff', false);
     if(kind === 1){ const G = SN.G.get(vic); if(G && !snFrozen(vic) && Math.hypot(G.root.position.x - to.x, G.root.position.z - to.z) < 1.5){ k = 1; v = vic; SN.h++; SN.fz[vic] = performance.now() + SN_FRZ;
         floatText(G.root.position, '🎯 +1', '#ffe08a', true); sfx('hit'); } }
     else if(kind === 2 && !SN.end){ k = 2; SN.f++; SN.forts[1 - SN.tm].shake = 0.4; floatText(new THREE.Vector3(EF.x, 3, EF.z), '🏰 −1', SN_TEAM[1 - SN.tm].css, true); sfx('thud'); }
     if(k){ SN.st = snNow(); SN.kDirty = true; snMine(); }
-    SN.q.push({i:Math.round(snNow()), x:Math.round(to.x*10)/10, z:Math.round(to.z*10)/10, k, v, t:snNow()}); SN.lastSend = 0; snHud(); }); }
+    SN.q.push({i:Math.round(snNow()), x:Math.round(to.x*10)/10, z:Math.round(to.z*10)/10, k, v, t:snNow()}); SN.lastSend = 0; snHud(); }); }, rel*1000); }
+// động tác ném (nhân vật cũ không có thì dùng động tác đánh); trả về số giây tới lúc cầu rời tay
+function snToss(h, n){ if(!h) return 0; if(h.toss) return h.toss(n) || 0; if(h.attack) h.attack(); return 0.15; }
 // chọn đích: aim = {x, z} là điểm ngắm (giữ nút kéo, giữ F đưa chuột); không có aim thì tự nhắm bạn đội kia gần trước mặt
 function snTarget(aim){ const P = player.position, EF = SN_FORT[1 - SN.tm], lead = (u, R, d)=>{ const T = 0.35 + d*0.025, v = SN.vel[u] || {x:0, z:0}; return new THREE.Vector3(R.x + v.x*T*0.6, 1.1, R.z + v.z*T*0.6); };
   const foe = []; SN.G.forEach((G, u)=>{ const I = SN.I[u]; if(!I || I.tm === SN.tm || snFrozen(u)) return; const R = G.root.position, d = Math.hypot(R.x - P.x, R.z - P.z); if(d <= SN_RANGE && d >= 0.4) foe.push({u, R, d}); });
@@ -4074,6 +4091,39 @@ function snBall(a, b, done){ const m = new THREE.Mesh(SN.ballGeo, SN.ballMat), d
   SN.fx.push({m, a:a.clone(), b:b.clone(), T:0.35 + d*0.025, t:0, h:1 + d*0.09, done}); }
 function snPuff(x, z){ const m = new THREE.Mesh(SN.ballGeo, new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.8, depthWrite:false})); m.position.set(x, 0.5, z); world.add(m); SN.fx.push({m, puff:true, own:true, t:0, T:0.45}); }
 
+/* ---------- kỹ năng: tốc biến, chạy nhanh ---------- */
+const snBusy = ()=> !SN.on || inQuiz || cine || !$('farm').classList.contains('hidden');
+// hướng đang bấm đi (phím, cần điều khiển); không bấm thì hướng mặt
+function snDir(){ let mx = 0, mz = 0; if(keys['w'] || keys['arrowup']) mz += 1; if(keys['s'] || keys['arrowdown']) mz -= 1; if(keys['a'] || keys['arrowleft']) mx += 1; if(keys['d'] || keys['arrowright']) mx -= 1;
+  mx -= joyV.x || 0; mz -= joyV.y || 0; const L = Math.hypot(mx, mz);
+  if(L < 0.2){ const a = player.rotation.y; return {x:Math.sin(a), z:Math.cos(a)}; }
+  const sx = Math.sin(yaw), cz = Math.cos(yaw), vx = (mx*cz + mz*sx)/L, vz = (-mx*sx + mz*cz)/L; return {x:vx, z:vz}; }
+// chỗ đứng được: trong sân, không chạm pháo đài, vật cản, ông già Noel
+function snFree(x, z){ if(Math.abs(x) > SN_W - 0.5 || Math.abs(z) > SN_L - 0.6) return false;
+  for(const F of SN_FORT) if(Math.hypot(x - F.x, z - F.z) < SN_FR + 0.5) return false;
+  const Q = {x, z}; snCollide(Q, 0.45); return Math.abs(Q.x - x) < 1e-6 && Math.abs(Q.z - z) < 1e-6; }
+// tốc biến: lướt theo hướng đi, gặp vật cản hay mép sân thì dừng ngay trước đó (không xuyên qua)
+function snBlink(){ if(snBusy()) return; const now = performance.now();
+  if(snFrozenMe()){ sfx('bad'); return; } if(now < SN.blT){ sfx('bad'); return; }
+  const P = player.position, D = snDir(); let go = 0;
+  for(let s = 0.15; s <= SN_BLINK.d + 1e-6; s += 0.15){ if(!snFree(P.x + D.x*s, P.z + D.z*s)) break; go = s; }
+  if(go < 0.6){ sfx('bad'); toast('🧱 Vướng vật cản ngay trước mặt', 1200); return; }
+  const x0 = P.x, z0 = P.z; for(let i = 0; i <= 4; i++){ const k = i/4; snPuff(x0 + D.x*go*k, z0 + D.z*go*k); }
+  P.x += D.x*go; P.z += D.z*go; player.rotation.y = Math.atan2(D.x, D.z); SN.blT = now + SN_BLINK.cd; SN.lastSend = 0;
+  sfx('swing'); flashScreen('#e8f8ff', 0.25); snSkUi(true); }
+// chạy nhanh
+function snSprint(){ if(snBusy()) return; const now = performance.now();
+  if(snFrozenMe() || now < SN.spT){ sfx('bad'); return; }
+  SN.spEnd = now + SN_RUN.t; SN.spT = now + SN_RUN.cd; sfx('heal'); snSkUi(true); }
+const snSpd = ()=> SN.on && performance.now() < SN.spEnd ? SN_RUN.k : 1;
+// nút kỹ năng: vòng tối che phần thời gian còn phải chờ, số giây ở giữa
+function snSkUi(force){ const now = performance.now(), fr = snFrozenMe();
+  for(const [id, at, cd, on] of [['snBl', SN.blT, SN_BLINK.cd, false], ['snSp', SN.spT, SN_RUN.cd, now < SN.spEnd]]){ const b = $(id); if(!b) continue;
+    const left = Math.max(0, (at || 0) - now), p = Math.round(left/cd*100), n = left > 0 && !on ? String(Math.ceil(left/1000)) : '', sig = p + n + on + fr;
+    if(!force && b._sig === sig) continue; b._sig = sig;
+    b.querySelector('.cd').style.background = left > 0 && !on ? `conic-gradient(rgba(0,0,0,.58) ${p}%, transparent 0)` : 'none';
+    b.querySelector('.n').textContent = n; b.style.borderColor = on ? '#ffd23a' : '#fff'; b.style.boxShadow = on ? '0 0 14px #ffd23a' : '0 4px 12px rgba(0,0,0,.35)'; b.style.opacity = fr ? 0.5 : 1; } }
+
 /* ---------- mỗi khung hình ---------- */
 function snUpdate(dt, t){
   if(SN.gate && !SN.on) snDoorAnim(dt, t);
@@ -4082,7 +4132,8 @@ function snUpdate(dt, t){
   P.x = Math.max(-SN_W + 0.5, Math.min(SN_W - 0.5, P.x)); P.z = Math.max(-SN_L + 0.6, Math.min(SN_L - 0.6, P.z));
   const push = (x, z, r)=>{ const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz); if(d < r){ const k = d > 1e-3 ? r/d : 1; P.x = x + (d > 1e-3 ? dx : 0.01)*k; P.z = z + (d > 1e-3 ? dz : r)*(d > 1e-3 ? k : 1); } };
   SN_FORT.forEach(F=> push(F.x, F.z, SN_FR + 0.5)); snCollide(P, 0.45); P.y = 0;
-  snSantaAnim(dt, t); if(SN.flags) snFlags(t); snAimUpd();
+  snSantaAnim(dt, t); if(SN.flags) snFlags(t); snAimUpd(); snSkUi();
+  const run = snSpd() > 1; if(hero.boost) hero.boost(run ? 1.35 : 1); if(run && moveAmt > 0.3){ SN.dustT = (SN.dustT || 0) - dt; if(SN.dustT <= 0){ SN.dustT = 0.09; snPuff(P.x - Math.sin(player.rotation.y)*0.5, P.z - Math.cos(player.rotation.y)*0.5); } }
   if(SN.ice) SN.ice.visible = snFrozenMe();
   // các bạn: gần nhất vẽ nhân vật, còn lại vẽ hình nhỏ màu đội
   const L = Object.entries(SN.P).filter(([u])=> SN.I[u] && (SN.I[u].tm === 0 || SN.I[u].tm === 1)).map(([u, v])=> [u, v, Math.hypot(v.x - P.x, v.z - P.z)]).sort((a, b)=> a[2] - b[2]), full = new Set(L.slice(0, Math.max(3, peerMax())).map(x=> x[0]));
@@ -4132,16 +4183,23 @@ function snWell(last){ const g = grade, L = [['NB', 'Dễ', 'Một câu nhận b
 
 /* ---------- bảng trên màn hình ---------- */
 function snHud(on){ let el = $('snHud');
-  if(on === false){ if(el) el.remove(); const b = $('snThrowB'); if(b) b.remove(); document.body.classList.remove('snOn'); return; }
+  if(on === false){ if(el) el.remove(); const b = $('snPad'); if(b) b.remove(); document.body.classList.remove('snOn'); return; }
   if(!el){ el = document.createElement('div'); el.id = 'snHud'; document.body.classList.add('snOn');   // trong sân: ẩn dòng tên vùng (khỏi chồng lên bảng)
     // bảng gọn một dòng sát mép trên, nền mờ, chỉ các nút bấm được (bấm xuyên qua phần chữ); ▾ mở thêm chi tiết, máy nhớ lựa chọn
     el.style.cssText = 'position:fixed;top:calc(6px + env(safe-area-inset-top));left:0;right:0;margin:0 auto;width:fit-content;z-index:30;background:rgba(14,22,44,.5);color:#fff;border-radius:12px;padding:3px 8px;font:600 12px/1.4 system-ui,sans-serif;text-align:center;max-width:94vw;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.5)';
     document.body.appendChild(el);
-    const b = document.createElement('button'); b.id = 'snThrowB'; b.textContent = '❄️'; b.title = 'Bấm: tự nhắm và ném. Giữ rồi kéo: ngắm chỗ ném (phím F / dấu cách)'; b.style.cssText = 'position:fixed;right:18px;bottom:' + (mobile ? 168 : 120) + 'px;z-index:30;width:76px;height:76px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 30%,#ffffff,#b8e6ff 60%,#5fb0e8);font-size:32px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer';
+    const b = document.createElement('button'); b.id = 'snThrowB'; b.textContent = '❄️'; b.title = 'Bấm: tự nhắm và ném. Giữ rồi kéo: ngắm chỗ ném (phím F / dấu cách)'; b.style.cssText = 'position:absolute;left:0;top:0;width:76px;height:76px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 30%,#ffffff,#b8e6ff 60%,#5fb0e8);font-size:32px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer';
     b.style.touchAction = 'none'; b.addEventListener('contextmenu', e=> e.preventDefault());
     b.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); try{ b.setPointerCapture(e.pointerId); }catch(er){} snAimStart('btn', e); });
     b.addEventListener('pointermove', e=> snAimMove(e)); b.addEventListener('pointerup', e=>{ e.preventDefault(); snAimEnd('btn'); }); b.addEventListener('pointercancel', ()=> snAimEnd('btn', true));
-    document.body.appendChild(b); }
+    // cụm nút gọn ở góc phải: ❄️ ném ở giữa, ⚡ tốc biến bên trái, 💨 chạy nhanh chéo phía trên (máy tính: phím Q, Shift)
+    const pad = document.createElement('div'); pad.id = 'snPad'; pad.style.cssText = 'position:fixed;right:18px;bottom:calc(' + (mobile ? 168 : 120) + 'px + env(safe-area-inset-bottom));z-index:30;width:76px;height:76px';
+    const sk = (id, ic, key, tip, dx, dy, fn)=>{ const k = document.createElement('button'); k.id = id; k.title = tip;
+      k.style.cssText = `position:absolute;left:${38 + dx - 26}px;top:${38 - dy - 26}px;width:52px;height:52px;border-radius:50%;border:2px solid #fff;background:radial-gradient(circle at 35% 30%,rgba(120,170,230,.95),rgba(30,60,120,.92));color:#fff;font-size:24px;line-height:1;padding:0;cursor:pointer;overflow:hidden;touch-action:none;box-shadow:0 4px 12px rgba(0,0,0,.35)`;
+      k.innerHTML = `<span style="position:relative;z-index:1">${ic}</span><div class="cd" style="position:absolute;inset:0;border-radius:50%;pointer-events:none"></div><div class="n" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 18px system-ui,sans-serif;z-index:2;text-shadow:0 1px 3px #000;pointer-events:none"></div>${mobile ? '' : `<div style="position:absolute;right:5px;bottom:2px;font:700 9px system-ui,sans-serif;opacity:.85;z-index:2;pointer-events:none">${key}</div>`}`;
+      k.addEventListener('contextmenu', e=> e.preventDefault()); k.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); fn(); }); return k; };
+    pad.append(b, sk('snBl', '⚡', 'Q', 'Tốc biến: lướt nhanh tới trước, gặp vật cản thì dừng (phím Q)', -76, 0, snBlink), sk('snSp', '💨', '⇧', 'Chạy nhanh trong 3 giây (phím Shift)', -54, 54, snSprint));
+    document.body.appendChild(pad); }
   if(!SN.on) return; const ph = snPhase(), F = [snFort(0), snFort(1)], pts = [snPts(0), snPts(1)], me = SN_TEAM[SN.tm];
   let mo = false; try{ mo = localStorage.getItem('mbp_game_snhud') === '1'; }catch(e){}
   const clock = snTst() ? (SN.end ? 'hết ván thử' : SN.win && SN.win.man ? `thử · ⏱ ${mmss(snLeft('e'))}` : 'sân thử') : SN.end ? 'hết ván' : ph === 'lobby' ? `bắt đầu sau ${mmss(snLeft('s'))}` : ph === 'play' ? `⏱ ${mmss(snLeft('e'))}` : 'hết giờ';
@@ -4198,8 +4256,8 @@ function loop(t){
   else if(!inQuiz && !cine && !LAB.sight && !VIEW.on && !snFrozenMe()){
     let mx = 0, mz = 0; if(keys['w'] || keys['arrowup']) mz += 1; if(keys['s'] || keys['arrowdown']) mz -= 1; if(keys['a'] || keys['arrowleft']) mx += 1; if(keys['d'] || keys['arrowright']) mx -= 1;
     mx -= joyV.x; mz -= joyV.y;
-    const L = Math.hypot(mx, mz), wet = player.position.y < W.wl - 0.2, act = hero.action, slow = act && /attack|skill|victory|revive/.test(act) ? 0.25 : 1; moveAmt = L > 0.05 ? Math.min(1, L) : 0;
-    if(L > 0.05){ const sp = 9*(wet ? 0.6 : 1)*slow*Math.min(1, L)*dt, sx = Math.sin(yaw), cz = Math.cos(yaw); const vx = (mx*cz + mz*sx)/Math.max(1, L), vz = (-mx*sx + mz*cz)/Math.max(1, L);
+    const L = Math.hypot(mx, mz), wet = player.position.y < W.wl - 0.2, act = hero.action, slow = act && /attack|skill|victory|revive/.test(act) ? 0.25 : act && /toss/.test(act) ? 0.55 : 1; moveAmt = L > 0.05 ? Math.min(1, L) : 0;
+    if(L > 0.05){ const sp = 9*(wet ? 0.6 : 1)*slow*snSpd()*Math.min(1, L)*dt, sx = Math.sin(yaw), cz = Math.cos(yaw); const vx = (mx*cz + mz*sx)/Math.max(1, L), vz = (-mx*sx + mz*cz)/Math.max(1, L);
       const ox = player.position.x, oz = player.position.z;
       player.position.x = Math.max(-PLAY, Math.min(PLAY, player.position.x + vx*sp)); player.position.z = Math.max(-PLAY, Math.min(PLAY, player.position.z + vz*sp));
       moveAcc += Math.hypot(player.position.x - ox, player.position.z - oz);

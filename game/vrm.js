@@ -146,7 +146,8 @@ function buildTemplate(THREE, rig, gltf, opts = {}){
     const Kp = procKit(THREE, root, HB, clips.idle);
     if(opts.dungYen !== 'kaykit'){ clips.idleK = clips.idle; clips.idle = thinkPose(Kp); }
     if(opts.dungYen !== 'kaykit') Object.assign(clips, idlePoses(Kp));
-    if(opts.diChay !== 'kaykit'){ clips.walk = locoClip(Kp, 'walk'); clips.run = locoClip(Kp, 'run'); clips.victory = victoryClip(Kp); } }
+    if(opts.diChay !== 'kaykit'){ clips.walk = locoClip(Kp, 'walk'); clips.run = locoClip(Kp, 'run'); clips.victory = victoryClip(Kp); }
+    Object.assign(clips, tossClips(Kp)); }
 
   root.updateMatrixWorld(true);
   const BODY = bodyShape(THREE, root, HB);   // hình khối thân để tay khỏi chui qua người
@@ -471,6 +472,47 @@ function idlePoses(K){ const {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0)
       K.curl(s, 15 + 40*raise, 20); } });
   return out; }
 
+// ---- ném cầu tuyết: ném vai (toss1), ném ngang (toss2), ngồi lấy đà bật nhảy ném mạnh (toss3) ----
+// cổ tay phải đi qua các mốc (tính từ vai), thân xoay lấy đà rồi xoay ngược khi ném, trọng tâm dồn từ chân phải sang chân trái
+function tossClips(K){ const {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), D2R = Math.PI/180, out = {};
+  const key = (t, L)=>{ if(t <= L[0][0]) return L[0][1]; for(let i = 1; i < L.length; i++) if(t <= L[i][0]){ const [a, va] = L[i - 1], [b, vb] = L[i], u = sm((t - a)/(b - a)); return typeof va === 'number' ? va + (vb - va)*u : va.clone().lerp(vb, u); } return L[L.length - 1][1]; };
+  const P = (x, y, z)=> V(x*sc, y*sc, z*sc);
+  const fd = yaw=> V(0, K.toe.y, K.toe.z).normalize().applyAxisAngle(Y, yaw*D2R), fu = yaw=> V(0, 1, 0).applyAxisAngle(Y, yaw*D2R);
+  const make = (name, D, o)=> K.bake(name, D, Math.round(D*30), t=>{
+    const w = key(t, o.w), tw = key(t, o.tw)*D2R, lean = key(t, o.lean)*D2R, dy = key(t, o.dy), lift = o.lift ? key(t, o.lift) : 0;
+    // hông, chân (chân trái bước lên trước, chân phải lùi sau; bật nhảy thì nhấc cả hai bàn chân)
+    K.moveHips(wp(HB.hips).add(V(0.03*w*sc, (dy + lift)*sc, 0.02*w*sc))); K.turn(HB.hips, Z, 3*w*D2R); K.turn(HB.hips, Y, tw*0.3);
+    K.leg('left', V(0.1*sc, K.ankleY + lift*0.75*sc, 0.12*sc), wp(HB.leftUpperLeg).add(V(0.03*sc, -0.5*sc, 0.45*sc)), fd(10), fu(10));
+    K.leg('right', V(-0.1*sc, K.ankleY + lift*0.9*sc, -0.1*sc), wp(HB.rightUpperLeg).add(V(-0.03*sc, -0.5*sc, 0.45*sc)), fd(-25), fu(-25));
+    // thân: xoay lấy đà, ngả theo cú ném; đầu giữ nhìn về phía trước
+    K.turn(HB.spine, Y, tw*0.35); K.turn(HB.chest, Y, tw*0.35); K.turn(HB.spine, X, lean*0.6); K.turn(HB.chest, X, lean*0.4); K.turn(HB.spine, Z, -2*w*D2R);
+    K.turn(HB.head, Y, -tw*0.85); K.turn(HB.head, X, -lean*0.5);
+    // tay phải cầm cầu, tay trái chỉ hướng ném rồi kéo về hông
+    for(const [s, sx, Wk, Hk] of [['right', -1, o.wr, o.hr], ['left', 1, o.wl, o.hl]]){ const S = wp(HB[s + 'UpperArm']);
+      armTo(K, s, S.clone().add(key(t, Wk)), S.clone().add(key(t, Hk)), V(-sx, 0, 0.3), V(-sx, 0, 0.5), null, V(0, 0, 1)); }
+    K.curl('right', 75, 50); K.curl('left', 25, 15); });
+  const dnR = P(-0.06, -0.55, 0.05), dnL = P(0.06, -0.55, 0.05), hdR = P(-0.3, -0.3, 0), hdL = P(0.3, -0.3, 0);
+  out.toss1 = make('toss1', 0.56, {w:[[0, 0], [0.15, -0.9], [0.24, 0.9], [0.56, 0]], tw:[[0, 0], [0.15, -38], [0.24, 30], [0.36, 34], [0.56, 0]],
+    lean:[[0, 0], [0.15, -6], [0.24, 14], [0.36, 12], [0.56, 0]], dy:[[0, 0], [0.15, -0.02], [0.24, -0.045], [0.56, 0]],
+    wr:[[0, dnR], [0.15, P(-0.1, 0.2, -0.2)], [0.24, P(-0.02, 0.15, 0.5)], [0.34, P(0.18, -0.35, 0.35)], [0.56, dnR]],
+    hr:[[0, hdR], [0.15, P(-0.36, 0.02, -0.05)], [0.24, P(-0.25, 0.1, 0.2)], [0.34, P(-0.1, -0.25, 0.3)], [0.56, hdR]],
+    wl:[[0, dnL], [0.15, P(0.06, 0.02, 0.5)], [0.26, P(0.16, -0.35, -0.04)], [0.56, dnL]],
+    hl:[[0, hdL], [0.15, P(0.3, -0.12, 0.12)], [0.26, P(0.3, -0.3, -0.1)], [0.56, hdL]]});
+  out.toss2 = make('toss2', 0.5, {w:[[0, 0], [0.13, -0.7], [0.21, 0.8], [0.5, 0]], tw:[[0, 0], [0.13, -45], [0.21, 35], [0.32, 40], [0.5, 0]],
+    lean:[[0, 0], [0.13, 4], [0.21, 10], [0.5, 0]], dy:[[0, 0], [0.13, -0.05], [0.3, -0.05], [0.5, 0]],
+    wr:[[0, dnR], [0.13, P(-0.5, -0.12, -0.22)], [0.21, P(-0.1, -0.05, 0.55)], [0.3, P(0.33, -0.15, 0.3)], [0.5, dnR]],
+    hr:[[0, hdR], [0.13, P(-0.26, -0.3, -0.12)], [0.21, P(-0.22, -0.3, 0.25)], [0.3, P(0, -0.3, 0.3)], [0.5, hdR]],
+    wl:[[0, dnL], [0.13, P(0.25, -0.05, 0.42)], [0.22, P(0.2, -0.38, -0.05)], [0.5, dnL]],
+    hl:[[0, hdL], [0.13, P(0.32, -0.2, 0.1)], [0.22, P(0.3, -0.3, -0.1)], [0.5, hdL]]});
+  out.toss3 = make('toss3', 0.8, {w:[[0, 0], [0.3, -0.4], [0.4, 0.6], [0.8, 0]], tw:[[0, 0], [0.18, -20], [0.32, -45], [0.4, 35], [0.5, 38], [0.8, 0]],
+    lean:[[0, 0], [0.16, 12], [0.3, -12], [0.4, 18], [0.58, 10], [0.8, 0]], dy:[[0, 0], [0.16, -0.1], [0.22, -0.02], [0.5, -0.02], [0.58, -0.09], [0.8, 0]],
+    lift:[[0, 0], [0.18, 0], [0.3, 0.16], [0.42, 0.14], [0.52, 0], [0.8, 0]],
+    wr:[[0, dnR], [0.16, P(-0.1, -0.5, 0.15)], [0.32, P(-0.12, 0.28, -0.22)], [0.4, P(-0.02, 0.2, 0.55)], [0.52, P(0.18, -0.35, 0.35)], [0.8, dnR]],
+    hr:[[0, hdR], [0.16, P(-0.3, -0.3, 0.1)], [0.32, P(-0.36, 0.05, -0.05)], [0.4, P(-0.25, 0.12, 0.2)], [0.52, P(-0.1, -0.25, 0.3)], [0.8, hdR]],
+    wl:[[0, dnL], [0.16, P(0.1, -0.5, 0.15)], [0.32, P(0.1, 0.2, 0.45)], [0.42, P(0.18, -0.35, -0.05)], [0.8, dnL]],
+    hl:[[0, hdL], [0.16, P(0.3, -0.3, 0.1)], [0.32, P(0.32, -0.05, 0.15)], [0.42, P(0.3, -0.3, -0.1)], [0.8, hdL]]});
+  return out; }
+
 // ---- ăn mừng: nhún, bật nhảy giơ hai tay chữ V, đáp xuống rồi giơ tay mừng ----
 function victoryClip(K){ const {V, wp, HB, sc} = K, X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), D2R = Math.PI/180;
   return K.bake('victory', 1.7, 51, (t, u)=>{
@@ -603,7 +645,9 @@ export function createGirlVRM(THREE, T, opts = {}){
   const EVT = {attack1:[{t:0.43, ev:'hit', d:{combo:1, dmgScale:1}}], attack2:[{t:0.25, ev:'hit', d:{combo:2, dmgScale:1.15}}], attack3:[{t:0.6, ev:'hit', d:{combo:3, dmgScale:1.6}}], skill:[{t:0.5, ev:'impact', d:{}}]};
   const CB = {hit:[], impact:[], end:[]};
   let speed = 0, speedS = 0, cur = null, curW = 0, prev = null, prevW = 0, fired = new Set(), dead = false, thinking = false, queued = false, lastAtkEnd = -9, clock = 0;
-  const FADE_IN = {attack1:0.06, attack2:0.05, attack3:0.06, skill:0.08, hurt:0.05, die:0.15, revive:0.1, victory:0.12};
+  const FADE_IN = {attack1:0.06, attack2:0.05, attack3:0.06, skill:0.08, hurt:0.05, die:0.15, revive:0.1, victory:0.12, toss1:0.05, toss2:0.05, toss3:0.06};
+  const REL = {toss1:0.22, toss2:0.19, toss3:0.38};   // lúc cầu rời tay (giây)
+  let boost = 1;   // chạy nhanh: tăng nhịp chân
   function play(name){
     if(cur && cur !== name){ prev = cur; prevW = curW; }
     cur = name; curW = cur === prev ? curW : 0; fired = new Set(); const a = A[name]; a.reset(); a.timeScale = TS[name] || 1; a.paused = false; a.play(); }
@@ -674,6 +718,9 @@ export function createGirlVRM(THREE, T, opts = {}){
         queued = true; return 0; }
       const n = clock - lastAtkEnd < 0.35 && api._lastCombo && api._lastCombo < 3 ? api._lastCombo + 1 : 1; play('attack' + n); return n; },
     skill(){ if(dead || cur === 'skill' || cur === 'revive') return false; play('skill'); return true; },
+    // ném cầu tuyết: n = 1 ném vai, 2 ném ngang, 3 bật nhảy ném mạnh; trả về số giây tới lúc cầu rời tay
+    toss(n){ const k = 'toss' + n; if(dead || !A[k] || cur === 'skill' || cur === 'revive' || cur === 'victory') return 0; play(k); return REL[k]; },
+    boost(k){ boost = k > 0 ? k : 1; },
     hurt(){ if(dead) return; api.emote('pain', 0.5); if(busy()) return; play('hurt'); },
     die(){ if(dead) return; dead = true; emoteT = 0; play('die'); },
     revive(){ if(!dead) return; dead = false; api.emote('happy', 1.2); play('revive'); },
@@ -707,7 +754,7 @@ export function createGirlVRM(THREE, T, opts = {}){
       let iws = 0; for(const k of POOL){ iw[k] += ((k === ip && !via ? 1 : 0) - iw[k])*Math.min(1, dt*(IK ? 3.2 : 2.2)); iws += iw[k]; }
       const nW = IK ? Math.max(0, 1 - iws) : 0, nrm = IK ? 1 : iws;
       for(const k of POOL) A[k].setEffectiveWeight(base*(1 - mv)*(1 - holdS)*iw[k]/nrm); if(IK) A[IK].setEffectiveWeight(base*(1 - mv)*(holdS + (1 - holdS)*nW)); A.walk.setEffectiveWeight(base*mv*(1 - rn)); A.run.setEffectiveWeight(base*mv*rn);
-      A.run.timeScale = 0.85 + speedS*0.35; A.walk.timeScale = 0.9 + speedS*0.8;
+      A.run.timeScale = (0.85 + speedS*0.35)*boost; A.walk.timeScale = 0.9 + speedS*0.8;
       if(cur) A[cur].setEffectiveWeight(curW); if(prev) A[prev].setEffectiveWeight(prevW);
       Object.keys(A).forEach(k=>{ if(k !== cur && k !== prev && ![...POOL, IK, 'run', 'walk'].includes(k)) A[k].setEffectiveWeight(0); });
       if(wpnHold || (cur && /^(attack|skill)/.test(cur))) wpnLeft = 0.45; else wpnLeft = Math.max(0, wpnLeft - dt);
