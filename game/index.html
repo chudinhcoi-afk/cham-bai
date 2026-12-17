@@ -267,6 +267,7 @@ body.lowq #paper,body.playing #paper{display:none}
 body.farm #hud .pbar, body.farm #act, body.farm #lbWpn{display:none!important}
 #fmHud{display:flex;gap:10px;font-size:13px;margin-top:3px}#fmHud span{background:rgba(0,0,0,.25);padding:1px 8px;border-radius:10px}
 body.snOn #zone{display:none}
+@media(max-width:350px){#snPad{transform:scale(.9)}}
 body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, body.scenic #act, body.scenic #zone, body.scenic #tip, body.scenic #labBar, body.scenic #peerBox{display:none!important}
 #viewBar{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;z-index:20}
 .fmTabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.fmTabs .ibtn.on{border-color:var(--gold);background:rgba(242,193,78,.22)}
@@ -6084,12 +6085,12 @@ function snHud(on){ let el = $('snHud');
     b.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); try{ b.setPointerCapture(e.pointerId); }catch(er){} snAimStart('btn', e); });
     b.addEventListener('pointermove', e=> snAimMove(e)); b.addEventListener('pointerup', e=>{ e.preventDefault(); snAimEnd('btn'); }); b.addEventListener('pointercancel', ()=> snAimEnd('btn', true));
     // cụm nút gọn ở góc phải: ❄️ ném ở giữa, ⚡ tốc biến bên trái, 💨 chạy nhanh chéo phía trên (máy tính: phím Q, Shift)
-    const pad = document.createElement('div'); pad.id = 'snPad'; pad.style.cssText = 'position:fixed;right:18px;bottom:calc(' + (mobile ? 168 : 120) + 'px + env(safe-area-inset-bottom));z-index:30;width:76px;height:76px';
+    const pad = document.createElement('div'); pad.id = 'snPad'; pad.style.cssText = 'position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));z-index:30;width:76px;height:76px;transform-origin:bottom right';
     const sk = (id, ic, key, tip, dx, dy, fn)=>{ const k = document.createElement('button'); k.id = id; k.title = tip; k.setAttribute('aria-label',tip);
       k.style.cssText = `position:absolute;left:${38 + dx - 26}px;top:${38 - dy - 26}px;width:52px;height:52px;border-radius:50%;border:2px solid #fff;background:radial-gradient(circle at 35% 30%,rgba(120,170,230,.95),rgba(30,60,120,.92));color:#fff;font-size:24px;line-height:1;padding:0;cursor:pointer;overflow:hidden;touch-action:none;box-shadow:0 4px 12px rgba(0,0,0,.35)`;
       k.innerHTML = `<span style="position:relative;z-index:1">${ic}</span><div class="cd" style="position:absolute;inset:0;border-radius:50%;pointer-events:none"></div><div class="n" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 18px system-ui,sans-serif;z-index:2;text-shadow:0 1px 3px #000;pointer-events:none"></div>${mobile ? '' : `<div style="position:absolute;right:5px;bottom:2px;font:700 9px system-ui,sans-serif;opacity:.85;z-index:2;pointer-events:none">${key}</div>`}`;
       k.addEventListener('contextmenu', e=> e.preventDefault()); k.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); fn(); }); return k; };
-    const lk = document.createElement('div'); lk.id = 'snLk'; lk.style.cssText = 'position:absolute;left:-30px;right:-30px;top:80px;text-align:center;font:700 12px system-ui,sans-serif;color:#ffe9a0;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    const lk = document.createElement('div'); lk.id = 'snLk'; lk.style.cssText = 'position:absolute;left:-98px;right:0;top:80px;text-align:right;font:700 12px/16px system-ui,sans-serif;color:#ffe9a0;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
     pad.append(b, lk, sk('snHd','🌨️','C','Ẩn dưới tuyết 8 giây (C). Đứng yên và giữ khoảng cách hơn 3 m. Ném sẽ hiện hình.',-110,52,snHide), sk('snBl', '⚡', 'Q', 'Tốc biến: lướt nhanh tới trước, gặp vật cản thì dừng (phím Q)', -76, 0, snBlink), sk('snSp', '💨', '⇧', 'Chạy nhanh trong 3 giây (phím Shift)', -54, 54, snSprint), sk('snNx', '🎯', 'R', 'Đổi mục tiêu: khoá bạn đội kia tiếp theo trong tầm ném (phím R hoặc Tab). Chạm thẳng vào một bạn trên màn hình cũng khoá được bạn đó', 0, 76, snNextLock));
     document.body.appendChild(pad); }
   if(!SN.on) return; const ph = snPhase(), F = [snFort(0), snFort(1)], pts = [snPts(0), snPts(1)], me = SN_TEAM[SN.tm];
