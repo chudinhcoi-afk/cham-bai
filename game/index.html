@@ -2428,7 +2428,7 @@ function pickQuestion(M){
   if(M.kind === 'wb'){ const all = PACK[grade], open = new Set(zones.filter(z=> !z.lock).map(z=> z.ci)); M.seen = M.seen || new Set();
     let cand = all.map((q, i)=> [q, i]).filter(([q, i])=> open.has(q.c) && !q.bad && !M.seen.has(i)); if(!cand.length){ M.seen.clear(); cand = all.map((q, i)=> [q, i]).filter(([q])=> open.has(q.c) && !q.bad); }
     const [q, i] = cand[Math.floor(Math.random()*cand.length)]; M.seen.add(i); const Q = qMake(q); if(!Q){ q.bad = 1; return pickQuestion(M); } return Object.assign({}, Q, {rv:false}); }
-  const all = PACK[grade], pool = all.map((q, i)=> [q, i]).filter(([q])=> q.c === M.Z.ci && !q.bad);
+  const all = PACK[grade], pool = all.map((q, i)=> [q, i]).filter(([q])=> q.c === M.Z.ci && !q.bad && (!M.ks || M.ks.has(snQKey(grade, q))));
   const GSEQ = [['NB','TH'], ['TH'], ['TH','VD'], ['VD','TH'], ['VD','TH']];   // bài kiểm tra Hộ vệ: 1 NB · 2 TH · 2 VD
   const SEQ = M.kind === 'guard' || M.kind === 'redo' || M.kind === 'market';
   const want = SEQ ? GSEQ[M._qi || 0] : M.kind === 'well' || M.kind === 'snow' ? [M.want] : M.kind === 'boss' ? ['VD','TH'] : M.kind === 'elite' ? ['TH','VD'] : ['NB','TH'];
@@ -4276,6 +4276,7 @@ function snGateBack(){ if(!SN.gate) return; const p = SN.gate.G.position, x = p.
 function snEnter(){ const g = grade; SN.g = g;
   SN.cis = zones.filter(z=> !z.lock && z.ci != null && META[g][z.ci] && META[g][z.ci].n).map(z=> z.ci);
   if(!SN.cis.length) SN.cis = META[g].map((c, ci)=> c.n && !chLock(g, ci) ? ci : null).filter(x=> x != null);
+  snCdSet(g);
   SN.on = true; SN.end = null; SN.seen = {}; SN.fz = {}; SN.vel = {}; SN.q = []; SN.frz = 0; SN.fx = []; SN.blT = SN.spT = SN.spEnd = 0; SN.tn = 0; SN.lastSend = SN.lastPull = SN.kt = 0; SN.it = Date.now();
   sfx('lvl'); flashScreen('#e8f8ff', 0.7); fmClose(); target = null; inZone = null; peerStop(true); FM.it = []; FM.anim = [];
   buildArena(); const sp = snSpawn(); player.position.set(sp.x, 0, sp.z); player.rotation.y = SN.tm ? 0 : Math.PI; yaw = SN.tm ? Math.PI : 0;
@@ -4920,13 +4921,24 @@ function snMini(P){ const k = Math.hypot(...[0, 1].map(i=> P(1, 0)[i] - P(0, 0)[
   Object.entries(SN.P).forEach(([u, v])=>{ const I = SN.I[u]; if(!I) return; const [x, y] = P(v.x, v.z); mx.fillStyle = SN_TEAM[I.tm].css; mx.strokeStyle = '#08304a'; mx.lineWidth = 1.5; mx.beginPath(); mx.arc(x, y, 3.5, 0, 7); mx.fill(); mx.stroke(); }); }
 
 /* ---------- ông già Noel phát cầu tuyết ---------- */
-function snWell(last){ const g = grade, L = [['NB', 'Dễ', 'Một câu nhận biết'], ['TH', 'Vừa', 'Một câu thông hiểu'], ['VD', 'Khó', 'Một câu vận dụng']].filter(([m])=> m !== 'VD' || SN.cis.some(ci=> META[g][ci].nv)), full = SN.balls >= SN_MAX;
+/* ván thật thầy/cô mở bằng tay có chọn chuyên đề (MathBank V3.92 ghi game/lop/{mã}/sn.cd = {t: mã chuyên đề, k: [khoá dạng]}): giếng tuyết chỉ hỏi các dạng đó; chơi thử, ván 20:30 thì ngẫu nhiên */
+const snQKey = (g, q)=> q.g || g + '|' + q.c + '|' + q.k;
+function snCdSet(g){ SN.ks = null; SN.cdT = '';
+  const M = save.acct && save.acct.snm, cd = !SN.tst && SN.win && SN.win.man && SN.win.m === 'that' && M && M.cd;
+  const raw = cd && cd.k ? (Array.isArray(cd.k) ? cd.k : Object.values(cd.k)) : []; if(!raw.length) return;
+  const ks = new Set(raw.map(String)), cis = [...new Set((PACK[g] || []).filter(q=> !q.bad && ks.has(snQKey(g, q))).map(q=> q.c))];
+  if(!cis.length){ toast('❄️ Chuyên đề thầy/cô chọn chưa có câu trong game, giếng tuyết hỏi câu ngẫu nhiên các chương đã mở', 4600); return; }
+  SN.ks = ks; SN.cis = cis; SN.cdT = String(cd.t || ''); setTimeout(()=>{ if(SN.on && SN.ks) toast('📚 Câu hỏi ván này: chuyên đề ' + SN.cdT, 4200); }, 1200); }
+function snCis(m){ const g = grade;      // các chương có câu mức m để giếng tuyết hỏi
+  if(SN.ks) return [...new Set((PACK[g] || []).filter(q=> !q.bad && q.m === m && SN.ks.has(snQKey(g, q))).map(q=> q.c))];
+  return m === 'VD' ? SN.cis.filter(ci=> META[g][ci].nv) : SN.cis; }
+function snWell(last){ const g = grade, L0 = [['NB', 'Dễ', 'Một câu nhận biết'], ['TH', 'Vừa', 'Một câu thông hiểu'], ['VD', 'Khó', 'Một câu vận dụng']], L1 = L0.filter(([m])=> snCis(m).length), L = L1.length ? L1 : L0, full = SN.balls >= SN_MAX;
   fmOpen(fmHd('🎅 Ông già Noel', `Ho ho ho! Giải đúng một câu toán thì ông tặng cầu tuyết, câu càng khó càng nhiều cầu. Em đang có <b>${SN.balls}/${SN_MAX}</b> quả.`)
     + (last ? `<div class="res ${last.ok ? 'ok' : 'bad'}" style="margin-bottom:10px;padding:8px 12px;border-radius:12px;background:${last.ok ? 'rgba(60,207,122,.15)' : 'rgba(224,112,95,.15)'}">${last.ok ? `✅ Lần vừa rồi: <b>+${last.n} ❄️</b>` : '❌ Lần vừa rồi chưa được cầu tuyết'}</div>` : '')
     + (full ? '<p style="margin:0 0 8px;font-size:13px">Em đã mang đủ 10 quả — ném bớt rồi quay lại nhé.</p>' : '')
     + `<div class="fmList">${L.map(([m, n, q])=> fmRow('❄️', `${n} <span style="opacity:.7;font-weight:400">· +${SN_BALLS[m]} quả</span>`, q, fmB(`data-m="${m}"`, 'Nhận cầu', !full))).join('')}</div>`);
-  $('farmBox').querySelectorAll('[data-m]').forEach(b=> b.onclick = async ()=>{ const m = b.dataset.m, cis = m === 'VD' ? SN.cis.filter(ci=> META[g][ci].nv) : SN.cis; if(!cis.length) return; fmClose();
-    const ci = cis[Math.floor(Math.random()*cis.length)], n = SN_BALLS[m], M = {kind:'snow', name:'Ông già Noel', lvl:'', Z:{ci}, want:m, drop:n, type:'slime'};
+  $('farmBox').querySelectorAll('[data-m]').forEach(b=> b.onclick = async ()=>{ const m = b.dataset.m, c1 = snCis(m), cis = c1.length ? c1 : SN.cis; if(!cis.length) return; fmClose();
+    const ci = cis[Math.floor(Math.random()*cis.length)], n = SN_BALLS[m], M = {kind:'snow', name:'Ông già Noel', lvl:'', Z:{ci}, want:m, drop:n, type:'slime', ks:SN.ks};
     const qr = await fmQuiz(M, new THREE.Vector3(0, 0, 0)), ok = qr.ok && !qr.off; if(!SN.on) return;
     if(ok){ SN.balls = Math.min(SN_MAX, SN.balls + n); sfx('heal'); floatText(player.position, `+${n} ❄️`, '#d8f2ff', true); snHud(); }
     if(!running) return; setTimeout(()=>{ if(SN.on && !inQuiz && snNear() === SN.well) snWell({ok, n}); }, 350); }); }
