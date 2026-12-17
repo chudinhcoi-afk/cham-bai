@@ -378,8 +378,11 @@ import {loadVRM, createGirlVRM} from './vrm.js';
 const RIG = await loadRig(THREE).catch(e=>{ console.warn('hero3d: không tải được khung xương', e); return null; });
 // có file kit/girl.vrm (bé gái nặn bằng VRoid Studio) thì dùng bé gái đó, nhận chung 14 động tác (vrm.js); thêm ?vrm=0 vào địa chỉ để xem bản cũ
 const VRM = RIG && !/[?&]vrm=0\b/.test(location.search) ? await loadVRM(THREE, RIG).catch(e=>{ console.warn('vrm: không nạp được kit/girl.vrm', e); return null; }) : null;
+// bé trai: có file kit/boy.vrm (nặn bằng VRoid) thì dùng, chưa có thì giữ bé trai cũ; thông số ở kit/boy.json
+const VRM_B = RIG && !/[?&]vrm=0\b/.test(location.search) ? await loadVRM(THREE, RIG, new URL('./kit/boy.vrm', import.meta.url).href).catch(e=>{ console.warn('vrm: không nạp được kit/boy.vrm', e); return null; }) : null;
 const createHero = (T, o)=>{ if(FARM) o = Object.assign({sheathe:true}, o); const st = o.style || 'boy';
   if(st === 'girl' && VRM) return createGirlVRM(T, VRM, o);
+  if(st === 'boy' && VRM_B) return createGirlVRM(T, VRM_B, o);
   if(st === 'girl' && RIG) return createGirl3D(T, RIG, o);
   const h = create3DHero(T, o); return DRAWN_STYLES.includes(st) ? drawnHero(T, h, st) : h; };
 import {createBoss, BOSS_PALETTES} from './boss.js';

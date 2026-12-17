@@ -24,13 +24,13 @@ const EXP_NAME = {joy:'happy', sorrow:'sad', fun:'relaxed', blink_l:'blinkLeft',
 /* =====================================================================================
    NẠP FILE (một lần khi mở game) → "mẫu" dùng chung; mỗi nhân vật là một bản sao của mẫu
    ===================================================================================== */
-// src: đường dẫn (mặc định kit/girl.vrm) hoặc ArrayBuffer. Trả về null nếu chưa có file.
+// src: đường dẫn (mặc định kit/girl.vrm; bé trai kit/boy.vrm) hoặc ArrayBuffer. Trả về null nếu chưa có file. Thông số đọc ở file .json cùng tên (girl.json, boy.json).
 // opts.haTay: số độ hạ cánh tay (mặc định lấy ở kit/girl.json, không có thì HA_TAY)
 // opts.dungYen: 'chongCam' (mặc định: chống cằm và vài dáng đứng khác, đứng yên lâu thì đổi ngẫu nhiên) hoặc 'kaykit' (dáng đứng cũ); cũng đọc ở kit/girl.json
 // opts.diChay: 'moi' (mặc định: đi, chạy, ăn mừng tự làm cho dáng người mảnh) hoặc 'kaykit' (động tác cũ); cũng đọc ở kit/girl.json
 export async function loadVRM(THREE, rig, src = KIT + 'girl.vrm', opts = {}){
   let buf = src;
-  if(opts.haTay == null || opts.dungYen == null || opts.diChay == null){ try{ const r = await fetch(KIT + 'girl.json', {cache:'no-cache'}); if(r.ok){ const j = await r.json();
+  if(opts.haTay == null || opts.dungYen == null || opts.diChay == null){ try{ const r = await fetch(typeof src === 'string' ? src.replace(/\.vrm(\?.*)?$/, '.json') : KIT + 'girl.json', {cache:'no-cache'}); if(r.ok){ const j = await r.json();
     if(opts.haTay == null && typeof j.haTay === 'number') opts = {...opts, haTay:j.haTay};
     if(opts.dungYen == null && typeof j.dungYen === 'string') opts = {...opts, dungYen:j.dungYen};
     if(opts.diChay == null && typeof j.diChay === 'string') opts = {...opts, diChay:j.diChay}; } }catch(e){} }
