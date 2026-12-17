@@ -967,6 +967,7 @@ const skyMat = new THREE.ShaderMaterial({uniforms:{top:{value:new THREE.Color()}
 const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 let stars = null;
 
+const PEN_FRONT=18, PEN_SIDE=21;
 const SIZE = 420, HALF = 120, PLAY = 117;
 let W = WORLDS[6], FLAT = [], PATH = [];
 const baseH = (x, z)=>{ const f = W.fq, r = Math.hypot(x, z);
@@ -977,7 +978,7 @@ function height(x, z){ let h = baseH(x, z); for(const f of FLAT){ const d = Math
   // San nền trường, trại và chuồng, chuyển dần về địa hình tự nhiên.
   if(W._campusC && W._school){
     const {s,c}=W._school, u=Math.abs(x*s-z*c),v=x*c+z*s;
-    const gap=Math.min(Math.max(u-23,-39-v,v+6),Math.hypot(x,z)-13,Math.hypot(x*c+z*s-2.6,x*s-z*c-14.5)-5.2);
+    const gap=Math.min(Math.max(u-23,-39-v,v+6),Math.hypot(x,z)-13,Math.hypot(v-PEN_FRONT,x*s-z*c-PEN_SIDE)-6.5);
     const k=Math.max(0,Math.min(1,1-gap/4));
     h+=(FLAT[0].y-h)*k*k*(3-2*k);
   }
@@ -1688,51 +1689,152 @@ function openGK(){ sfx('click'); const K = W._gk, deg = K ? Math.round((K.el || 
     <p style="font-size:14.5px;line-height:1.55;margin:4px 0"><b>Đo khoảng cách tới điểm không đến được</b> (bên kia sông): đặt giác kế ở A và B cách nhau <i>c</i>, đo các góc <i>A</i>, <i>B</i> rồi dùng định lí sin: <b style="color:var(--gold)">AC = c·sin B / sin(A + B)</b>.</p>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="ibtn" id="gkLab">🔭 Vào phòng thực hành đo đạc</button><button class="ibtn" onclick="document.getElementById('keeper').classList.add('hidden')">Đã hiểu</button></div>`;
   $('keeper').classList.remove('hidden'); const gb = $('gkLab'); if(gb) gb.onclick = ()=>{ $('keeper').classList.add('hidden'); labEnter(); }; }
+// Thầy Định dùng chung ở bản đồ chính và phòng thực hành.
 function buildTeacher(){
-  const NAVY = 0x1f3157, NAVY2 = 0x15213d, SKIN = 0xf0c49c, SKIN2 = 0xe2ae86, HAIR = 0x1c130e, WHITE = 0xf7f6f2, TIE = 0xa81f2a, GOLD = 0xe2b850, DARK = 0x141414, SHOE = 0x2a1810;
-  const mk = (parts, t = 0.02)=>{ const m = new THREE.Mesh(merge(parts), toon({vertexColors:true, emissive:0x1e1a16})); outline(m, t, true); m.castShadow = tier.shadow; return m; };
-  const B = (x, y, z)=> new THREE.BoxGeometry(x, y, z);
-  const body = mk([
-    // áo vest dáng chữ V: vai rộng, eo gọn, vạt áo hơi loe
-    {g:Cy(0.3, 0.225, 0.62, 16), m:M4(0, 1.32, 0), c:NAVY}, {g:Cy(0.228, 0.25, 0.12, 16), m:M4(0, 0.98, 0), c:NAVY}, {g:B(0.66, 0.13, 0.3), m:M4(0, 1.6, 0), c:NAVY},
-    {g:Sp(0.085, 10, 8), m:M4(-0.33, 1.6, 0), c:NAVY}, {g:Sp(0.085, 10, 8), m:M4(0.33, 1.6, 0), c:NAVY},
-    {g:B(0.15, 0.3, 0.03), m:M4(0, 1.46, 0.27), c:WHITE}, {g:B(0.06, 0.32, 0.03), m:M4(0, 1.4, 0.288), c:TIE}, {g:B(0.08, 0.055, 0.04), m:M4(0, 1.585, 0.28), c:TIE},
-    {g:Co(0.042, 0.08, 4), m:M4(0, 1.225, 0.288, 1, 1, 0.4, Math.PI, Math.PI/4, 0), c:TIE}, {g:B(0.02, 0.012, 0.035), m:M4(0, 1.43, 0.3), c:GOLD},
-    {g:B(0.08, 0.34, 0.03), m:M4(-0.1, 1.46, 0.282, 1, 1, 1, 0, 0, -0.36), c:NAVY2}, {g:B(0.08, 0.34, 0.03), m:M4(0.1, 1.46, 0.282, 1, 1, 1, 0, 0, 0.36), c:NAVY2},
-    {g:Co(0.045, 0.06, 3), m:M4(0.18, 1.465, 0.28), c:WHITE}, {g:B(0.09, 0.012, 0.02), m:M4(0.18, 1.44, 0.282), c:NAVY2},
-    {g:Sp(0.022, 6, 4), m:M4(0, 1.2, 0.262), c:GOLD}, {g:Sp(0.022, 6, 4), m:M4(0, 1.1, 0.25), c:GOLD},
-    // cổ, cổ áo, đầu: hàm gọn, cằm rõ
-    {g:B(0.24, 0.06, 0.2), m:M4(0, 1.665, 0.02), c:WHITE}, {g:Cy(0.072, 0.082, 0.13, 10), m:M4(0, 1.71, 0), c:SKIN},
-    {g:Sp(0.18, 18, 14), m:M4(0, 1.92, 0, 0.95, 1.1, 1), c:SKIN}, {g:Sp(0.15, 14, 10), m:M4(0, 1.82, 0.03, 0.95, 0.72, 0.95), c:SKIN}, {g:Sp(0.055, 8, 6), m:M4(0, 1.755, 0.115, 1, 0.8, 0.9), c:SKIN},
-    {g:Sp(0.045, 8, 6), m:M4(-0.172, 1.9, 0, 0.6, 1, 0.9), c:SKIN2}, {g:Sp(0.045, 8, 6), m:M4(0.172, 1.9, 0, 0.6, 1, 0.9), c:SKIN2},
-    // tóc vuốt: phồng đỉnh, mái hất, gáy gọn
-    {g:Sp(0.195, 16, 12), m:M4(0, 1.985, -0.02, 1.02, 0.72, 1.04), c:HAIR}, {g:Sp(0.12, 12, 8), m:M4(0.035, 2.09, 0.06, 1.45, 0.62, 1.15), c:HAIR},
-    {g:B(0.22, 0.075, 0.09), m:M4(0.03, 2.085, 0.15, 1, 1, 1, 0.45, 0, 0.12), c:HAIR}, {g:Sp(0.17, 12, 8), m:M4(0, 1.9, -0.075, 1.02, 0.95, 0.75), c:HAIR},
-    {g:B(0.03, 0.09, 0.06), m:M4(-0.18, 1.925, 0.04), c:HAIR}, {g:B(0.03, 0.09, 0.06), m:M4(0.18, 1.925, 0.04), c:HAIR}], 0.018);
-  // nét mặt (mắt, mày, mũi, miệng, kính) không viền đen để khuôn mặt sáng sủa
-  const face = new THREE.Mesh(merge([
-    // mắt: lòng trắng, tròng nâu, đốm sáng
-    {g:Sp(0.032, 10, 8), m:M4(-0.066, 1.915, 0.163, 1.25, 0.8, 0.5), c:WHITE}, {g:Sp(0.032, 10, 8), m:M4(0.066, 1.915, 0.163, 1.25, 0.8, 0.5), c:WHITE},
-    {g:Sp(0.019, 8, 6), m:M4(-0.064, 1.914, 0.176), c:0x3a2414}, {g:Sp(0.019, 8, 6), m:M4(0.064, 1.914, 0.176), c:0x3a2414},
-    {g:Sp(0.006, 4, 3), m:M4(-0.058, 1.921, 0.192), c:0xffffff}, {g:Sp(0.006, 4, 3), m:M4(0.07, 1.921, 0.192), c:0xffffff},
-    {g:B(0.085, 0.022, 0.02), m:M4(-0.068, 1.968, 0.172, 1, 1, 1, 0, 0, 0.14), c:HAIR}, {g:B(0.085, 0.022, 0.02), m:M4(0.068, 1.968, 0.172, 1, 1, 1, 0, 0, -0.14), c:HAIR},
-    {g:Co(0.024, 0.075, 6), m:M4(0, 1.875, 0.18, 1, 1, 1, Math.PI/2 + 0.3, 0, 0), c:SKIN2},
-    {g:new THREE.TorusGeometry(0.036, 0.007, 4, 12, Math.PI), m:M4(0, 1.825, 0.168, 1, 1, 1, 0.15, 0, Math.PI), c:0x8a3a2a},
-    // kính nửa gọng mảnh
-    {g:B(0.092, 0.013, 0.012), m:M4(-0.068, 1.94, 0.192), c:DARK}, {g:B(0.092, 0.013, 0.012), m:M4(0.068, 1.94, 0.192), c:DARK},
-    {g:B(0.01, 0.045, 0.01), m:M4(-0.113, 1.92, 0.19), c:DARK}, {g:B(0.01, 0.045, 0.01), m:M4(0.113, 1.92, 0.19), c:DARK}, {g:B(0.01, 0.045, 0.01), m:M4(-0.022, 1.92, 0.192), c:DARK}, {g:B(0.01, 0.045, 0.01), m:M4(0.022, 1.92, 0.192), c:DARK},
-    {g:B(0.045, 0.01, 0.01), m:M4(0, 1.935, 0.195), c:DARK}, {g:B(0.01, 0.01, 0.19), m:M4(-0.122, 1.935, 0.1), c:DARK}, {g:B(0.01, 0.01, 0.19), m:M4(0.122, 1.935, 0.1), c:DARK}]), toon({vertexColors:true, emissive:0x1e1a16})); body.add(face);
-  const limb = (parts, x, y)=>{ const G = new THREE.Group(); G.position.set(x, y, 0); G.add(mk(parts, 0.016)); return G; };
-  const leg = x=> limb([{g:Cy(0.105, 0.085, 0.9, 10), m:M4(0, -0.45, 0), c:NAVY2}, {g:B(0.012, 0.8, 0.012), m:M4(0, -0.45, 0.1), c:0x24325a}, {g:B(0.16, 0.1, 0.33), m:M4(0, -0.94, 0.06), c:SHOE}, {g:B(0.14, 0.03, 0.12), m:M4(0, -0.88, 0.14), c:0x4a2c1a}], x, 1.0);
-  const arm = (x, extra)=> limb([{g:Cy(0.08, 0.066, 0.56, 10), m:M4(0, -0.28, 0), c:NAVY}, {g:Cy(0.069, 0.069, 0.045, 10), m:M4(0, -0.575, 0), c:WHITE}, {g:Sp(0.062, 10, 8), m:M4(0, -0.635, 0, 0.9, 1.1, 0.8), c:SKIN}, ...extra], x, 1.58);
-  const legL = leg(-0.125), legR = leg(0.125);
-  const armL = arm(-0.37, [{g:Cy(0.074, 0.074, 0.035, 12), m:M4(0, -0.535, 0), c:GOLD}, {g:B(0.05, 0.27, 0.21), m:M4(-0.02, -0.66, 0.1), c:0x1f4fa8}, {g:B(0.055, 0.04, 0.215), m:M4(-0.02, -0.6, 0.1), c:GOLD}, {g:B(0.045, 0.25, 0.012), m:M4(-0.005, -0.66, 0.205), c:WHITE}]);
-  const armR = arm(0.37, [{g:Cy(0.01, 0.01, 0.6, 5), m:M4(0, -0.63, 0.25, 1, 1, 1, Math.PI/2.4, 0, 0), c:0x6b4a2b}, {g:Sp(0.018, 6, 4), m:M4(0, -0.5, 0.54), c:0xffffff}]);
-  armL.rotation.set(-0.5, 0, 0.12); armR.rotation.set(-0.25, 0, -0.1);
-  const G = new THREE.Group(); G.add(body, legL, legR, armL, armR); G.scale.setScalar(1.45);
-  const aura = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.55, 40), new THREE.MeshBasicMaterial({color:0xffd23a, transparent:true, opacity:0.5, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending}));
-  aura.rotation.x = -Math.PI/2;
-  return {G, legL, legR, armL, armR, aura}; }
+  const G=new THREE.Group(),body=new THREE.Group(),head=new THREE.Group();
+  const navy=0x24456c,deep=0x162c49,lapel=0x355884,ink=0x231e29,hair=0x302530,
+    skin=0xffc696,ear=0xe99568,cream=0xfff9e9,gold=0xffc359,red=0xbd243b,shoe=0x472e31;
+  const mat=toon({vertexColors:true,emissive:0x090709});
+  let P=[],base=M4();
+  const V=(...a)=>new THREE.Vector3(...a);
+  const add=(g,c,m)=>P.push({g,c,m:base.clone().multiply(m)});
+  const ball=(c,x,y,z,w,h=w,d=w,rz=0,ry=0,n=10)=>add(Sp(1,n,Math.max(5,Math.ceil(n*.67))),c,M4(x,y,z,w,h,d,0,ry,rz));
+  const box=(c,x,y,z,w,h,d,rz=0)=>add(new THREE.BoxGeometry(w,h,d),c,M4(x,y,z,1,1,1,0,0,rz));
+  function rod(c,a,b,r,t=r,n=10){
+    const p=V(...a),q=V(...b),u=q.clone().sub(p),h=u.length();
+    add(Cy(t,r,h,n),c,new THREE.Matrix4().compose(p.lerp(q,.5),new THREE.Quaternion().setFromUnitVectors(V(0,1,0),u.normalize()),V(1,1,1)));
+  }
+  function line(c,a,r,n=9,loop=false){
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(a.map(p=>V(...p)),loop),n,r,5,loop),c,M4());
+  }
+  function finish(parent,width=.005){
+    const g=merge(P);P=[];base=M4();g.userData.keep=false;g.setAttribute('odir',g.attributes.normal);
+    const mesh=new THREE.Mesh(g,mat);parent.add(mesh);mesh.castShadow=!!tier.shadow;
+    if(width)outline(mesh,width,true);
+  }
+  function joint(parent,x,y,z=0){const p=new THREE.Group();parent.add(p);p.position.set(x,y,z);return p;}
+  G.add(body);body.add(head);head.position.y=1.846;
+  // Áo vest may theo dáng người, ve áo, sơ mi, cà vạt và khăn túi
+  const outlineCoat=[[0,.742],[.31,.742],[.325,.77],[.284,1.02],[.325,1.308],[.337,1.354],[.25,1.425],[.117,1.457],[0,1.457]];
+  add(new THREE.LatheGeometry(outlineCoat.map(v=>new THREE.Vector2(...v)),24),navy,M4(0,0,0,1,1,.71));
+  rod(skin,[0,1.365,0],[0,1.605,0],.119,.114);
+  ball(cream,0,1.396,.073,.172,.086,.13);
+  add(Co(.192,.389,4),cream,M4(0,1.231,.218,1,1,.086,Math.PI,0,0));
+  box(red,0,1.252,.246,.071,.26,.024);
+  box(0xf04c43,0,1.382,.254,.073,.073,.032,.785);
+  box(gold,0,1.218,.265,.081,.016,.016,.075);
+  for(const s of [-1,1]){
+    box(lapel,s*.113,1.216,.222,.087,.391,.033,s*.438);
+    box(deep,s*.187,1.347,.214,.105,.079,.03,s*.766);
+    box(cream,s*.077,1.389,.236,.094,.058,.026,-s*.481);
+    box(deep,s*.181,.903,.178,.153,.035,.024,s*.081);
+    ball(navy,s*.292,1.314,0,.117,.113,.141);
+  }
+  box(cream,.215,1.213,.188,.063,.059,.03,.492);
+  box(deep,.215,1.192,.2,.103,.022,.027);
+  for(const y of [.865,.982])ball(gold,0,y,.223,.021,.021,.011);
+  finish(body);
+  // Khuôn mặt, tóc rẽ ngôi và kính bo góc
+  ball(skin,0,-.012,.002,.38,.376,.354,0,0,28);
+  ball(skin,0,-.119,.053,.346,.261,.312,0,0,24);
+  ball(ink,0,.086,-.102,.4,.385,.324,0,0,24);
+  ball(hair,0,.251,-.008,.418,.251,.381,0,0,24);
+  for(const s of [-1,1]){
+    ball(skin,s*.371,-.064,0,.076,.101,.056,-s*.168);
+    ball(ear,s*.389,-.064,.043,.041,.058,.016);
+    ball(hair,s*.339,.118,.098,.073,.176,.136,s*.05);
+    ball(ink,s*.358,.025,.114,.029,.082,.058,-s*.119);
+  }
+  ball(hair,.065,.325,.179,.356,.161,.213,.23,0,20);
+  ball(hair,-.257,.259,.192,.154,.1,.137,.779,0,16);
+  ball(hair,.112,.271,.265,.28,.099,.104,.219,0,18);
+  ball(hair,.25,.231,.212,.17,.076,.084,-.697,0,16);
+  ball(hair,-.049,.438,.089,.246,.078,.152,-.256,0,16);
+  ball(0x523b38,.054,.396,.345,.134,.012,.011,.241);
+  ball(0x5c403c,.189,.43,.302,.047,.009,.009,.186);
+  finish(head,.004);
+  const eyes=joint(head,0,-.025);
+  for(const s of [-1,1]){
+    ball(cream,s*.159,0,.332,.067,.065,.022,0,s*.32,14);
+    ball(0x503226,s*.154,0,.35,.044,.057,.016,0,s*.2,14);
+    ball(ink,s*.154,.009,.359,.035,.041,.012,0,s*.2);
+    ball(0xffffff,s*.154-.013,.026,.372,.012);
+    ball(0xffda96,s*.154+.009,-.027,.367,.006);
+  }
+  finish(eyes,0);
+  for(const s of [-1,1]){
+    const f=(x,y,z)=>[s*x,y,z];
+    line(hair,[f(.076,.119,.338),f(.132,.143,.318),f(.21,.14,.274),f(.25,.118,.247)],.015);
+    ball(0xff987c,s*.248,-.144,.269,.06,.028,.013,0,s*.685,12);
+    const rim=[[.032,.031,.399],[.082,.068,.397],[.244,.061,.352],[.293,.027,.318],[.27,-.091,.338],[.176,-.124,.383],[.063,-.105,.396]].map(p=>f(...p));
+    line(ink,rim,.011,30,true);
+    line(ink,[f(.285,.024,.324),f(.353,.026,.212),f(.386,.013,.045),f(.382,-.017,-.037)],.011);
+    ball(gold,s*.29,.03,.327,.016);
+  }
+  line(ink,[[-.031,.008,.401],[0,.016,.407],[.031,.008,.401]],.01);
+  ball(0xf3a574,0,-.095,.364,.037,.031,.034);
+  line(0x722f2c,[[-.087,-.182,.348],[-.035,-.205,.349],[.018,-.208,.349],[.064,-.196,.348],[.09,-.174,.347]],.009);
+  finish(head,0);
+  // Khớp gối, gấu quần và giày da
+  function leg(s){
+    const hip=joint(G,s*.139,.82),knee=joint(hip,0,-.351);
+    rod(deep,[0,0,0],[0,-.37,0],.132,.108,12);ball(deep,0,-.345,0,.11,.106,.108);finish(hip);
+    rod(deep,[0,0,0],[0,-.35,0],.106,.096,12);
+    rod(0x203756,[0,-.311,0],[0,-.349,0],.099,.105,12);
+    ball(shoe,0,-.38,.05,.114,.086,.19,0,s*.089,14);
+    ball(0x251f2a,0,-.437,.048,.117,.032,.198,0,s*.089,14);
+    box(0x714635,0,-.337,.14,.146,.022,.063);finish(knee);return {hip,knee};
+  }
+  const L=leg(-1),R=leg(1);
+  function arm(s){
+    const a=joint(body,s*.336,1.315),e=joint(a,s*.05,-.286,.012);
+    rod(navy,[0,0,0],[s*.05,-.288,.012],.105,.089,12);
+    ball(navy,0,0,0,.107);ball(navy,s*.05,-.286,.012,.091);finish(a);
+    rod(navy,[0,0,0],[0,-.237,0],.092,.079,12);
+    rod(cream,[0,-.235,0],[0,-.278,0],.08,.075,12);
+    if(s<0)rod(gold,[0,-.21,0],[0,-.232,0],.084,.084);
+    ball(skin,0,-.335,.003,.075,.092,.071);
+    ball(skin,-s*.053,-.321,.039,.042,.055,.038);
+    if(s>0){
+      rod(0x8c4726,[0,-.344,-.165],[0,-.344,.527],.019,.009);
+      rod(gold,[0,-.344,.061],[0,-.344,.108],.021,.018);
+      ball(cream,0,-.344,.532,.021);
+    }else{
+      // Bìa sổ xanh có biểu tượng π bằng nét nổi
+      base=M4(.103,-.316,.041,1,1,1,1.184,-.257,-.137);
+      box(0xffe6b3,0,0,0,.264,.351,.074);
+      for(const z of [-.042,.042])box(0x14706a,0,0,z,.279,.377,.019);
+      box(0x104746,-.136,0,0,.027,.377,.101);
+      for(const y of [-.147,.147])box(gold,0,y,.055,.232,.009,.01);
+      line(gold,[[-.08,.037,.058],[-.05,.058,.058],[.076,.058,.058]],.011);
+      for(const k of [-1,1])line(gold,[[k*.038,.055,.058],[k*.038,-.012,.058],[k*.055,-.062,.058]],.011);
+      box(red,.081,-.192,.011,.033,.065,.016);
+    }
+    finish(e,.004);return {a,e};
+  }
+  const left=arm(-1),right=arm(1);
+  G.scale.setScalar(1.34);
+  const aura=new THREE.Mesh(new THREE.RingGeometry(1.1,1.55,40),new THREE.MeshBasicMaterial({color:0xffd23a,transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+  aura.rotation.x=-Math.PI/2;
+  const T={G,body,head,eyes,legL:L.hip,legR:R.hip,kneeL:L.knee,kneeR:R.knee,armL:left.a,armR:right.a,book:left.e,pointer:right.e,aura,step:0,greet:0};
+  poseTeacher(T,0,0,false,false);return T;
+}
+function poseTeacher(T,dt,now,moving,talk){
+  const ease=1-Math.exp(-10*dt),t=now*.001;
+  T.step+=((moving?1:0)-T.step)*ease;T.greet+=((talk?1:0)-T.greet)*ease;
+  const w=T.step,q=T.greet,phase=T.ph||0,b=Math.sin(phase),sway=w*b;
+  T.legL.rotation.x=-.447*sway;T.legR.rotation.x=.447*sway;
+  T.kneeL.rotation.x=.53*w*Math.max(0,Math.cos(phase));
+  T.kneeR.rotation.x=.53*w*Math.max(0,-Math.cos(phase));
+  T.body.position.y=.014*w*Math.cos(2*phase)+.006*Math.sin(t*2.1);
+  T.body.rotation.y=-sway*.071;
+  T.head.rotation.set(.031*Math.sin(t*2.4)+q*.046*Math.sin(t*4),.075*Math.sin(t*1.27)*(1-q),-.058*q);
+  T.eyes.scale.y=Math.min(1,.078+Math.abs((t+1.54)%3.58-1.79)*11);
+  T.armL.rotation.set(-.23+.081*sway,.12,-.028);
+  T.book.rotation.x=-1.002;
+  T.armR.rotation.set(-.08-.36*sway-.487*q,0,.099+.176*q);
+  T.pointer.rotation.x=-.223-q*(.62+.126*Math.sin(t*3.8));
+}
 function spawnWB(){ const open = zones.filter(z=> !z.lock); if(!open.length) return; const Z0 = open[Math.floor(Math.random()*open.length)];
   const T = buildTeacher(), sp = wbTarget(true).p, x = sp[0], z = sp[1]; T.G.position.set(x, height(x, z), z); world.add(T.G, T.aura);
   const lab = textSprite('👨‍🏫 Thầy Định', {screen:0.034, color:'#ffd76a'}); world.add(lab);
@@ -1774,9 +1876,7 @@ function updWB(dt, now){ const W0 = WBo; if(!W0) return; const P = W0.G.position
       const L = Math.hypot(ux, uz) || 1; ux /= L; uz /= L; const v = Math.min(d, 3.4*dt); P.x += ux*v; P.z += uz*v; W0.G.rotation.y = Math.atan2(ux, uz); moving = true;
       W0.stuck = (W0.stuck || 0) + dt; if(W0.stuck > 25){ W0.stuck = 0; W0.state = 'idle'; W0.t = 0; } } }
   if(W0.state !== 'walk') W0.stuck = 0;
-  P.y = height(P.x, P.z); W0.ph += dt*(moving ? 7 : 1.5); const sw = moving ? Math.sin(W0.ph)*0.55 : 0;
-  W0.legL.rotation.x = sw; W0.legR.rotation.x = -sw; W0.armL.rotation.x = -0.5 - sw*0.25; W0.armR.rotation.x = W0.state === 'talk' ? -1.1 + Math.sin(now*0.004)*0.15 : -0.25 + sw*0.5;
-  W0.G.children[0].position.y = moving ? Math.abs(Math.sin(W0.ph))*0.03 : Math.sin(now*0.002)*0.01;
+  P.y = height(P.x, P.z); W0.ph += dt*(moving ? 7 : 1.5); poseTeacher(W0,dt,now,moving,W0.state==='talk');
   W0.aura.position.set(P.x, P.y + 0.08, P.z); W0.aura.rotation.z += dt*0.8; W0.aura.material.opacity = 0.35 + 0.2*Math.sin(now*0.003);
   W0.lab.position.set(P.x, P.y + 3.55, P.z); W0.lab.visible = dp < 45; updDog(dt, now, W0); }
 // hộp thoại: luật chơi + bảng vinh danh 30 em
@@ -2892,8 +2992,8 @@ const fmVeg = ()=> FEED.reduce((t, k)=> t + fmN(fmGet().pr, k), 0);
 /* ---------- vị trí: nhà (trại) và khu vườn mỗi chương ---------- */
 const fmAt = (a, r)=> [Math.cos(a)*r, Math.sin(a)*r];
 function fmSpots(gA, zc){ const S = W._fm = {gA}, av = W._fmAv = [];
-  S.shop = fmAt(gA + Math.PI/2, 13.5); S.coop = fmAt(gA - Math.atan2(14.5,2.6), Math.hypot(14.5,2.6)); S.mill = fmAt(gA + 0.95, 13.6); S.snow = fmAt(gA - 0.76, 14.2);
-  av.push([...S.shop, 5], [...S.coop, 6.5], [...S.mill, 3.5], [...S.snow, 4.5]);
+  S.shop = fmAt(gA + Math.PI/2, 13.5); S.coop = fmAt(gA - Math.atan2(PEN_SIDE,PEN_FRONT), Math.hypot(PEN_SIDE,PEN_FRONT)); S.mill = fmAt(gA + 0.95, 13.6); S.snow = fmAt(gA - 0.76, 14.2);
+  av.push([...S.shop, 5], [...S.coop, 7.5], [...S.mill, 3.5], [...S.snow, 4.5]);
   // Chọn đất khô trước khi tạo lưới địa hình. Kiểm tra cả nền thấp ngoài hồ.
   let best=null,score=-Infinity;
   for(let r=48;r<=96;r+=4)for(let j=0;j<72;j++){
@@ -3040,11 +3140,154 @@ function shopParts(){ const P = [{g:BX(3.8, 1.0, 1.3), m:M4(0, 0.5, 0), c:0xa86e
   P.push({g:BX(2.2, 0.55, 0.08), m:M4(0, 3.45, -0.95), c:0xf2c14e});
   for(let i = 0; i < 6; i++){ const x = -1.5 + i*0.6, c = [0x5fbf4a, 0xf08a2a, 0xe0402e, 0xf2c94a, 0x3c9a3a, 0xf6a02a][i]; P.push({g:Cy(0.26, 0.2, 0.2, 8), m:M4(x, 1.2, 0.15), c:0x9a6a3e}); for(let k = 0; k < 3; k++) P.push({g:Sp(0.1, 6, 4), m:M4(x - 0.09 + k*0.09, 1.35, 0.15 + (k % 2)*0.07), c}); }
   [[-2.4, 0.8], [2.4, 0.9]].forEach(([x, z])=> P.push({g:BX(0.7, 0.6, 0.7), m:M4(x, 0.3, z, 1, 1, 1, 0, 0.3, 0), c:0xc48a4a})); return P; }
-function coopParts(){ const P = [{g:BX(2.6, 1.6, 2.0), m:M4(0, 0.8, -2.2), c:0xc0603a}, {g:Cy(1.75, 1.75, 2.9, 3), m:M4(0, 2.05, -2.2, 1, 0.55, 1, Math.PI/2, 0, Math.PI/2), c:0x8a3a2a},
-    {g:BX(0.7, 0.9, 0.06), m:M4(0, 0.45, -1.18), c:0x5a3a22}, {g:BX(0.5, 0.4, 0.06), m:M4(0.85, 1.05, -1.18), c:0xf2e2b0}];
-  const N = 22; for(let i = 0; i < N; i++){ const a = i/N*Math.PI*2; if(Math.abs(Math.atan2(Math.sin(a - Math.PI/2), Math.cos(a - Math.PI/2))) < 0.28) continue; P.push({g:Cy(0.06, 0.07, 0.9, 5), m:M4(Math.cos(a)*3.6, 0.45, Math.sin(a)*3.6), c:0xc49a62}); }
-  for(let i = 0; i < N; i++){ const a = (i + 0.5)/N*Math.PI*2; if(Math.abs(Math.atan2(Math.sin(a - Math.PI/2), Math.cos(a - Math.PI/2))) < 0.36) continue; P.push({g:BX(1.04, 0.07, 0.06), m:M4(Math.cos(a)*3.6, 0.62, Math.sin(a)*3.6, 1, 1, 1, 0, -a + Math.PI/2, 0), c:0xd8b07a}); }
-  P.push({g:BX(1.2, 0.3, 0.5), m:M4(1.6, 0.15, 0.6), c:0x9a6a3e}, {g:BX(1.0, 0.06, 0.38), m:M4(1.6, 0.31, 0.6), c:0xe8d070}); return P; }
+// Mái ngói, sân quây và vật nuôi dùng cùng bảng màu.
+function penKit(P){
+  const box=(c,x,y,z,w,h,d,rz=0,ry=0)=>P.push({g:BX(w,h,d),c,m:M4(x,y,z,1,1,1,0,ry,rz)});
+  const oval=(c,x,y,z,w,h,d,rz=0,rx=0)=>P.push({g:Sp(1,10,7),c,m:M4(x,y,z,w,h,d,rx,0,rz)});
+  const post=(c,x,y,z,r,h,t=r,rz=0)=>P.push({g:Cy(t,r,h,9),c,m:M4(x,y,z,1,1,1,0,0,rz)});
+  return {box,oval,post};
+}
+function coopParts(){
+  const P=[],{box,oval,post}=penKit(P),wood=0x87472c,trim=0xffe1a5,cream=0xfff4d8,teal=0x297271;
+  post(0xdab372,0,-.035,0,4.21,.104,4.16);
+  box(wood,0,.86,-2.32,3.24,1.72,2.04);
+  for(let j=0;j<9;j++)box([0xd77a40,0xe78b49,0xe18445][j%3],0,.104+j*.19,-2.32,3.29,.181,2.09);
+  for(const s of [-1,1]){
+    for(const z of [-3.36,-1.28])box(trim,s*1.61,.87,z,.15,1.76,.16);
+    box(wood,s*1.65,.19,-2.32,.1,.23,2.14);
+    box(teal,s*1.68,1,-2.32,.08,.82,.97);
+    box(0x423836,s*1.73,1,-2.32,.04,.63,.78);
+    for(let i=-1;i<=1;i++)box(trim,s*1.77,1,-2.32+.36*i,.055,.69,.052);
+    box(trim,s*1.77,1,-2.32,.06,.046,.8);
+    box(wood,s*.92,2.18,-2.32,2.16,.16,2.66,-s*.499);
+    for(let j=0;j<5;j++)for(let i=0;i<9;i++){
+      const u=.2+.37*j;
+      box([0xac4332,0xc55137,0xd96541,0xbf4933][(i*7+j*3)%4],s*u,2.808-.545*u,-3.55+i*.307,.49,.107,.302,-s*.499);
+    }
+    for(const z of [-3.69,-.95])box(trim,s*.92,2.24,z,2.17,.16,.125,-s*.499);
+  }
+  for(let j=0;j<8;j++)box(j%2?0x41938a:teal,0,1.76+j*.125,-2.32,3.32-j*.415,.126,2.09);
+  for(let i=0;i<10;i++)oval(0x933629,0,2.83,-3.57+.28*i,.15,.135,.205);
+  // Cửa vòm, bậc lên xuống, cửa sổ có bồn hoa.
+  for(const [c,r,z] of [[trim,.56,-1.22],[0x462c29,.44,-1.16]]){
+    box(c,-.56,.43,z,2*r,.86,.09);oval(c,-.56,.86,z,r,r,.052);
+  }
+  for(let i=0;i<4;i++)box(i%2?0xc08b52:0xe1aa66,-.56,.19-.047*i,-1.06+i*.156,.91,.094,.159);
+  box(trim,.795,1.03,-1.2,1,.93,.11);box(0x324951,.795,1.03,-1.13,.84,.77,.06);
+  box(cream,.795,1.03,-1.08,.056,.82,.05);box(cream,.795,1.03,-1.08,.9,.056,.05);
+  box(teal,.795,.52,-1.055,1.11,.23,.36);
+  for(let i=0;i<7;i++){
+    const x=.36+i*.145;oval(0x649543,x,.69,-.99,.132,.13,.111);
+    oval(i%2?0xffb422:0xff6258,x,.77+.055*(i%3),-.904,.08,.086,.076);
+  }
+  // Huy hiệu gà mái.
+  oval(wood,0,2.056,-1.21,.449,.449,.09);
+  oval(0xffcf66,0,2.056,-1.14,.39,.39,.085);
+  oval(cream,0,2,-1.03,.236,.24,.11);
+  for(const s of [-1,1]){oval(0x392732,s*.102,2.028,-.925,.029,.04,.023);oval(0xd82d28,.062*s,2.235,-1.02,.073,.102,.065);}
+  oval(0xff8f13,0,1.946,-.897,.083,.045,.055);
+  for(let i=1;i<24;i++){
+    const a=i*Math.PI/12,x=4.42*Math.sin(a),z=4.42*Math.cos(a);
+    post(wood,x,.395,z,.084,.83,.072);post(trim,x,.811,z,.092,.092);
+    post(0xc98148,x,.914,z,.11,.128,.022);
+    if(i<23)for(const y of [.27,.6]){
+      const b=a+Math.PI/24;
+      box(0xe4ae6a,4.38*Math.sin(b),y,4.38*Math.cos(b),1.16,.108,.073,0,b);
+    }
+    if(i%3===1)for(let j=-1;j<=1;j++){
+      oval(0x7ca449,x+j*.15,.115,z,.157,.196,.153,-j*.5);
+      oval(j?0xffc435:cream,x+j*.158,.278,z+.073,.09,.084,.088);
+    }
+  }
+  for(let i=0;i<3;i++){
+    const x=2.3+(i%2)*.75-(i===2?.12:0),y=i===2?.78:.267;
+    box(0xf0b845,x,y,-1.94,.81,.52,.73);
+    for(const s of [-1,1])box(wood,x+s*.215,y,-1.94,.052,.536,.746);
+  }
+  for(let i=0;i<3;i++){
+    if(!i)post(wood,-2.52,.26,-1.69,.427,.52,.466);
+    post(i===2?0x62c7d2:teal,-2.52,[.074,.434,.529][i],-1.69,i===2?.408:.477,.046);
+  }
+  return P;
+}
+function penAnimal(k,i){
+  const m=new THREE.Group(),hen=k==='ga',ivory=0xfff6dc,ink=0x302634,rose=0xff9a85,gold=0xffae23;
+  const coat=hen?[ivory,0xef9948,0xffda92][i%3]:ivory,spot=hen?[0xe5c491,0xa54524,0xc97531][i%3]:[0x39303a,0x94502f,0x403337][i%3];
+  function part(name,x,y,z,build){
+    const g=fmGeo('pen_'+k+(i%3)+name,()=>{const P=[];build(penKit(P),P);return P;});
+    const mesh=new THREE.Mesh(g,FM.mat);mesh.castShadow=!!tier.shadow;mesh.position.set(x,y,z);m.add(mesh);return mesh;
+  }
+  part('body',0,0,0,({oval,post})=>{
+    if(hen){
+      oval(coat,0,.389,0,.302,.291,.375);
+      for(const s of [-1,1]){
+        oval(spot,s*.239,.402,-.043,.094,.156,.227,0,.28);
+        oval(coat,s*.265,.448,-.02,.09,.135,.19,0,.28);
+        post(gold,.1*s,.127,0,.028,.217);
+        oval(gold,.1*s,.035,.044,.063,.035,.107);
+      }
+      for(let j=-1;j<=1;j++)oval(j?spot:coat,j*.089,.579,-.303,.081,.221,.086,-j*.29,-.62);
+    }else{
+      oval(coat,0,.83,0,.5,.498,.848);
+      oval(spot,0,1,-.383,.463,.37,.46);
+      oval(spot,.305,.93,.211,.223,.329,.301);
+      oval(spot,-.382,.79,.081,.153,.21,.262);
+      oval(rose,0,.45,-.295,.248,.173,.21);
+      for(const s of [-1,1])for(const j of [-1,1]){
+        post(coat,s*.296,.372,j*.466,.109,.532,.153);
+        post(ink,s*.296,.082,j*.466,.138,.164,.123);
+      }
+      post(0xb53e2e,0,1.05,.559,.365,.122,.339);
+      post(gold,0,.839,.91,.109,.149,.064);
+      oval(ink,0,.761,.91,.042,.039,.042);
+    }
+  });
+  const head=part('head',0,hen?.473:.986,hen?.165:.54,({oval,post},P)=>{
+    if(hen){
+      oval(coat,0,.16,.087,.217,.226,.213);
+      for(let j=-1;j<=1;j++)oval(0xe43d32,0,.365,.088+j*.079,.061,.105-.026*Math.abs(j),.067);
+      oval(0xcd3121,0,.043,.282,.041,.084,.038);
+      P.push({g:Co(.079,.16,6),m:M4(0,.14,.345,1,1,1,Math.PI/2),c:gold});
+    }else{
+      oval(coat,0,.228,.305,.396,.388,.389);
+      oval(spot,-.174,.317,.528,.173,.223,.139);
+      oval(rose,0,.063,.616,.322,.19,.205);
+      for(const s of [-1,1]){
+        oval(spot,s*.395,.399,.238,.196,.104,.103,s*.35);
+        oval(rose,s*.434,.405,.298,.124,.059,.057,s*.35);
+        post(0xffd585,s*.262,.56,.272,.084,.238,.021,-s*.39);
+        oval(0x883e36,s*.124,.089,.803,.038,.048,.023);
+      }
+      for(let j=-1;j<=1;j++)oval(0xead3af,j*.083,.553,.46,.095,.111,.086,.35);
+    }
+    for(const s of [-1,1]){
+      const x=s*(hen?.113:.191),y=hen?.202:.288,z=hen?.26:.644,r=hen?.036:.055;
+      oval(ink,x,y,z,r,r*1.28,r*.796);
+      oval(0xffffff,x-r*.19,y+r*.39,z+r*.71,r*.309,r*.328,r*.221);
+      if(hen)oval(rose,s*.153,.123,.233,.043,.021,.023);
+    }
+  });
+  const tail=hen?null:part('tail',0,.989,-.778,({oval,post})=>{
+    post(spot,0,-.226,0,.024,.479,.034);
+    oval(ink,0,-.5,0,.068,.121,.078);
+  });
+  return {m,k,head,tail};
+}
+function penPose(A,t,walk){
+  const u=t*.001+A.m.id,hen=A.k==='ga';
+  A.head.rotation.x=walk?.085*Math.sin(u*9):Math.pow(Math.max(0,Math.sin(u*(hen?5:1.55))),2)*(hen?1.67:.88);
+  A.head.rotation.y=.19*Math.sin(u*2);
+  if(A.tail)A.tail.rotation.z=.57*Math.sin(u*3.17);
+  A.m.rotation.z=walk?.049*Math.sin(u*(hen?14:7)):0;
+}
+function penPoint(C,k,i){
+  // Lối đi nằm trước cửa, cách hàng rào một khoảng bằng chiều dài con vật.
+  const a=Math.random()*Math.PI,r=Math.sqrt(Math.random())*(k==='ga'?3.52:2.2);
+  const x=i==null?r*Math.cos(a):k==='bo'?(i-1)*1.93:(i%3-1)*1.39+.49;
+  const z=i==null?r*Math.sin(a)+(k==='bo'?.52:0):k==='bo'?.55:i<3?1.89:2.84;
+  const c=Math.cos(C.ry),s=Math.sin(C.ry);
+  return [C.x+c*x+s*z,C.z-s*x+c*z];
+}
 function treeParts(s){return groveParts('orange',s);}
 
 
@@ -3144,13 +3387,6 @@ function cropParts(t,s){
 }
 const cropGeo = (t, s)=> fmGeo('crop_' + t + s, ()=> cropParts(t, s));
 const treeGeo = s=> fmGeo('tree' + s, ()=> treeParts(s));
-function gaParts(){ return [{g:Sp(0.26, 8, 6), m:M4(0, 0.34, 0, 0.9, 0.85, 1.15), c:0xfaf6ee}, {g:Sp(0.15, 7, 5), m:M4(0, 0.62, 0.22), c:0xfaf6ee}, {g:Co(0.07, 0.16, 4), m:M4(0, 0.79, 0.22), c:0xe0402e},
-  {g:Co(0.04, 0.12, 4), m:M4(0, 0.6, 0.4, 1, 1, 1, Math.PI/2, 0, 0), c:0xf2a93b}, {g:Co(0.14, 0.24, 4), m:M4(0, 0.48, -0.3, 1, 1, 1, -0.9, 0, 0), c:0xe8e0d0},
-  {g:Cy(0.02, 0.02, 0.2, 4), m:M4(-0.08, 0.1, 0), c:0xf2a93b}, {g:Cy(0.02, 0.02, 0.2, 4), m:M4(0.08, 0.1, 0), c:0xf2a93b}, {g:Sp(0.03, 4, 3), m:M4(0.09, 0.66, 0.32), c:0x222222}, {g:Sp(0.03, 4, 3), m:M4(-0.09, 0.66, 0.32), c:0x222222}]; }
-function boParts(){ const P = [{g:BX(0.8, 0.7, 1.5), m:M4(0, 0.95, 0), c:0xfaf6ee}, {g:BX(0.82, 0.4, 0.5), m:M4(0, 1.05, 0.3), c:0x3a2a20}, {g:BX(0.5, 0.3, 0.42), m:M4(0.2, 1.15, -0.45), c:0x3a2a20},
-  {g:BX(0.5, 0.5, 0.55), m:M4(0, 1.25, 0.95), c:0xfaf6ee}, {g:BX(0.44, 0.25, 0.2), m:M4(0, 1.08, 1.27), c:0xf2b8b0}, {g:Co(0.05, 0.22, 4), m:M4(-0.2, 1.58, 0.95, 1, 1, 1, 0, 0, 0.5), c:0xf2e2b0}, {g:Co(0.05, 0.22, 4), m:M4(0.2, 1.58, 0.95, 1, 1, 1, 0, 0, -0.5), c:0xf2e2b0},
-  {g:Sp(0.04, 4, 3), m:M4(0.16, 1.33, 1.23), c:0x222222}, {g:Sp(0.04, 4, 3), m:M4(-0.16, 1.33, 1.23), c:0x222222}, {g:Cy(0.03, 0.02, 0.6, 4), m:M4(0, 1.0, -0.8, 1, 1, 1, 0.5, 0, 0), c:0x3a2a20}, {g:Sp(0.12, 6, 4), m:M4(0, 0.62, 0.05), c:0xf2b8b0}];
-  [[-0.27, 0.55], [0.27, 0.55], [-0.27, -0.55], [0.27, -0.55]].forEach(([x, z])=> P.push({g:Cy(0.09, 0.08, 0.62, 5), m:M4(x, 0.31, z), c:0xfaf6ee}, {g:Cy(0.09, 0.09, 0.08, 5), m:M4(x, 0.04, z), c:0x3a2a20})); return P; }
 function decorParts(k){ const P = [];
   if(k === 'hoa'){ P.push({g:Cy(0.75, 0.8, 0.35, 10), m:M4(0, 0.17, 0), c:0xb8b4a6}, {g:Cy(0.68, 0.68, 0.06, 10), m:M4(0, 0.34, 0), c:0x6e4a2e}); for(let i = 0; i < 9; i++){ const a = i*2.4, r = i ? 0.45 : 0; P.push({g:Cy(0.02, 0.02, 0.3, 3), m:M4(Math.cos(a)*r, 0.5, Math.sin(a)*r), c:0x3f8a3a}, {g:Do(0.11), m:M4(Math.cos(a)*r, 0.68, Math.sin(a)*r), c:[0xf06a8a, 0xffd23a, 0xffffff, 0xc77dff][i % 4]}); } }
   else if(k === 'rao'){ for(let i = 0; i < 4; i++){ const x = -0.9 + i*0.6; P.push({g:BX(0.1, 0.7, 0.1), m:M4(x, 0.35, 0), c:0xfaf2e0}, {g:Do(0.12), m:M4(x, 0.78, 0), c:i % 2 ? 0xffd23a : 0xf6a0c0}); } P.push({g:BX(2.0, 0.08, 0.06), m:M4(0, 0.5, 0), c:0xfaf2e0}, {g:BX(2.0, 0.08, 0.06), m:M4(0, 0.25, 0), c:0xfaf2e0}); }
@@ -3262,8 +3498,8 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
   { const [x, z] = S.shop, y = height(x, z), ry = Math.atan2(-x, -z), P = []; fmPut(P, shopParts(), 0, 0, 0); const m = fmMesh(P); m.position.set(x, y, z); m.rotation.y = ry; world.add(m); outline(m, 0.04, true);
     fmLabel('🛒 Chợ', x, y + 4.3, z, 0.75); FM.it.push({farm:true, kind:'shop', x:x - Math.sin(ry)*1.2, z:z - Math.cos(ry)*1.2, r:3.6}); }
   // 🐔 chuồng gà, bò
-  { const [x, z] = S.coop, y = height(x, z), ry = Math.atan2(-x, -z) + Math.PI, P = []; fmPut(P, coopParts(), 0, 0, 0); const m = fmMesh(P); m.position.set(x, y, z); m.rotation.y = ry; world.add(m); outline(m, 0.04, true);
-    fmLabel('🐔 Chuồng', x - Math.sin(ry)*2.2, y + 3.4, z - Math.cos(ry)*2.2, 0.7); FM.coop = {x, z, ry}; FM.it.push({farm:true, kind:'coop', x, z, r:4.6}); }
+  { const [x, z] = S.coop, y = height(x, z), ry = Math.atan2(-x, -z), P = []; fmPut(P, coopParts(), 0, 0, 0); const m = fmMesh(P); m.position.set(x, y, z); m.rotation.y = ry; world.add(m); outline(m, 0.014, true);
+    fmLabel('🐔 Chuồng', x - Math.sin(ry)*2.2, y + 3.4, z - Math.cos(ry)*2.2, 0.7); FM.coop = {x, z, ry}; FM.it.push({farm:true, kind:'coop', x, z, r:5.35}); }
   fmDecor(); fmAnimals();
   if(S.field) fmMeadow(...S.field);
   if(W._tgr) FM.it.push({farm:true, kind:'view', id:'hill', x:W._tgr.x, z:W._tgr.z, r:7});
@@ -3315,8 +3551,11 @@ function fmDecor(){ const S = W._fm, F = fmGet(); if(!S) return; if(FM.dec){ wor
   if(fmN(F.dc, 'coi')){ const [x, z] = S.mill, y = height(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(-x, -z);
     const t = new THREE.Mesh(fmGeo('mill', millParts), FM.mat); const b = new THREE.Mesh(fmGeo('blades', bladeParts), FM.mat); b.position.set(0, 4.3, 1.0); t.castShadow = !!tier.shadow; g.add(t, b); outline(t, 0.04, true); world.add(g); FM.mill = {g, b}; } }
 function fmAnimals(){ FM.anim.forEach(A=>{ world.remove(A.m); }); FM.anim = []; const F = fmGet(), C = FM.coop; if(!C) return;
-  Object.keys(ANIMALS).forEach(k=>{ for(let i = 0; i < Math.min(ANIMALS[k].max, fmN(F.an, k)); i++){ const m = new THREE.Mesh(fmGeo(k, k === 'ga' ? gaParts : boParts), FM.mat); m.castShadow = !!tier.shadow;
-    const a = Math.random()*6.28, r = Math.random()*2; m.position.set(C.x + Math.cos(a)*r, 0, C.z + Math.sin(a)*r); m.position.y = height(m.position.x, m.position.z); world.add(m); FM.anim.push({m, k, tx:m.position.x, tz:m.position.z, wait:Math.random()*2}); } }); }
+  Object.keys(ANIMALS).forEach(k=>{ for(let i = 0; i < Math.min(ANIMALS[k].max, fmN(F.an, k)); i++){ const A=penAnimal(k,i),m=A.m;
+    const [x,z]=penPoint(C,k,i);
+    m.position.set(x,height(x,z),z);m.rotation.y=C.ry;world.add(m);
+    FM.anim.push(Object.assign(A,{tx:x,tz:z,wait:Math.random()*2}));
+  } }); }
 
 /* ---------- tương tác ---------- */
 function farmNear(){ if(!FM.it.length || LAB.on || SN.on || VIEW.on) return null; const P = player.position; let best = null, bd = 1e9;
@@ -3505,9 +3744,10 @@ function farmUpd(dt, t){ if(LAB.on || SN.on) return; fmFlush();
   if(FM.it.length){ fmPull(); if(fmNow() - VU.rt > 30000){ VU.rt = fmNow(); fmRefreshPlots(); }
     const P = player.position; for(const it of FM.it) if(it.lab) it.lab.visible = !VIEW.on && Math.hypot(P.x - it.x, P.z - it.z) < 9; }
   for(const A of FM.anim){ const m = A.m, C = FM.coop; if(!C) break;
-    if(A.wait > 0){ A.wait -= dt; if(A.k === 'ga') m.rotation.x = Math.max(0, Math.sin(t*0.008 + m.id))*0.35; continue; } m.rotation.x = 0;
+    penPose(A,t,A.wait<=0);
+    if(A.wait>0){A.wait-=dt;continue;}
     const dx = A.tx - m.position.x, dz = A.tz - m.position.z, d = Math.hypot(dx, dz), sp = (A.k === 'ga' ? 1.1 : 0.55)*dt;
-    if(d < 0.08){ A.wait = 1 + Math.random()*3; const a = Math.random()*6.28, r = Math.random()*(A.k === 'ga' ? 2.6 : 2.2); A.tx = C.x + Math.cos(a)*r; A.tz = C.z + Math.sin(a)*r; continue; }
+    if(d < 0.08){ A.wait = 1 + Math.random()*3; [A.tx,A.tz]=penPoint(C,A.k); continue; }
     m.position.x += dx/d*Math.min(sp, d); m.position.z += dz/d*Math.min(sp, d); m.position.y = height(m.position.x, m.position.z) + Math.abs(Math.sin(t*0.012 + m.id))*0.05; m.rotation.y = Math.atan2(dx, dz); }
   if(FM.mill) FM.mill.b.rotation.z -= dt*0.9;
   if(VIEW.on){ yaw += dt*0.07; if(!running) viewExit(); } }
@@ -3960,7 +4200,7 @@ function labUpdate(dt, t){
   { const Q = labLakeQ(player.position.x, player.position.z, 0.5); if(Q.q < 1){ const k = 1/Math.sqrt(Math.max(Q.q, 1e-4)), lx = Q.lx*k*1.001, lz = Q.lz*k*1.001, L = labSc().lk; player.position.x = L.x + lx*Q.c - lz*Q.s; player.position.z = L.z + lx*Q.s + lz*Q.c; } }
   if(player.position.x < LAB_RIVER) player.position.x = LAB_RIVER;
   { const R = save.lab = save.lab || {}; R.sec = Math.round(((R.sec || 0) + dt)*10)/10; LAB.tacc = (LAB.tacc || 0) + dt; if(LAB.tacc > 30){ LAB.tacc = 0; persist(); } }
-  if(LAB.npc){ const G = LAB.npc.G, d = G.position.distanceTo(player.position); if(d < 12) G.rotation.y = Math.atan2(player.position.x - G.position.x, player.position.z - G.position.z); }
+  if(LAB.npc){ const G = LAB.npc.G, d = G.position.distanceTo(player.position); if(d < 12) G.rotation.y = Math.atan2(player.position.x - G.position.x, player.position.z - G.position.z); poseTeacher(LAB.npc.T,dt,t,false,d<4.5); }
   if(LAB.back){ const d = LAB.back.G.userData.disc; if(d) d.material.opacity = 0.25 + 0.15*Math.sin(t*0.004); }
   if(LAB.mt && LAB.mt.userData.halo) LAB.mt.userData.halo.material.opacity = 0.6 + 0.35*Math.sin(t*0.005);
   if(LAB.gk && LAB.gkLab){ const p = LAB.gk.G.getWorldPosition(tmpV3); LAB.gkLab.position.set(p.x, p.y + (LAB.carry ? 1.6 : 2.2), p.z); LAB.gkLab.visible = !LAB.carry && !LAB.sight; }
