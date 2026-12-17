@@ -1199,7 +1199,7 @@ function schoolLayout(a){
   return {c,s,boxes};
 }
 function schoolSolid(A,x,z){
-  if(FARM && Math.hypot(x*SCHOOL_SCALE-MOON_X,(z-SCHOOL_FRONT)*SCHOOL_SCALE-MOON_Z)<1.62)return true;
+  if(FARM && Math.hypot(x*SCHOOL_SCALE-MOON_X,(z-SCHOOL_FRONT)*SCHOOL_SCALE-MOON_Z)<1.42*MOON_SCALE+.2)return true;
   if(Math.abs(x)>SCHOOL_HALF+1||z<SCHOOL_BACK-1||z>SCHOOL_FRONT+1.2)return false;
   for(const b of A.boxes)if(x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])return true;
   return false;
@@ -3243,7 +3243,7 @@ const fmVeg = ()=> FEED.reduce((t, k)=> t + fmN(fmGet().pr, k), 0);
 /* ---------- vị trí: nhà (trại) và khu vườn mỗi chương ---------- */
 const fmAt = (a, r)=> [Math.cos(a)*r, Math.sin(a)*r];
 // Cây Nguyệt Ước. Tọa độ tính từ cổng, đối diện vị trí đứng của Thầy Định.
-const MOON_X=-8.4,MOON_Z=3.35;
+const MOON_X=-8.4,MOON_Z=3.35,MOON_SCALE=1.5;
 function moonTree(){
   const root=new THREE.Group(),P=[],lit=[],cards=[],spark=[],anchors=[];
   const V=(...v)=>new THREE.Vector3(...v),tau=Math.PI*2;
@@ -3323,6 +3323,43 @@ function moonTree(){
     for(let j=0;j<2;j++)lit.push({g:Oc(1),c:0xffefad,m:M4(x,y,.046,r*.291,r,r*.32,0,0,j*Math.PI/2)});
     spark.push(V(x,y,.046));
   }
+  // Viền cỏ hình lưỡi liềm, để trống lối vào từ phía trước và phía cổng.
+  const sparse=tier.amb<.6, greens=[0x236357,0x378261,0x589549,0x91bb54,0xc5d86a];
+  const petals=[0xff778f,0xffb8cf,0xfff5d8,0xffad45,0xb69afb];
+  const leaf=(x,y,z,w,h,a,lean,color)=>P.push({g:Oc(1),c:color,m:M4(x,y,z,w,h,w*.43,0,a,lean)});
+  const plant=(a,d)=>{
+    const x=Math.sin(a)*d,z=Math.cos(a)*d;
+    if(z< -1.85 || (z>0 && Math.abs(x)<.69) || (x>0 && Math.abs(z)<.43))return null;
+    return V(x,0,z);
+  };
+  // Thảm rêu xen bụi lá, cỏ nhọn và hoa năm cánh.
+  for(let i=0;i<72;i++){
+    const a=i*2.4,d=1.49+rnd()*.91,p=plant(a,d);if(!p)continue;
+    const {x,z}=p,r=.24+rnd()*.28;
+    bud(V(x,.035,z),r,greens[i%3],P,.29);
+    for(let j=0;j<5;j++){
+      const t=a+j*1.257,h=r*(.38+rnd()*.48);
+      leaf(x+.14*Math.cos(t),h*.55,z-.14*Math.sin(t),.082,h,t,-.84,greens[(i+j)%5]);
+    }
+  }
+  for(let i=0;i<(sparse?100:205);i++){
+    const a=i*2.4,d=1.43+rnd()*(1.57+.27*Math.sin(5*a)),p=plant(a,d);if(!p)continue;
+    const {x,z}=p;
+    for(let j=-1;j<=1;j++){
+      const h=.07+rnd()*.15;
+      leaf(x+j*.049,h*.82,z,.036,h,a,j*.58,greens[1+(i+j+1)%4]);
+    }
+    if(i%3===0)continue;
+    const h=(d<2.32 ? .37:.2)+rnd()*.31,r=.069+rnd()*.047;
+    const top=V(x+.08*Math.cos(a),h,z+.08*Math.sin(a));
+    beam(p,top,.014,.009,0x54924a);
+    const color=petals[(Math.floor((a%tau)*2)+i%2)%5];
+    for(let j=0;j<5;j++){
+      const t=a+j*tau/5;
+      P.push({g:Oc(1),c:color,m:M4(top.x+.7*r*Math.cos(t),h,top.z-.7*r*Math.sin(t),r*.77,r*.42,r*.61,0,t,.18)});
+    }
+    bud(V(top.x,h+.041,top.z),r*.53,0xffdb63,lit);
+  }
   const mesh=(parts,mat)=>{const g=merge(parts);g.userData.keep=false;const m=new THREE.Mesh(g,mat);root.add(m);return m;};
   const tree=mesh(P,toon({vertexColors:true}));tree.castShadow=!!tier.shadow;
   mesh(lit,new THREE.MeshBasicMaterial({vertexColors:true}));
@@ -3337,26 +3374,49 @@ function moonTree(){
   }
   const slips=mesh(cards,new THREE.MeshBasicMaterial({vertexColors:true}));
   const pa=slips.geometry.attributes.position,original=pa.array.slice();
-  // Đốm sáng mềm, không tạo thêm nguồn sáng động.
-  const points=spark.map(v=>v.clone());
-  for(let i=0;i<58;i++){
-    const a=i*2.4,d=1.27+rnd()*2.24;
-    points.push(V(Math.cos(a)*d,.4+rnd()*5.26,Math.sin(a)*d));
+  // Đèn giữ nguyên vị trí. Đom đóm bay thành các vòng lệch tâm, đổi hướng và chớp sáng riêng.
+  const flies=[],points=spark.map(v=>v.clone());
+  for(let i=0;i<(sparse?32:68);i++){
+    const low=i%3===0;
+    flies.push({phase:i*2.4,r:low?1.7+rnd()*1.48:2.54+rnd()*1.49,
+      y:low ? .76+rnd()*.82:1.61+rnd()*3.03,speed:(.17+rnd()*.28)*(i%2?1:-1)});
+    points.push(V(0,0,0));
   }
   const pg=new THREE.BufferGeometry().setFromPoints(points);
+  const flight=pg.attributes.position.setUsage(THREE.DynamicDrawUsage);
+  pg.boundingSphere=new THREE.Sphere(V(0,3.75,0),6.6);
+  function flutter(time){
+    for(let i=0;i<flies.length;i++){
+      const {phase,r,y,speed}=flies[i],a=phase+speed*time+.18*Math.sin(time*1.4+phase);
+      const d=r+.33*Math.cos(phase+time*.93);
+      flight.setXYZ(spark.length+i,Math.sin(a)*d,y+.31*Math.sin(a*3+time)+.12*Math.cos(time*2.31+phase),Math.cos(a)*d);
+    }
+    flight.needsUpdate=true;
+  }
+  flutter(0);
   const pm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{clock:{value:0}},
-    vertexShader:`uniform float clock;attribute float seed;varying float shine;
-    void main(){vec3 p=position;float f=seed*2.4;shine=.64+.33*sin(clock*1.9+f);
-      if(seed>=12.){p.x+=.14*sin(clock+f);p.y+=.28*cos(.85*clock+f);}
-      vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;
-      float scale=projectionMatrix[3][3]>.5?0.086:1./max(1.,-v.z);
-      gl_PointSize=clamp((seed<12.?880.:275.)*scale*shine,2.,128.);}`,
-    fragmentShader:`varying float shine;void main(){vec2 q=gl_PointCoord-.5;float r=length(q)*2.;float a=pow(max(0.,1.-r),3.)+.72*exp(-r*r*135.);gl_FragColor=vec4(1.,.89,.52,a*shine);}`});
-  pg.setAttribute('seed',new THREE.Float32BufferAttribute(points.map((_,i)=>i),1));
+    vertexShader:`uniform float clock;attribute float seed;varying float shine;varying float bug;
+    void main(){
+      float f=seed*2.4;
+      bug=step(0.,seed);
+      float pulse=.5+.5*sin(clock*(2.4+fract(f)*1.8)+f);
+      shine=mix(.68+.24*sin(clock*1.9+f),.19+.81*pulse*pulse,bug);
+      vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;
+      float scale=projectionMatrix[3][3]>.5 ? .086:1./max(1.,-v.z);
+      gl_PointSize=clamp(mix(1100.,490.,bug)*scale*(.53+.47*shine),3.,144.);}`,
+    fragmentShader:`varying float shine;varying float bug;
+    void main(){
+      float r=length(gl_PointCoord-.5)*2.;
+      float core=exp(-r*r*126.);
+      float halo=pow(max(0.,1.-r),3.);
+      vec3 color=mix(vec3(1.,.86,.48),vec3(.92,1.,.36),bug);
+      gl_FragColor=vec4(mix(color,vec3(1.,1.,.86),core),min(1.,halo+core)*shine);
+    }`});
+  pg.setAttribute('seed',new THREE.Float32BufferAttribute(points.map((_,i)=>i-spark.length),1));
   const stars=new THREE.Points(pg,pm);root.add(stars);
   let last=-1;
   function tick(t){
-    const now=t*.001;pm.uniforms.clock.value=now;
+    const now=t*.001;pm.uniforms.clock.value=now;flutter(now);
     if(t-last<45)return;last=t;
     const span=pa.count/anchors.length;
     anchors.forEach(({to},i)=>{
@@ -3368,6 +3428,7 @@ function moonTree(){
     });
     pa.needsUpdate=true;
   }
+  root.scale.setScalar(MOON_SCALE);
   return {root,tick};
 }
 // Thẻ dùng cùng kênh theo khối, cùng kiểm tra quyền và bộ lọc như chat.
@@ -3473,7 +3534,7 @@ function fmSpots(gA, zc){ const S = W._fm = {gA}, av = W._fmAv = [];
   S.shop = fmAt(gA + Math.PI/2, 13.5); S.coop = fmAt(gA - Math.atan2(PEN_SIDE,PEN_FRONT), Math.hypot(PEN_SIDE,PEN_FRONT)); S.mill = fmAt(gA + 0.95, 13.6); S.snow = fmAt(gA - 0.76, 14.2);
   const c=Math.cos(gA),s=Math.sin(gA);
   S.moon=[c*(GATE_R+MOON_Z)+s*MOON_X,s*(GATE_R+MOON_Z)-c*MOON_X];
-  av.push([...S.moon,4.1]);
+  av.push([...S.moon,6.4]);
   av.push([...S.shop, 5], [...S.coop, 7.5], [...S.mill, 3.5], [...S.snow, 4.5]);
   // Chọn đất khô trước khi tạo lưới địa hình. Kiểm tra cả nền thấp ngoài hồ.
   let best=null,score=-Infinity,level=0;
@@ -4129,8 +4190,8 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
   const [wx,wz]=S.moon,wy=height(wx,wz),tree=moonTree();
   tree.root.position.set(wx,wy,wz);tree.root.rotation.y=Math.atan2(Math.cos(S.gA),Math.sin(S.gA));
   world.add(tree.root);
-  const lab=fmLabel('☾  Cây Nguyệt Ước',wx,wy+8.28,wz,.67,'rgba(58,34,86,.9)');
-  FM.it.push({farm:true,kind:'wish',tree,lab,x:wx,z:wz,r:4.35});
+  const lab=fmLabel('☾  Cây Nguyệt Ước',wx,wy+8.28*MOON_SCALE,wz,.67,'rgba(58,34,86,.9)');
+  FM.it.push({farm:true,kind:'wish',tree,lab,x:wx,z:wz,r:5.6});
   // 🛒 chợ ở nhà
   { const [x, z] = S.shop, y = height(x, z), ry = Math.atan2(-x, -z), market=makeMarket(false);
     market.group.position.set(x,y,z); market.group.rotation.y=ry; world.add(market.group);
@@ -4181,7 +4242,7 @@ function fmDecor(){ const S = W._fm, F = fmGet(); if(!S) return; if(FM.dec){ wor
   const gA = S.gA, slots = [], dA = (a, b)=> Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   [9.6, 11.2].forEach((r, ri)=>{ for(let k = 0; k < 30; k++){ const a = gA + (k + ri*0.5)/30*Math.PI*2;
     if(dA(a, gA) < 0.62 || dA(a, gA + Math.PI) < 0.95 || dA(a, gA + Math.PI/2) < 0.42 || dA(a, gA - Math.PI/2) < 0.45 || dA(a, gA + 0.95) < 0.36 || dA(a, gA - 0.95) < 0.4) continue;
-    const [x, z] = fmAt(a, r); if(pathDist(x, z) < 2.4 || Math.hypot(x-S.moon[0],z-S.moon[1])<3.2) continue; slots.push([x, z, a]); } });
+    const [x, z] = fmAt(a, r); if(pathDist(x, z) < 2.4 || Math.hypot(x-S.moon[0],z-S.moon[1])<5.7) continue; slots.push([x, z, a]); } });
   // xếp xen kẽ hai vòng cho đều
   slots.sort((p, q)=> p[2] - q[2]);
   const P = [], y0 = height(0, 0); let si = 0;
@@ -4391,7 +4452,7 @@ function farmUpd(dt, t){ if(LAB.on || SN.on) return; fmFlush();
   if(FM.it.length){ fmPull(); if(fmNow() - VU.rt > 30000){ VU.rt = fmNow(); fmRefreshPlots(); }
     const P = player.position;
     for(const it of FM.it){
-      if(it.lab) it.lab.visible = !VIEW.on && Math.hypot(P.x-it.x,P.z-it.z)<9;
+      if(it.lab) it.lab.visible = !VIEW.on && Math.hypot(P.x-it.x,P.z-it.z)<(it.kind==='wish'?25:9);
       if(it.kind==='wish' && Math.hypot(P.x-it.x,P.z-it.z)<48)it.tree.tick(t);
       if(it.market){
         const M=it.market,Q=M.group.position,near=Math.hypot(P.x-Q.x,P.z-Q.z)<5.5;
