@@ -974,7 +974,23 @@ const baseH = (x, z)=>{ const f = W.fq, r = Math.hypot(x, z);
   let h = W.amp*(2.4*Math.sin(x*0.045*f)*Math.cos(z*0.04*f) + 1.3*Math.sin((x*0.11 + z*0.07)*f) + 0.8*Math.cos((z*0.13 - x*0.05)*f));
   const k = Math.min(1, Math.max(0, (r - 105)/80)); if(k > 0){ const s = k*k*(3 - 2*k); h += s*(30 + 9*Math.sin(x*0.05 + 1.3)*Math.cos(z*0.06) + 5*Math.sin(x*0.13 - z*0.11)); }
   return h; };
-function height(x, z){ let h = baseH(x, z); for(const f of FLAT){ const d = Math.hypot(x - f.x, z - f.z); if(d < f.r){ const t = d < f.r*0.6 ? 1 : 1 - (d - f.r*0.6)/(f.r*0.4), s = t*t*(3 - 2*t); h = h*(1 - s) + f.y*s; } }
+// Chừa thêm một đường chéo ô lưới để các tam giác sát hàng rào cũng nằm ngang.
+const GARDEN_FENCE=13.4, GARDEN_FLAT=GARDEN_FENCE+Math.SQRT2*SIZE/TIERS.low.seg+.2;
+const GARDEN_BLEND=8;
+function height(x,z){
+  let h=baseH(x,z),gardenWeight=0;
+  for(const f of FLAT){
+    const d=Math.hypot(x-f.x,z-f.z);
+    if(d>=f.r)continue;
+    if(f.garden){
+      // Dùng chung cao độ trại để hai vườn kề nhau không tạo bậc.
+      if(d<=GARDEN_FLAT)return FLAT[0].y;
+      gardenWeight=Math.max(gardenWeight,(f.r-d)/GARDEN_BLEND);
+      continue;
+    }
+    const t=Math.min(1,(f.r-d)/(f.r*.4));
+    h+=(f.y-h)*t*t*(3-2*t);
+  }
   // San nền trường, trại và chuồng, chuyển dần về địa hình tự nhiên.
   if(W._campusC && W._school){
     const {s,c}=W._school, u=Math.abs(x*s-z*c),v=x*c+z*s;
@@ -986,6 +1002,7 @@ function height(x, z){ let h = baseH(x, z); for(const f of FLAT){ const d = Math
   const d0 = Math.hypot(x, z); if(d0 < 56){ const t = d0 < 44 ? 1 : (56 - d0)/12, s = t*t*(3 - 2*t), lo = W.wl + 1.1; if(h < lo) h += (lo - h)*s; }
   // hồ nước dời ra chỗ trống xa trường và các khu chương
   const L = W._lake; if(L){ const d = Math.hypot(x - L.x, z - L.z); if(d < L.r){ const t = d < L.r*0.55 ? 1 : 1 - (d - L.r*0.55)/(L.r*0.45), s = t*t*(3 - 2*t); h = h*(1 - s) + (W.wl - 2.2)*s; } }
+  if(gardenWeight) h+=(FLAT[0].y-h)*gardenWeight*gardenWeight*(3-2*gardenWeight);
   return h; }
 const segDist = (x, z, a, b)=>{ const dx = b[0] - a[0], dz = b[1] - a[1], L = dx*dx + dz*dz, t = L ? Math.max(0, Math.min(1, ((x - a[0])*dx + (z - a[1])*dz)/L)) : 0; return Math.hypot(x - a[0] - t*dx, z - a[1] - t*dz); };
 const pathDist = (x, z)=>{ let d = 1e9; for(let i = 1; i < PATH.length; i++) d = Math.min(d, segDist(x, z, PATH[i - 1], PATH[i])); return d; };
@@ -1960,7 +1977,9 @@ function buildWorld(g){
   const chs = META[g].map((c, ci)=> ({...c, ci})).filter(c=> c.n > 0);
   const zc = chs.map((c, i)=>{ const a = i/chs.length*Math.PI*2 - Math.PI/2, r = 30 + i*(52/Math.max(1, chs.length - 1)); return [Math.cos(a)*r, Math.sin(a)*r]; });
   FLAT = []; const lift = (x, z)=> Math.max(baseH(x, z)*0.5, W.wl + 0.9);
-  FLAT.push({x:0, z:0, r:15, y:lift(0, 0)}); zc.forEach(([x, z])=> FLAT.push({x, z, r:19, y:lift(x, z)}));
+  FLAT.push({x:0, z:0, r:15, y:lift(0, 0)}); zc.forEach(([x,z])=>FLAT.push(FARM
+    ? {x,z,r:GARDEN_FLAT+GARDEN_BLEND,garden:true}
+    : {x,z,r:19,y:lift(x,z)}));
   { const a0 = zc.length ? Math.atan2(zc[0][1], zc[0][0]) : 0; W._school=schoolLayout(a0); W._campusC = [-Math.cos(a0)*CAMPUS_R, -Math.sin(a0)*CAMPUS_R]; FLAT.push({x:W._campusC[0], z:W._campusC[1], r:34, y:lift(0, 0)}); }
   PATH = [[0, 0], ...zc];
   // chọn chỗ đào hồ: xa trường/trại, xa các khu chương và đường mòn nhất
@@ -3655,7 +3674,7 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
     const m = fmMesh(P); m.position.set(Z.x, gy, Z.z); world.add(m); outline(m, 0.035, true); });
   fmHud(); }
 // 🪵 hàng rào gỗ quanh khu vườn, chừa cổng chỗ đường đi vào
-function fenceParts(P, Z, gy){ const R = 13.4, N = 60, pts = [];
+function fenceParts(P, Z, gy){ const R = GARDEN_FENCE, N = 60, pts = [];
   for(let i = 0; i < N; i++){ const a = i/N*Math.PI*2, x = Z.x + Math.cos(a)*R, z = Z.z + Math.sin(a)*R; pts.push({x, z, y:height(x, z) - gy, ok:pathDist(x, z) > 2.6}); }
   const post = geo('fence_post', ()=> Cy(0.11, 0.13, 1.5, 5)), cap = geo('fence_cap', ()=> Co(0.15, 0.22, 5)), rail = geo('fence_rail', ()=> new THREE.BoxGeometry(1, 0.13, 0.07)), gate = geo('fence_gate', ()=> Cy(0.15, 0.18, 2.1, 6));
   pts.forEach((p, i)=>{ if(!p.ok) return; const q = pts[(i + 1)%N], o = pts[(i + N - 1)%N], edge = !q.ok || !o.ok, h = edge ? 2.1 : 1.5, lx = p.x - Z.x, lz = p.z - Z.z, j = ((i*37)%7)/70;
