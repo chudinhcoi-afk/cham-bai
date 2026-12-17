@@ -464,6 +464,7 @@ async function login(ma, sbd, ten){
 const maxGrade = ()=> save.acct && save.acct.khoi ? save.acct.khoi : 99;
 let khoiChecked = 0;
 async function refreshKhoi(force){ const A = save.acct; if(!A || (!force && Date.now() - khoiChecked < 60000)) return false; khoiChecked = Date.now();
+  if(!refreshKhoi.bd){ refreshKhoi.bd = 1; acctBind(false); }   // một lần mỗi lần mở game: máy còn giữ số báo danh thì ghi lại game/who
   try{ const lop = await fb('game/lop/' + A.ma); if(!lop) return false; const lc = JSON.stringify(lop.lich || null) !== JSON.stringify(A.lich || null); if(lc){ A.lich = lop.lich || null; persist(); } chotUpdate(lop.txk || null); A.labg = (lop.labg && lop.labg[A.sbd]) || null; A.snm = lop.sn || null; if((+lop.khoi || null) !== A.khoi){ A.khoi = +lop.khoi || null; A.lop = lop.ten || A.lop; persist(); return true; } return lc; }catch(e){} return false; }
 function logout(){ switchSave(SAVE_KEY); renderAcct(); showMenu(); }
 let syncT = null;
@@ -3538,7 +3539,8 @@ async function snEnterAsk(){ if(SN.on) return;
   const A = save.acct; auInit(); sfx('click');
   if(!A || !fbAuth) return snInfo('Sân ném tuyết dành cho học sinh đã vào lớp. Em đăng nhập lớp để chơi cùng các bạn nhé.');
   const kh = snKhoi(A); if(+grade !== kh) return snInfo(kh ? `Sân ném tuyết của em ở vùng đất Lớp ${kh}.` : 'Chưa biết em học khối mấy. Nhờ thầy/cô ghi khối cho lớp trong MathBankPro nhé.');
-  SN.busy = true; SN.busyAt = performance.now(); await snPullMan(); SN.busy = false;   // xem thầy/cô có vừa mở sân bằng tay không
+  SN.busy = true; SN.busyAt = performance.now(); const bd = await acctBind(true); await snPullMan(); SN.busy = false;   // máy còn giữ số báo danh không; thầy/cô có vừa mở sân bằng tay không
+  if(bd === 'other') return snInfo('Số báo danh của em đang gắn với một máy khác nên máy này chưa vào sân được. Nhờ thầy/cô bấm "Mở khoá máy" ở bảng điểm lớp trong MathBank, rồi em bấm mở cửa lại là vào được.');
   SN.tst = false; SN.win = null; const mw = snManual(); if(mw && mw.m === 'thu') SN.tst = true;
   const ph0 = snPhase(); if(!SN.tst && snMeTester() && (ph0 === 'pre' || ph0 === 'post')) SN.tst = true;
   SN.win = SN.tst ? (mw && mw.m === 'thu' ? mw : null) : snWin(); const ph = snPhase(); if(ph === 'pre') return snInfo(); if(ph === 'post') return snResultDlg(SN.win.dk, String(kh), SN.win);
@@ -4174,6 +4176,14 @@ const BAD_RE = new RegExp('(^|[^\\p{L}])(' + BAD.map(w=> w.replace(/\s+/g, '\\s+
 const clean = t=> String(t).replace(BAD_RE, (m, a, w)=> a + '*'.repeat(w.length));
 const esc = t=> String(t).replace(/[&<>"]/g, c=> ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'})[c]);
 let whoOk = false;
+// máy này còn giữ số báo danh không: phiên đăng nhập ẩn danh của trình duyệt có thể đổi, khi đó máy chủ không nhận em nữa (vào sân báo "chưa mở", điểm không gửi được)
+// giu = true (em bấm vào sân): chỗ giữ trống thì giữ lại cho máy này; chạy nền thì không giữ, để thầy/cô "Mở khoá máy" chuyển sang máy mới được
+async function acctBind(giu){ const A = save.acct; if(!A) return 'ok';
+  try{ await fbToken(); const uid = fbAuth.uid, p = `game/claim/${A.ma}/${A.sbd}`; let cl = await snFbT(p, 8000);
+    if(!cl && giu){ await snFbT(p, 8000, 'PUT', uid); cl = uid; }
+    if(cl !== uid){ A.lockOther = cl ? 1 : 0; return cl ? 'other' : 'free'; } A.lockOther = 0;
+    await snFbT('game/who/' + uid, 8000, 'PUT', {ma:A.ma, s:A.sbd}); whoOk = true; return 'ok'; }
+  catch(e){ return e && e.message === 'NET' ? 'net' : 'err'; } }
 async function ensureWho(){ if(whoOk || !save.acct) return; try{ await fbToken(); await fb('game/who/' + fbAuth.uid, 'PUT', {ma:save.acct.ma, s:save.acct.sbd}); whoOk = true; }catch(e){} }
 // giữ nguyên chỗ đang đọc: chỉ tự cuộn xuống khi đang ở cuối (hoặc vừa mở/vừa gửi); có tin mới khi đang xem lại thì hiện nút "⬇ Tin nhắn mới"
 const chatAtEnd = L=> L.scrollHeight - L.scrollTop - L.clientHeight < 40;
