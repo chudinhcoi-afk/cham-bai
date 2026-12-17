@@ -2695,10 +2695,35 @@ const BX = (x, y, z)=> new THREE.BoxGeometry(x, y, z);
 function fmPut(out, parts, x, y, z, ry = 0, s = 1){ const O = M4(x, y, z, s, s, s, 0, ry, 0); parts.forEach(p=> out.push({g:p.g, m:p.m ? O.clone().multiply(p.m) : O, c:p.c})); }
 const fmMesh = (parts, keep)=>{ const g = merge(parts); if(!keep) g.userData.keep = false; const m = new THREE.Mesh(g, FM.mat); m.castShadow = !!tier.shadow; return m; };
 const fmGeo = (k, f)=> geo('fm_' + k, ()=> merge(f()));
-function soilParts(){ const P = [{g:BX(2.5, 0.28, 2.5), m:M4(0, 0.1, 0), c:0x6e4a2e}];
-  for(let i = 0; i < 4; i++) P.push({g:BX(2.3, 0.1, 0.34), m:M4(0, 0.27, -0.84 + i*0.56), c:0x8a5e3a});
-  [[0, 1.3, 2.7, 0.14], [0, -1.3, 2.7, 0.14]].forEach(([x, z, w, d])=> P.push({g:BX(w, 0.22, d), m:M4(x, 0.16, z), c:0xc49a62}));
-  [[1.3, 0], [-1.3, 0]].forEach(([x, z])=> P.push({g:BX(0.14, 0.22, 2.7), m:M4(x, 0.16, z), c:0xc49a62})); return P; }
+// Viền gỗ cố định. Đất trong các luống cùng vườn dùng chung hình học.
+function soilParts(){
+  const P=[];
+  for(let i=0;i<4;i++){
+    const side=M4(0,0,0,1,1,1,0,i*Math.PI/2,0);
+    const add=(g,c,m)=>P.push({g,c,m:side.clone().multiply(m)});
+    add(BX(2.58,.281,.133),0x955333,M4(0,.12,1.284));
+    add(BX(2.58,.066,.158),0xe0a45c,M4(0,.264,1.285));
+    add(BX(2.58,.035,.008),0x713c2c,M4(0,.082,1.352));
+    add(BX(.212,.379,.212),0x78412b,M4(1.28,.164,1.28));
+    add(BX(.224,.054,.224),0xe5b46d,M4(1.28,.37,1.28));
+    for(const x of [-1.06,1.06])add(Cy(.032,.032,.018,6),0x493831,M4(x,.181,1.353,1,1,1,Math.PI/2));
+  }
+  return P;
+}
+function fmEarthParts(){
+  const P=[{g:BX(2.49,.215,2.49),m:M4(0,.095,0),c:0x985636}];
+  for(const z of [-.586,.586]){
+    P.push({g:Sp(1,12,6),m:M4(0,.189,z,1.22,.147,.526),c:0xbc7846});
+    for(let i=0;i<11;i++){
+      const x=(i-5)*.198,d=.309*Math.sin(i*3.65+z*4),h=.189+.147*Math.sqrt(Math.max(0,1-(x/1.22)**2-(d/.526)**2));
+      P.push({g:Ic(1,0),m:M4(x,h,z+d,.073,.032,.046,0,i,0),c:i%3?0x985532:0xe5a462});
+    }
+  }
+  return P;
+}
+function fmEarthColor(S){
+  return !S?0xffefd5:S.wet>0?0xbb9a90:0xffefbc;
+}
 /* ---------- giếng toán bằng đá xếp, mái ngói gỗ (vân đá, vân gỗ vẽ bằng mã, không cần tải mô hình) ---------- */
 function fmRng(s){ return ()=>{ s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function mergeUV(parts){ const P = [], N = [], U = [], C = [];
@@ -2787,18 +2812,98 @@ function treeParts(s){return groveParts('orange',s);}
 
 
 
-function cropParts(t, s){ const C = CROPS[t], P = [], k = [0.4, 0.62, 0.85, 1][s], L = 0x5fbf4a, L2 = 0x3f8a3a;
-  const spots = t === 'dua' ? [[-0.45, -0.3], [0.45, 0.35]] : [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]];
-  for(const [x, z] of spots){ const y0 = 0.3;
-    if(s === 0){ P.push({g:Co(0.06, 0.22, 4), m:M4(x - 0.05, y0 + 0.1, z, 1, 1, 1, 0, 0, 0.5), c:L}, {g:Co(0.06, 0.22, 4), m:M4(x + 0.05, y0 + 0.1, z, 1, 1, 1, 0, 0, -0.5), c:L}); continue; }
-    if(t === 'cai'){ for(let i = 0; i < 6; i++){ const a = i/6*6.283; P.push({g:Do(0.2*k), m:M4(x + Math.cos(a)*0.13*k, y0 + 0.13*k, z + Math.sin(a)*0.13*k, 1, 0.75, 1.3, 0, -a, 0), c:i % 2 ? L : 0x9ad86a}); } if(s === 3) P.push({g:Do(0.16), m:M4(x, y0 + 0.24, z), c:0xc8ec9a}); }
-    else if(t === 'carot'){ for(let i = 0; i < 3; i++) P.push({g:Co(0.06, 0.55*k, 4), m:M4(x + (i - 1)*0.06, y0 + 0.27*k + 0.05, z, 1, 1, 1, 0, 0, (i - 1)*0.35), c:i === 1 ? L2 : L}); if(s === 3) P.push({g:Cy(0.11, 0.06, 0.14, 7), m:M4(x, y0 + 0.04, z), c:C.col}); }
-    else if(t === 'cachua'){ P.push({g:Cy(0.02, 0.02, 0.9*k, 4), m:M4(x + 0.12, y0 + 0.45*k, z), c:0xc49a62}, {g:Ic(0.3*k, 0), m:M4(x, y0 + 0.36*k, z), c:L2}); if(s === 3) [[0.15, 0.4, 0.12], [-0.14, 0.32, 0.1], [0.02, 0.5, -0.17]].forEach(([a, b, c])=> P.push({g:Sp(0.09, 7, 5), m:M4(x + a, y0 + b, z + c), c:C.col})); if(s === 2) P.push({g:Sp(0.06, 5, 3), m:M4(x + 0.14, y0 + 0.34, z + 0.1), c:0x8fd86a}); }
-    else if(t === 'ngo'){ P.push({g:Cy(0.035, 0.05, 1.5*k, 5), m:M4(x, y0 + 0.75*k, z), c:L2}); [[0.5, 0.6], [-0.5, 0.9], [0.3, 1.2]].forEach(([r, h])=> P.push({g:BX(0.07, 0.6*k, 0.025), m:M4(x + r*0.25*k, y0 + h*k, z, 1, 1, 1, 0, r*3, r), c:L}));
-      if(s === 3) P.push({g:Cy(0.07, 0.06, 0.32, 6), m:M4(x + 0.09, y0 + 0.95, z, 1, 1, 1, 0, 0, -0.35), c:C.col}, {g:Co(0.08, 0.2, 5), m:M4(x + 0.15, y0 + 1.15, z, 1, 1, 1, 0, 0, -0.35), c:0x9ad86a}); }
-    else if(t === 'dua'){ for(let i = 0; i < 4; i++){ const a = i*1.6; P.push({g:Do(0.22*k), m:M4(x + Math.cos(a)*0.3*k, y0 + 0.06, z + Math.sin(a)*0.3*k, 1, 0.4, 1), c:i % 2 ? L : L2}); }
-      if(s >= 2) P.push({g:Sp(s === 3 ? 0.34 : 0.16, 10, 7), m:M4(x, y0 + (s === 3 ? 0.24 : 0.12), z, 1.25, 1, 1), c:s === 3 ? C.col : 0x7ac85a}); if(s === 3) P.push({g:Sp(0.36, 10, 7), m:M4(x, y0 + 0.24, z, 1.18, 0.9, 0.92), c:0x2f7a2e}); } }
-  return P; }
+// Lá có gân giữa, hai mép cong xuống. Tạo cả mặt dưới để nhìn từ mọi phía.
+function fmBlade(w,h,reach,bow){
+  const pos=[],idx=[];
+  for(let i=0;i<=4;i++){
+    const t=i/4,b=[.066,.627,1,.72,.023][i],y=h*t+bow*Math.sin(Math.PI*t);
+    for(let j=-1;j<=1;j++)pos.push(j*w*b,y-Math.abs(j)*w*b*.32,reach*t);
+    if(!i)continue;
+    const k=(i-1)*3;
+    for(let a=k;a<k+2;a++)idx.push(a,a+3,a+1,a+1,a+3,a+4);
+  }
+  const n=pos.length/3;
+  pos.push(...pos);idx.push(...idx.slice().reverse().map(i=>i+n));
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setIndex(idx);g.computeVertexNormals();return g;
+}
+function cropParts(t,s){
+  const P=[],green=0x38844a,lime=0x85bb36,deep=0x216444,tip=0xc3df59;
+  const spots=t==='dua'?[[-.505,-.586],[.505,.586]]:[[-.57,-.586],[.57,-.586],[-.57,.586],[.57,.586]];
+  for(const [x,z] of spots){
+    const k=[.43,.61,.84,1][s],base=M4(x,.312,z,k,k,k,0,x*.41+z*.28,0);
+    const add=(g,c,m)=>P.push({g,c,m:base.clone().multiply(m)});
+    const ball=(c,a,b,d,r,h=r,l=r,n=8)=>add(Sp(1,n,Math.max(4,Math.round(n*.65))),c,M4(a,b,d,r,h,l));
+    const stem=(c,a,b,d,r,h,tilt=0)=>add(Cy(r*.81,r,h,6),c,M4(a,b,d,1,1,1,0,0,tilt));
+    const leaf=(c,angle,y,w,h,r,bow=.066,a=0,d=0)=>add(fmBlade(w,h,r,bow),c,M4(a,y,d,1,1,1,0,angle,0));
+    if(!s){
+      stem(green,0,.162,0,.041,.36);
+      for(const j of [-1,1])leaf(j===1?lime:green,j*1.47,.249,.157,.16,.369,.081);
+      leaf(tip,0,.276,.082,.226,.08);continue;
+    }
+    if(t==='cai'){
+      for(let i=0;i<9;i++){
+        const a=i*2.4;
+        leaf(i<4?green:i<7?0x6ebc42:0xa6d740,a,.03,.187,.169+i*.049,.521-i*.045,.091);
+      }
+      if(s>=2)ball(s===3?0xe2f395:0xb0db68,0,.391,0,.171,.251,.167);
+      for(let i=0;i<5;i++)leaf(0xd3eb87,i*1.257,.023,.026,.235,.424,.066);
+    }else if(t==='carot'){
+      const b=[0,.018,.112,.227][s];
+      if(s>=2){
+        add(Cy(.185,.085,.233,10),0xef661c,M4(0,b-.129,0));
+        ball(0xff8b21,0,b-.027,0,.185,.095,.185,10);
+        for(const sign of [-1,1])add(BX(.127,.017,.018),0xcc501b,M4(sign*.043,b-.079,sign*.166));
+      }
+      for(let i=0;i<6;i++){
+        const a=i*2.4,H=.546+.215*Math.sin(i*1.73),r=.198+.116*Math.cos(i*1.73);
+        leaf(i%2?green:lime,a,b,.065,H,r,.028);
+        for(const sign of [-1,1])leaf(i%2?lime:green,a+sign*1.12,b+H*.467,.065,.161,.145,.022,r*.47*Math.sin(a),r*.47*Math.cos(a));
+      }
+    }else if(t==='cachua'){
+      stem(0xb37337,-.073,.642,-.056,.031,1.303);
+      stem(green,0,.572,0,.035,1.145);
+      for(let i=0;i<8;i++)leaf(i%2?green:deep,i*2.4,.197+.111*i,.134,.035,.431,.135);
+      for(let i=0;i<4;i++){
+        const a=i*1.571+.56,u=.293*Math.sin(a),v=.293*Math.cos(a),y=.433+i*.148;
+        leaf(green,a,y+.059,.04,s===3 ? .073 : .028,.294,.047);
+        if(s===1)continue;
+        const r=s===3 ? .165:.114;
+        ball(s===3?(i%2?0xe72c21:0xff4924):0xabcd44,u,y,v,r,r*.926,r,10);
+        for(let j=0;j<4;j++)leaf(green,j*1.571,y+r*.897,.035,-.04,.098,.018,u,v);
+        ball(s===3?0xffdf87:0xe1ef90,u+.039,y+r*.517,v+r*.771,.024);
+      }
+    }else if(t==='ngo'){
+      stem(0x75a830,0,.751,0,.049,1.516);
+      for(let i=0;i<7;i++)leaf(i%2?green:lime,i*2.409,.19+.162*i,.089,.128,.495-i*.024,.218);
+      if(s>=2){
+        for(let j=-1;j<=1;j++)stem(0xffc761,j*.058,1.565,0,.02,.251,-j*.441);
+        const cob=M4(.156,.879,.105,1,1,1,0,.2,-.317);
+        add(Sp(1,9,7),s===3?0xffc128:0xc7d949,cob.clone().multiply(M4(0,0,0,.143,.337,.142)));
+        if(s===3)for(let j=0;j<5;j++){
+          const r=.142*Math.sqrt(1-((j-2)*.22)**2);
+          add(new THREE.TorusGeometry(r,.012,3,9),0xe6961c,cob.clone().multiply(M4(0,(j-2)*.074,0,1,1,1,Math.PI/2)));
+        }
+        for(let j=0;j<3;j++)leaf(j%2?green:lime,j*2.1,.559,.09,.348,.235,.055,.086,.085);
+      }
+    }else if(t==='dua'){
+      const dir=x>0?-1:1;
+      stem(green,.235*dir,.045,0,.024,1.223,Math.PI/2);
+      for(let i=0;i<9;i++){
+        const a=i*2.4;
+        leaf(i%2?green:lime,a,.025,.147,.034,.411,.117,.386*Math.sin(a)+dir*.157,.187*Math.cos(a));
+      }
+      if(s>=2){
+        const r=s===3 ? .358:.194,m=M4(0,r-.02,0,r,r*1.247,r,0,.071,Math.PI/2);
+        add(Sp(1,24,12),s===3?0x80ba3c:0xa4d756,m);
+        for(let i=0;i<8;i++)add(new THREE.SphereGeometry(1.012,2,12,i*Math.PI/4,.293),0x236d3c,m);
+        stem(green,.009,r*1.94,0,.021,.155,.48);
+      }
+    }
+  }
+  return P;
+}
 const cropGeo = (t, s)=> fmGeo('crop_' + t + s, ()=> cropParts(t, s));
 const treeGeo = s=> fmGeo('tree' + s, ()=> treeParts(s));
 function gaParts(){ return [{g:Sp(0.26, 8, 6), m:M4(0, 0.34, 0, 0.9, 0.85, 1.15), c:0xfaf6ee}, {g:Sp(0.15, 7, 5), m:M4(0, 0.62, 0.22), c:0xfaf6ee}, {g:Co(0.07, 0.16, 4), m:M4(0, 0.79, 0.22), c:0xe0402e},
@@ -2840,9 +2945,12 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
   if(W._tgr) FM.it.push({farm:true, kind:'view', id:'hill', x:W._tgr.x, z:W._tgr.z, r:7});
   // vườn mỗi chương
   zones.forEach(Z=>{ if(Z.lock) return; const gy = height(Z.x, Z.z), P = [], at = ([a, b])=>{ const [x, z] = fmZP(Z, a, b); return [x, height(x, z), z]; }, face = (x, z)=> Math.atan2(Z.x - x, Z.z - z);
+    const earth=new THREE.InstancedMesh(fmGeo('earth',fmEarthParts),FM.mat,FM_PLOT.length);
+    earth.receiveShadow=true;world.add(earth);
     FM_PLOT.forEach((ab, i)=>{ const [x, y, z] = at(ab), ry = Math.atan2(Z.x, Z.z); fmPut(P, soilParts(), x - Z.x, y - gy, z - Z.z, ry);
+      earth.setMatrixAt(i,M4(x,y,z,1,1,1,0,ry,0));
       const cm = new THREE.Mesh(cropGeo('cai', 0), FM.mat); cm.position.set(x, y, z); cm.rotation.y = ry; cm.visible = false; world.add(cm);
-      const it = {farm:true, kind:'plot', Z, i, x, z, r:1.9, mesh:cm}; FM.it.push(it); fmRefresh(it); });
+      const it = {farm:true, kind:'plot', Z, i, x, z, r:1.9, mesh:cm, earth, ground:y}; FM.it.push(it); fmRefresh(it); });
     { const [x, y, z] = at(FM_WELL); const W = wellObj(); W.position.set(x, y, z); W.rotation.y = face(x, z); world.add(W); fmLabel('🪣 Giếng toán', x, y + 3.75, z, 0.62, 'rgba(20,70,110,.85)'); FM.it.push({farm:true, kind:'well', Z, x, z, r:2.5}); }
     { const [x, y, z] = at(FM_STALL); fmPut(P, stallParts(), x - Z.x, y - gy, z - Z.z, face(x, z)); fmLabel('🏪 Phiên chợ', x, y + 3.3, z, 0.62, 'rgba(130,40,30,.85)'); FM.it.push({farm:true, kind:'stall', Z, x, z, r:2.8}); }
     { const [x, y, z] = at(FM_TREE); const tm = new THREE.Mesh(treeGeo(0), FM.mat); tm.position.set(x, y, z); tm.castShadow = !!tier.shadow; world.add(tm); outline(tm, 0.016, true); const it = {farm:true, kind:'tree', Z, x, z, r:2.6, mesh:tm}; FM.it.push(it); fmRefresh(it); }
@@ -2859,8 +2967,12 @@ function fenceParts(P, Z, gy){ const R = 13.4, N = 60, pts = [];
     for(const [hy, col] of [[0.55, 0xb07a46], [1.1, 0xa36f3e]]) P.push({g:rail, m:M4(lx + dx/2, (p.y + q.y)/2 + hy, lz + dz/2, Math.hypot(L, dy) + 0.06, 1, 1, 0, ry, rz), c:col}); }); }
 function fmRefresh(it){
   if(it.kind === 'plot'){ const p = fmPlot(it.Z.ci, it.i); it.mesh.visible = !!p; let key = '';
-    if(p){ const S = fmPS(p), C = CROPS[p.t], g = cropGeo(p.t, S.st === 'dead' ? 1 : S.stage); if(it.mesh.geometry !== g) it.mesh.geometry = g;
-      it.mesh.material = S.st === 'dead' ? FM.matD : S.st === 'wilt' ? FM.matW : FM.mat; it.mesh.scale.y = S.st === 'dead' ? 0.5 : S.st === 'wilt' ? 0.8 : 1; it.mesh.rotation.z = S.st === 'dead' ? 0.3 : S.st === 'wilt' ? 0.12 : 0;
+    const S=p?fmPS(p):null, soil= fmEarthColor(S);
+    if(it.soil!==soil){
+      it.earth.setColorAt(it.i,new THREE.Color(soil));it.earth.instanceColor.needsUpdate=true;it.soil=soil;
+    }
+    if(p){ const C = CROPS[p.t], g = cropGeo(p.t, S.st === 'dead' ? 1 : S.stage); if(it.mesh.geometry !== g) it.mesh.geometry = g;
+      it.mesh.material = S.st === 'dead' ? FM.matD : S.st === 'wilt' ? FM.matW : FM.mat; it.mesh.scale.y = S.st === 'dead' ? 0.5 : S.st === 'wilt' ? 0.8 : 1; it.mesh.position.y=it.ground+.312*(1-it.mesh.scale.y);
       key = `Luống ${C.n.toLowerCase()} ${fmMine(p) ? 'của em' : 'của ' + fmOwner(p)}\n${S.st === 'dead' ? '🥀 cây đã chết' : S.st === 'wilt' ? '🥀 đang héo, cần tưới' : S.st === 'ripe' ? C.ic + ' chín rồi' : C.ic + ' lớn ' + Math.floor(S.prog*10)*10 + '%'}`; }
     if(key !== it.labKey){ it.labKey = key; if(it.lab){ world.remove(it.lab); disposeObj(it.lab); it.lab = null; }
       if(key){ it.lab = textSprite(key, {scale:0.4, bg:fmMine(p) ? 'rgba(40,90,40,.85)' : 'rgba(70,46,24,.85)', color:'#ffe6a3'}); it.lab.position.set(it.x, height(it.x, it.z) + 2.3, it.z); it.lab.visible = false; world.add(it.lab); } } }
