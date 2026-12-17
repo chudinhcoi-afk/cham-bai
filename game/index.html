@@ -1299,7 +1299,7 @@ function grovePine(snow=true,far=false){
   for(let i=0;i<count;i++){
     const t=i/(count-1), y=.98+2.34*t, r=1.365-.753*t, h=i===count-1?4.5-y:1.66;
     const m=M4(0,y,0,r,h,r,0,i*.91,0),n=far?10:16;
-    const layer=(rows,c)=>P.push({g:groveCrown(rows,n,i),m,c});
+    const layer=(rows,c)=>P.push({g:groveCrown(rows,n,i),m:m.clone(),c});   // mỗi lớp lá một ma trận riêng: chỗ khác premultiply để dời cây, dùng chung thì tán bị dời hai lần, lệch khỏi thân
     layer([[.06,0,0],[.013,.99,.129],[.24,.664,.066],[snow ? .821 : 1,0,0]],leaf[i]);
     if(snow)layer([[.195,0,0],[.263,.794,.182],[.344,.696,.118],[.674,.323,.038],[1,0,0]],i%2?0xfffcf0:0xe1f0f9);
     if(!far&&i<3)for(let j=0;j<4;j++){
