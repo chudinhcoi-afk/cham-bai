@@ -136,6 +136,9 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-
 #quiz .wm{position:absolute;inset:-40% -20%;transform:rotate(-18deg);font-size:12px;line-height:34px;color:#1b1b1b;opacity:.07;pointer-events:none;word-spacing:6px;white-space:normal;z-index:2}
 #quiz.away .box>*{filter:blur(16px)}#quiz.away .box{position:relative}#quiz.away .box::after{content:'⚠ Quay lại màn hình trò chơi ngay! Rời màn hình khi đang trả lời thì câu này tính sai.';position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;font-size:20px;font-weight:800;color:#ffd0a0;background:rgba(10,12,30,.55);border-radius:20px}
 #quiz .q .fig{margin-top:8px;overflow:hidden;--ink:#16213e;--paper-card:#fff;--paper:#fff;--line:#c9c9c9;color:#16213e}
+#quiz .q .fig .bbt-c{position:absolute;white-space:nowrap;font-size:14px;line-height:1.1;font-family:"Iowan Old Style",Georgia,serif}#quiz .q .fig .bbt-c .katex{font-size:1em}
+#quiz .opts.n{grid-template-columns:1fr;max-width:360px;margin-left:auto;margin-right:auto}#quiz .tlnD{background:#fffdf3;color:#16213e;border:2px solid #62806a;border-radius:12px;min-height:50px;font-size:26px;font-weight:700;display:flex;align-items:center;justify-content:center;letter-spacing:2px;font-variant-numeric:tabular-nums}#quiz .tlnD:empty::before{content:'Nhập đáp số';color:#8a948c;font-size:16px;font-weight:400;letter-spacing:0}#quiz .tlnD.ok{background:#c9f0d7;border-color:var(--green)}#quiz .tlnD.bad{background:#ffd5d5;border-color:var(--red)}
+#quiz .kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#quiz .kp .opt{justify-content:center;font-size:22px;font-weight:700;min-height:50px;padding:6px}#quiz .kp .opt.kOk{grid-column:span 2;background:#2f7a52;border-color:var(--green);font-size:18px}#quiz .tlnH{font-size:13px;color:#cfe0d2;text-align:center}
 #quiz .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 #quiz .opt{background:#42574a;border:2px solid #62806a;color:var(--ink);border-radius:14px;padding:12px 14px;font-size:16px;text-align:left;cursor:pointer;display:flex;gap:10px;align-items:center;min-height:54px}
 #quiz .opt:hover{border-color:var(--gold)}
@@ -690,6 +693,12 @@ const DATA_V = '20261014d';   // đổi khi cập nhật ngân hàng câu hỏi 
 /* Câu hỏi sinh từ BỘ SINH DÙNG CHUNG của MathBank (engine.js trên GitHub Pages của IMs): mỗi lần vào vùng đất là một bộ số mới.
    Không tải được bộ sinh (mất mạng…) thì dùng bộ câu làm sẵn trong q/ như trước. */
 const ENGINE = 'https://chudinhcoi-afk.github.io/ims/', PER = 6;
+/* lớp nạp HẾT dạng từ MathBank: trắc nghiệm ABCD và trả lời ngắn, cả dạng có hình (vẽ bằng renderHinhVeHtml của bộ sinh) — mỗi lần vào game thay số mới, mỗi em một số liệu */
+const ALL_G = new Set([10]), PER_N = 3;
+// đáp số trả lời ngắn → dạng chuẩn "-12,5" (bỏ khoảng trắng, dấu +, số 0 thừa sau dấu phẩy); không phải số thì null
+function tlnNorm(v){ let t = String(v == null ? '' : v).trim().replace(/\s+/g, '').replace(/\./g, ',').replace(/^\+/, ''); if(!/^-?\d+(,\d+)?$/.test(t)) return null;
+  t = t.replace(/^(-?)0+(?=\d)/, '$1'); if(t.includes(',')) t = t.replace(/0+$/, '').replace(/,$/, ''); return t === '-0' ? '0' : t; }
+function tlnEq(x, a){ const u = tlnNorm(x), w = tlnNorm(a); if(u == null || w == null) return false; return u === w || Math.abs(parseFloat(u.replace(',', '.')) - parseFloat(w.replace(',', '.'))) < 1e-9; }
 let GM = null, _eng = null;
 async function loadMeta(){
   if(META) return META;
@@ -706,13 +715,24 @@ function loadEngine(){
   }).catch(e=>{ _eng = null; throw e; });
   return _eng;
 }
-function buildPack(g){      // PER câu cho mỗi dạng trắc nghiệm (bỏ dạng có hình vì game chưa vẽ hình), cùng định dạng với q/q*.json
+function buildPack(g){      // PER câu cho mỗi dạng trắc nghiệm (bỏ dạng có hình), cùng định dạng với q/q*.json; lớp trong ALL_G chỉ ghi chỗ cho từng dạng, câu sinh lúc hỏi (qMake)
   const G = GENLIB.GEN, L = ['A','B','C','D'], out = [];
+  if(ALL_G.has(g)){ Object.keys(G).forEach(k=>{ const x = G[k], kd = x.kind || 'TN'; if(x.grade !== g || (kd !== 'TN' && kd !== 'TLN')) return; const m = x.mucdo === 'VDC' ? 'VD' : x.mucdo;
+      for(let i = 0, n = kd === 'TLN' ? PER_N : PER; i < n; i++) out.push(kd === 'TLN' ? {c:x.ci, b:x.bi, m, k:k.split('|')[2], g:k, t:'n'} : {c:x.ci, b:x.bi, m, k:k.split('|')[2], g:k}); }); return out; }
   Object.keys(G).forEach(k=>{ const x = G[k]; if(x.grade !== g || (x.kind||'TN') !== 'TN') return;
     for(let i = 0; i < PER; i++){ const b = GENLIB.genBuild(x, (Math.random()*2147483647)|0); if(!b) continue; const q = b.q; if(q.hinhVe) break;
       out.push({c:x.ci, b:x.bi, m:x.mucdo, k:k.split('|')[2], q:q.cauhoi, o:L.map(l=> q[l]), a:L.indexOf(q.dapan), s:q.loigiai || ''}); } });
   return out;
 }
+// chỗ của một dạng → câu thay số mới (mỗi lần hỏi một bộ số khác); không sinh được thì null
+function qMake(s){ if(!s.g) return s; const x = GENLIB.GEN[s.g]; if(!x) return null;
+  for(let t = 0; t < 6; t++){ let b; try{ b = GENLIB.genBuild(x, (Math.random()*2147483647)|0); }catch(e){ continue; } if(!b) continue; const q = b.q; let fig = '';
+    if(q.hinhVe){ if(typeof renderHinhVeHtml !== 'function') return null; try{ fig = '<div class="fig">' + renderHinhVeHtml(q.hinhVe) + '</div>'; }catch(e){ return null; } }
+    const o = {c:s.c, b:s.b, m:s.m, k:s.k, q:q.cauhoi + fig, s:q.loigiai || ''};
+    if(s.t === 'n'){ const a = tlnNorm(q.dapan); if(a == null) continue; o.t = 'n'; o.a = a; }
+    else { o.o = ['A','B','C','D'].map(l=> q[l]); o.a = 'ABCD'.indexOf(q.dapan); if(o.a < 0 || q.dapan.length !== 1) continue; }
+    return o; }
+  return null; }
 async function loadPack(g){
   if(GM){ try{ await loadEngine(); const p = buildPack(+g); if(p.length) return PACK[g] = p; }catch(e){ console.warn(e); } }
   if(!PACK[g]) PACK[g] = await (await fetch('q/q' + g + '.json?v=' + DATA_V, {cache:'no-cache'})).json();
@@ -2406,9 +2426,9 @@ function gainXp(n){ save.xp += n; let up = false; while(save.xp >= xpNeed(save.l
 const used = new Set();
 function pickQuestion(M){
   if(M.kind === 'wb'){ const all = PACK[grade], open = new Set(zones.filter(z=> !z.lock).map(z=> z.ci)); M.seen = M.seen || new Set();
-    let cand = all.map((q, i)=> [q, i]).filter(([q, i])=> open.has(q.c) && !M.seen.has(i)); if(!cand.length){ M.seen.clear(); cand = all.map((q, i)=> [q, i]).filter(([q])=> open.has(q.c)); }
-    const [q, i] = cand[Math.floor(Math.random()*cand.length)]; M.seen.add(i); return Object.assign({}, q, {rv:false}); }
-  const all = PACK[grade], pool = all.map((q, i)=> [q, i]).filter(([q])=> q.c === M.Z.ci);
+    let cand = all.map((q, i)=> [q, i]).filter(([q, i])=> open.has(q.c) && !q.bad && !M.seen.has(i)); if(!cand.length){ M.seen.clear(); cand = all.map((q, i)=> [q, i]).filter(([q])=> open.has(q.c) && !q.bad); }
+    const [q, i] = cand[Math.floor(Math.random()*cand.length)]; M.seen.add(i); const Q = qMake(q); if(!Q){ q.bad = 1; return pickQuestion(M); } return Object.assign({}, Q, {rv:false}); }
+  const all = PACK[grade], pool = all.map((q, i)=> [q, i]).filter(([q])=> q.c === M.Z.ci && !q.bad);
   const GSEQ = [['NB','TH'], ['TH'], ['TH','VD'], ['VD','TH'], ['VD','TH']];   // bài kiểm tra Hộ vệ: 1 NB · 2 TH · 2 VD
   const SEQ = M.kind === 'guard' || M.kind === 'redo' || M.kind === 'market';
   const want = SEQ ? GSEQ[M._qi || 0] : M.kind === 'well' || M.kind === 'snow' ? [M.want] : M.kind === 'boss' ? ['VD','TH'] : M.kind === 'elite' ? ['TH','VD'] : ['NB','TH'];
@@ -2417,7 +2437,7 @@ function pickQuestion(M){
   { const rv = R.retry.length && Math.random() < 0.5 ? pool.filter(([q, i])=> R.retry.includes(q.k) && !used.has(grade + ':' + i) && ((M.kind !== 'well' && M.kind !== 'snow') || q.m === M.want)) : [];
     if(rv.length){ cand = rv; revenge = true; } else { const un = cand.filter(([q])=> !R.d[q.k]); if(un.length && Math.random() < 0.75) cand = un; } }
   if(window.G && window.G.figOnly){ const f = cand.filter(([q])=> /class="fig"/.test(q.q)); if(f.length) cand = f; }
-  const [q, i] = cand[Math.floor(Math.random()*cand.length)]; used.add(grade + ':' + i); return Object.assign({}, q, {rv:revenge});
+  const [q, i] = cand[Math.floor(Math.random()*cand.length)]; used.add(grade + ':' + i); const Q = qMake(q); if(!Q){ q.bad = 1; return pool.length > 1 ? pickQuestion(M) : null; } return Object.assign({}, Q, {rv:revenge});
 }
 let quizTimer = null, curQ = null;
 /* ----- thời gian trả lời: Nhận biết 45 giây, Thông hiểu 60 giây, Vận dụng 180 giây (gấp đôi trước), có hình +20 giây;
@@ -2426,7 +2446,7 @@ const WORD_KW = 'người|bác|anh|chị|chú|ông|bà|gia đình|công ty|cửa
 const WORD_RE = new RegExp('(?<![\\p{L}\\p{N}])(' + WORD_KW + ')(?![\\p{L}\\p{N}])', 'iu');
 function isWordQ(q){ if(q._w != null) return q._w; const t = String(q.q).replace(/<[^>]+>/g, ' ').replace(/\$[^$]*\$/g, ' X ').replace(/\s+/g, ' ').trim();
   return q._w = t.split(' ').length >= 25 && WORD_RE.test(t); }
-const qSecs = (q, fig)=> Math.round((isWordQ(q) ? 300 : (q.m === 'VD' ? 180 : q.m === 'TH' ? 60 : 45) + (fig ? 20 : 0))*(1 + eqStat('time')/100));
+const qSecs = (q, fig)=> Math.round((isWordQ(q) ? 300 : (q.m === 'VD' ? 180 : q.m === 'TH' ? 60 : 45) + (fig ? 20 : 0) + (q.t === 'n' ? 30 : 0))*(1 + eqStat('time')/100));   // trả lời ngắn: không có phương án để dò, thêm 30 giây
 /* ----- chống gian lận khi trả lời câu đố -----
    • rời màn hình (chuyển tab/ứng dụng, bấm sang cửa sổ khác > 1,5 giây) khi câu hỏi đang mở → câu đó tính sai
    • câu hỏi bị che mờ ngay khi cửa sổ mất tiêu điểm; chặn bôi đen/sao chép/nhấn giữ (Google Lens); hình mờ tên + SBD
@@ -2453,7 +2473,7 @@ function qbStart(){ qbStop(); const L = [];
     // số trong công thức KaTeX: từng khối chữ số
     root.querySelectorAll('.katex-html .mord, .katex-html .mbin + .mord').forEach(e=>{ if(/\d/.test(e.textContent) && !e.querySelector('.mord')) L.push(e); });
     // số trong chữ thường (ngoài công thức)
-    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode:n=> n.parentElement.closest('.katex, .wm, .aiw, .fig, b') ? NodeFilter.FILTER_REJECT : /\d/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT}), T = [];
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode:n=> n.parentElement.closest('.katex, .wm, .aiw, .fig, b, .kp, .tlnD, .tlnH') ? NodeFilter.FILTER_REJECT : /\d/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT}), T = [];
     while(tw.nextNode()) T.push(tw.currentNode);
     T.forEach(n=>{ const f = document.createDocumentFragment(); n.nodeValue.split(/(\d+(?:[.,]\d+)*)/).forEach((part, i)=>{ if(!part) return; if(i % 2){ const sp = document.createElement('span'); sp.className = 'bn'; sp.textContent = part; f.appendChild(sp); L.push(sp); } else f.appendChild(document.createTextNode(part)); }); n.replaceWith(f); }); });
   // đề không có số: làm mờ luân phiên cả từng công thức
@@ -2480,11 +2500,19 @@ function askQuiz(M){
       $('qMeta').innerHTML = `${M.name}${WBK || RDO || M.lvl === '' ? '' : ' · Lv' + M.lvl} · ${META[grade][q.c].ten} · ${({NB:'Nhận biết', TH:'Thông hiểu', VD:'Vận dụng'})[q.m] || ''}<br><span style="color:#ffb0a0">🔒 Rời màn hình / chuyển tab khi đang trả lời = câu sai + trừ điểm chương (tăng dần)</span>${M.kind === 'guard' && !FARM ? `<span id="qCap" style="color:#ffd76a">${QZ.cap ? '<br>' + QZ.cap : ''}</span>` : ''}`;
       let lock = fastQ() ? 0 : LOCK_S[q.m] + (fig ? 3 : 0) || 0; const lock0 = lock;
       const exam = M.kind === 'guard' || WBK || RDO || MKT; $('qText').innerHTML = (exam ? `<div class="aiw">${AI_WARN}</div>` : '') + q.q + `<div class="wm">${(wmText(exam) + ' · ').repeat(14)}</div>`; $('qRes').innerHTML = (lock ? `<div class="hint" id="qLock">🤔 Đọc kỹ đề, tự nháp — đáp án hiện sau <b id="qLockN">${lock}</b> giây<div class="lockbar"><div id="qLockB" style="width:0%"></div></div></div>` : '') + (q.rv ? (FARM ? '<div class="hint">🔁 Dạng bài em từng làm sai, lần này làm cho đúng nhé!</div>' : '<div class="hint">🔁 Dạng bài em từng làm sai — trả lời đúng để <b>báo thù</b> và nhận thêm kinh nghiệm!</div>') : '') + (tut && !FARM && tut.i <= 4 ? '<div class="hint">💡 Trả lời <b>đúng</b>: quái choáng, yếu đi một nửa và hạ được nhiều kinh nghiệm. Trả lời <b>sai</b> hoặc hết giờ: quái <b>biến hình</b> và hạ nó cũng <b>không được kinh nghiệm</b>!</div>' : '');
-      $('qOpts').innerHTML = q.o.map((o, i)=> `<button class="opt" data-i="${i}"${lock ? ' disabled' : ''}><b>${'ABCD'[i]}</b><span>${String(o).replace(/\.\s*$/, '')}</span></button>`).join('');
+      const TL = q.t === 'n'; let typed = ''; $('qOpts').classList.toggle('n', TL);
+      $('qOpts').innerHTML = TL ? `<div class="tlnD" id="qIn"></div><div class="kp">${['7','8','9','⌫','4','5','6','−','1','2','3',',','0'].map(c=> `<button class="opt" data-k="${c}"${lock ? ' disabled' : ''}>${c}</button>`).join('')}<button class="opt kOk" data-k="ok"${lock ? ' disabled' : ''}>✔ Trả lời</button></div><div class="tlnH">Trả lời ngắn: ghi số nguyên hoặc số thập phân, dấu phẩy thập phân (vd -2,5)</div>`
+        : q.o.map((o, i)=> `<button class="opt" data-i="${i}"${lock ? ' disabled' : ''}><b>${'ABCD'[i]}</b><span>${String(o).replace(/\.\s*$/, '')}</span></button>`).join('');
+      const key = c=>{ if(done || lock > 0) return; if(c === 'ok'){ if(tlnNorm(typed) == null){ toast('Nhập đáp số trước đã nhé', 1600); return; } finish(typed); return; }
+        if(c === '⌫') typed = typed.slice(0, -1); else if(c === '−' || c === '-'){ typed = typed.startsWith('-') ? typed.slice(1) : '-' + typed; } else if(c === ',' || c === '.'){ if(!typed.includes(',')) typed = (typed === '' || typed === '-' ? typed + '0' : typed) + ','; } else if(/^\d$/.test(c) && typed.replace(/[-,]/g, '').length < 9) typed += c;
+        $('qIn').textContent = typed; sfx('click'); };
+      const onKey = e=>{ if(!TL || done) return; const c = e.key === 'Enter' ? 'ok' : e.key === 'Backspace' ? '⌫' : e.key; if(!/^(\d|ok|⌫|-|,|\.)$/.test(c)) return; e.preventDefault(); e.stopPropagation(); key(c); };
+      if(TL) addEventListener('keydown', onKey, true);
       $('qOpts').classList.toggle('wait', lock > 0); if(lock) requestAnimationFrame(()=>{ const b = $('qLockB'); if(b) b.style.width = (100/lock0) + '%'; });
       renderMath($('qText')); renderMath($('qOpts')); requestAnimationFrame(()=> fitFigs($('qText'))); if(exam) qbStart();
-      const finish = (i, away)=>{ if(done) return; done = true; qbStop(); QZ.fail = null; clearTimeout(QZ.t); tms.push(Math.round((Date.now() - tq)/1000)); if(away){ offN++; acLog('off', {c:q.c, m:q.m}); } clearInterval(quizTimer); const ok = i === q.a; sfx(ok ? 'ok' : 'bad');
-        $('qOpts').querySelectorAll('.opt').forEach((b, j)=>{ b.disabled = true; if(j === q.a) b.classList.add('ok'); else if(j === i) b.classList.add('bad'); });
+      const finish = (i, away)=>{ if(done) return; done = true; removeEventListener('keydown', onKey, true); qbStop(); QZ.fail = null; clearTimeout(QZ.t); tms.push(Math.round((Date.now() - tq)/1000)); if(away){ offN++; acLog('off', {c:q.c, m:q.m}); } clearInterval(quizTimer); const ok = TL ? typeof i === 'string' && tlnEq(i, q.a) : i === q.a; sfx(ok ? 'ok' : 'bad');
+        $('qOpts').querySelectorAll('.opt').forEach((b, j)=>{ b.disabled = true; if(!TL){ if(j === q.a) b.classList.add('ok'); else if(j === i) b.classList.add('bad'); } });
+        if(TL){ const D = $('qIn'); D.classList.add(ok ? 'ok' : 'bad'); if(!ok) D.innerHTML = (typeof i === 'string' ? `<s style="opacity:.6;margin-right:12px">${i}</s>` : '') + q.a; }
         const st = save.stat[grade] = save.stat[grade] || {}; const k = q.c; st[k] = st[k] || [0, 0]; st[k][1]++; if(ok){ st[k][0]++; save.stars++; right++; if(isWordQ(q)) save.wq = (save.wq || 0) + 1; } const sec = tms[tms.length - 1]; det.push([q.m || 'TH', ok ? 1 : 0, sec, away ? 1 : 0]); recAnswer(q, ok, sec, M.kind);
         const R = chRec(grade, q.c); R.retry = R.retry || []; let rvTxt = '';
         if(ok){ save.streak = (save.streak || 0) + 1; if(q.rv && q.k != null){ R.retry = R.retry.filter(x=> x !== q.k); rvOk++; rvTxt = FARM ? ' 🔁 <b>Đã làm đúng dạng từng sai!</b>' : ' 🔁 <b>Báo thù thành công!</b>'; } }
@@ -2492,7 +2520,7 @@ function askQuiz(M){
         hero.emote(ok ? 'happy' : 'sad', ok ? 1.8 : 2.4); persist(); refreshFlags(); updHud();
         step++; if(!ok) wrong++; const more = WBK ? wrong < WB_LIVES : step < total;
         const sk = save.streak || 0, fin = RDO ? right >= REDO_PASS : MKT ? right >= 4 : M.kind === 'guard' ? right >= 3 : big ? right >= 2 : right === 1;
-        $('qRes').innerHTML = (away ? '<div class="res bad" style="margin-bottom:8px">⚠ <b>Em đã rời màn hình trò chơi khi đang trả lời</b> — câu này tính <b>sai</b>, bị <b>trừ ' + fmtS((PEN_STEP*(chRec(grade, q.c).po || 1)).toFixed(1)) + ' điểm chuyên cần</b> chương này (lần ' + (chRec(grade, q.c).po || 1) + ' — mỗi lần sau trừ nặng hơn)' + ((QZ.kind === 'guard' || QZ.kind === 'market') && txOn() ? ' và điểm thường xuyên' : '') + '.</div>' : '') + `<div class="res ${ok ? 'ok' : 'bad'}">${ok ? '✅ <b>Chính xác!</b> ' + (more ? 'Tiếp câu sau…' : big ? '' : M.kind === 'snow' ? `Giếng cho em <b>+${M.drop} ❄️</b> cầu tuyết!` : M.kind === 'well' ? `Giếng cho em <b>+${M.drop} 💧</b>!` : 'Quái vật choáng váng và yếu đi một nửa — hạ nó nhanh lên!') + rvTxt + (sk >= 2 ? (FARM ? `<br>🔥 Chuỗi đúng <b>${sk}</b>` : `<br>🔥 Chuỗi đúng <b>${sk}</b> — kinh nghiệm ×${streakMul(sk).toFixed(1)}`) : '') : (i < 0 ? '⏰ <b>Hết giờ!</b> ' : '❌ <b>Sai rồi!</b> ') + (FARM ? (more ? 'Chuỗi đúng bị mất.' : M.kind === 'snow' ? 'Lần này chưa được cầu tuyết.' : M.kind === 'well' ? 'Lần này giếng chưa cho nước.' : '') + (!more && !fin && (M.kind === 'well' || M.kind === 'snow') ? '<br>Dạng này sẽ quay lại để em làm lại nhé.' : '') : (more ? 'Chuỗi đúng bị mất.' : 'Quái vật nổi giận và <b>biến hình</b>!') + (!more && !fin ? '<br>⚠ Hạ nó cũng <b>không được kinh nghiệm</b> — dạng này sẽ quay lại làm <b>câu báo thù</b>.' : ''))}
+        $('qRes').innerHTML = (away ? '<div class="res bad" style="margin-bottom:8px">⚠ <b>Em đã rời màn hình trò chơi khi đang trả lời</b> — câu này tính <b>sai</b>, bị <b>trừ ' + fmtS((PEN_STEP*(chRec(grade, q.c).po || 1)).toFixed(1)) + ' điểm chuyên cần</b> chương này (lần ' + (chRec(grade, q.c).po || 1) + ' — mỗi lần sau trừ nặng hơn)' + ((QZ.kind === 'guard' || QZ.kind === 'market') && txOn() ? ' và điểm thường xuyên' : '') + '.</div>' : '') + `<div class="res ${ok ? 'ok' : 'bad'}">${ok ? '✅ <b>Chính xác!</b> ' + (more ? 'Tiếp câu sau…' : big ? '' : M.kind === 'snow' ? `Giếng cho em <b>+${M.drop} ❄️</b> cầu tuyết!` : M.kind === 'well' ? `Giếng cho em <b>+${M.drop} 💧</b>!` : 'Quái vật choáng váng và yếu đi một nửa — hạ nó nhanh lên!') + rvTxt + (sk >= 2 ? (FARM ? `<br>🔥 Chuỗi đúng <b>${sk}</b>` : `<br>🔥 Chuỗi đúng <b>${sk}</b> — kinh nghiệm ×${streakMul(sk).toFixed(1)}`) : '') : (typeof i === 'number' && i < 0 ? '⏰ <b>Hết giờ!</b> ' : '❌ <b>Sai rồi!</b> ') + (TL ? `Đáp số đúng là <b>${q.a}</b>. ` : '') + (FARM ? (more ? 'Chuỗi đúng bị mất.' : M.kind === 'snow' ? 'Lần này chưa được cầu tuyết.' : M.kind === 'well' ? 'Lần này giếng chưa cho nước.' : '') + (!more && !fin && (M.kind === 'well' || M.kind === 'snow') ? '<br>Dạng này sẽ quay lại để em làm lại nhé.' : '') : (more ? 'Chuỗi đúng bị mất.' : 'Quái vật nổi giận và <b>biến hình</b>!') + (!more && !fin ? '<br>⚠ Hạ nó cũng <b>không được kinh nghiệm</b> — dạng này sẽ quay lại làm <b>câu báo thù</b>.' : ''))}
           ${!ok && q.s ? `<div class="sol"><b>Lời giải:</b> ${q.s}</div>` : ''}</div><button class="go">${more ? 'Câu tiếp theo ➜' : WBK || MKT ? '📊 Xem kết quả' : FARM ? '👍 Tiếp tục' : '⚔ Vào trận!'}</button>${WBK && more ? '<button class="go" id="qStop" style="background:#3a4470;color:#e8ecff;margin-top:8px">🏳 Dừng thử thách (mất các tim còn lại)</button>' : ''}`;
         renderMath($('qRes'));
         const go = $('qRes').querySelector('.go'), lbl = go.textContent; let wait = ok || fastQ() ? 0 : (q.s ? 6 : 3);
@@ -2501,7 +2529,7 @@ function askQuiz(M){
         go.onclick = ()=>{ if(go.disabled) return; sfx('click'); if(more) one(); else end(); };
         if($('qStop')) $('qStop').onclick = ()=>{ if(!confirm('Dừng thử thách? Các tim còn lại tính là câu sai.')) return; stopped = true; end(); };
       };
-      $('qOpts').querySelectorAll('.opt').forEach(b=> b.onclick = ()=> finish(+b.dataset.i)); QZ.fail = ()=> finish(-1, true); $('quiz').classList.remove('away'); if(document.hidden || !document.hasFocus()) qAway(document.hidden);
+      $('qOpts').querySelectorAll('.opt').forEach(b=> b.onclick = ()=> TL ? key(b.dataset.k) : finish(+b.dataset.i)); QZ.fail = ()=> finish(-1, true); $('quiz').classList.remove('away'); if(document.hidden || !document.hasFocus()) qAway(document.hidden);
       $('qTime').textContent = left >= 100 ? mmss(left) : left; $('qTime').style.color = ''; clearInterval(quizTimer);
       quizTimer = setInterval(()=>{ if(lock > 0){ lock--; const n = $('qLockN'), b = $('qLockB'); if(n) n.textContent = lock; if(b) b.style.width = (100*(lock0 - lock + 1)/lock0) + '%';
           if(lock <= 0){ $('qOpts').classList.remove('wait'); $('qOpts').querySelectorAll('.opt').forEach(b=> b.disabled = false); const L = $('qLock'); if(L) L.remove(); sfx('click'); } }
