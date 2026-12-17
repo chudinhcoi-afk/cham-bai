@@ -202,7 +202,11 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-
 @media (max-width:700px){ #mini{width:104px;height:104px} #topR{--mw:104px} #zoomB button{width:32px;height:32px;font-size:18px} #hud{min-width:0;padding:6px 10px 6px 6px} #hud .av{width:38px;height:38px} #zone{top:auto;bottom:178px;font-size:12px} #quiz .opts{grid-template-columns:1fr} #quiz .q{font-size:15px} .abtn{width:70px;height:70px} #tip{top:auto;bottom:220px;font-size:14px} }
 @media (hover:hover) and (pointer:fine){ #joy{display:none} }
 #game,#c{touch-action:none}
-.tbtns{display:flex;gap:6px}
+.tbtns{display:flex;gap:6px;align-items:center}
+/* thanh nút chỉ còn biểu tượng (rê chuột thấy tên); nút ☰ thu cả thanh lại */
+.tbtns .t{display:none}.tbtns .ibtn{padding:6px 9px;font-size:17px;line-height:1.2}.tbtns .cbadge{margin-left:2px}
+.tbtns.thu>.ibtn:not(#bFold){display:none}#bFold{opacity:.85;font-size:15px}
+#bFold .dot{display:inline-block;width:8px;height:8px;margin-left:3px;border-radius:50%;background:#e5484d;vertical-align:top}
 #hud{left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top))}#topR{right:calc(12px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top))}
 #act{bottom:calc(22px + env(safe-area-inset-bottom))}#joy{bottom:calc(24px + env(safe-area-inset-bottom))}
 /* điện thoại cầm dọc: thu gọn bảng thông tin, bản đồ nhỏ, nút chỉ còn biểu tượng */
@@ -289,7 +293,7 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
     <div class="pbar"><div id="xpBar" style="background:linear-gradient(90deg,#4aa3ff,#7b5cff)"></div><span id="xpTxt"></span></div><div id="fmHud"></div><div id="cloud"></div><div id="peerN" style="font-size:10px;opacity:.85"></div></div></div>
   <div id="zone">🏡 Nhà</div>
   <div id="topR"><div id="zoomB"><button id="zIn" title="Phóng to (lăn chuột / chụm 2 ngón)">＋</button><button id="zOut" title="Thu nhỏ — nhìn toàn cảnh">－</button></div><canvas id="mini" width="300" height="300"></canvas>
-    <div class="tbtns"><button class="ibtn" id="bChat" title="Kênh chat">💬<span class="t"> Chat</span><span class="cbadge hidden" id="chatBadge"></span></button><button class="ibtn" id="bQ" title="Nhiệm vụ">📜<span class="t"> Nhiệm vụ</span><span class="cbadge hidden" id="qBadge"></span></button><button class="ibtn" id="bKho" title="Kho">🧺<span class="t"> Kho</span></button><button class="ibtn" id="bEq" title="Ngoại hình">👗<span class="t"> Ngoại hình</span><span class="cbadge hidden" id="eqBadge"></span></button><button class="ibtn" id="bBook" title="Sổ tay">📖<span class="t"> Sổ tay</span></button><button class="ibtn" id="bGear" title="Cài đặt">⚙</button><button class="ibtn" id="bHome" title="Bản đồ">🗺<span class="t"> Bản đồ</span></button></div></div>
+    <div class="tbtns"><button class="ibtn" id="bChat" title="Kênh chat">💬<span class="t"> Chat</span><span class="cbadge hidden" id="chatBadge"></span></button><button class="ibtn" id="bQ" title="Nhiệm vụ">📜<span class="t"> Nhiệm vụ</span><span class="cbadge hidden" id="qBadge"></span></button><button class="ibtn" id="bKho" title="Kho">🧺<span class="t"> Kho</span></button><button class="ibtn" id="bEq" title="Ngoại hình">👗<span class="t"> Ngoại hình</span><span class="cbadge hidden" id="eqBadge"></span></button><button class="ibtn" id="bBook" title="Sổ tay">📖<span class="t"> Sổ tay</span></button><button class="ibtn" id="bGear" title="Cài đặt">⚙</button><button class="ibtn" id="bHome" title="Bản đồ">🗺<span class="t"> Bản đồ</span></button><button class="ibtn" id="bFold" title="Thu gọn">›</button></div></div>
   <div id="toast"></div>
   <div id="tip" class="hidden"></div>
   <button id="challenge" class="hidden">⚔ Thách đấu</button>
@@ -2232,6 +2236,13 @@ function joyMove(e){ const r = joy.getBoundingClientRect(), dx = e.clientX - (r.
 labWire(); $('bAtk').onclick = ()=> attack(); $('bSkill').onclick = ()=> skill(); $('challenge').onclick = ()=> challenge(near);
 $('bHome').onclick = ()=>{ sfx('click'); persist(); showMenu(); };
 $('bBook').onclick = ()=>{ sfx('click'); openBook(); };
+// thu gọn / mở thanh nút; nhớ lựa chọn trên máy này; thu gọn mà có tin mới thì nút ☰ hiện chấm đỏ
+(()=>{ const bar = document.querySelector('.tbtns'), b = $('bFold'); if(!bar || !b) return;
+  const paint = ()=>{ const thu = bar.classList.contains('thu'), moi = [...bar.querySelectorAll('.cbadge')].some(x=> !x.classList.contains('hidden'));
+    b.innerHTML = thu ? '☰' + (moi ? '<span class="dot"></span>' : '') : '›'; b.title = thu ? 'Mở thanh nút' : 'Thu gọn'; };
+  try{ if(localStorage.getItem('mbp_game_tb') === '1') bar.classList.add('thu'); }catch(e){}
+  b.onclick = ()=>{ sfx('click'); bar.classList.toggle('thu'); try{ localStorage.setItem('mbp_game_tb', bar.classList.contains('thu') ? '1' : '0'); }catch(e){} paint(); };
+  new MutationObserver(paint).observe(bar, {subtree:true, attributes:true, attributeFilter:['class']}); paint(); })();
 $('book').onclick = e=>{ if(e.target.id === 'book') $('book').classList.add('hidden'); };
 // ----- màn hình trang bị: hình nhân 5 ô + xem trước 3D + danh sách theo ô + so sánh chỉ số -----
 const EQ_POS = {hat:'1/1', armor:'1/2', boots:'1/3', charm:'3/1', weapon:'3/2', acc:'3/3'};
