@@ -464,7 +464,7 @@ async function login(ma, sbd, ten){
 const maxGrade = ()=> save.acct && save.acct.khoi ? save.acct.khoi : 99;
 let khoiChecked = 0;
 async function refreshKhoi(force){ const A = save.acct; if(!A || (!force && Date.now() - khoiChecked < 60000)) return false; khoiChecked = Date.now();
-  try{ const lop = await fb('game/lop/' + A.ma); if(!lop) return false; const lc = JSON.stringify(lop.lich || null) !== JSON.stringify(A.lich || null); if(lc){ A.lich = lop.lich || null; persist(); } chotUpdate(lop.txk || null); A.labg = (lop.labg && lop.labg[A.sbd]) || null; if((+lop.khoi || null) !== A.khoi){ A.khoi = +lop.khoi || null; A.lop = lop.ten || A.lop; persist(); return true; } return lc; }catch(e){} return false; }
+  try{ const lop = await fb('game/lop/' + A.ma); if(!lop) return false; const lc = JSON.stringify(lop.lich || null) !== JSON.stringify(A.lich || null); if(lc){ A.lich = lop.lich || null; persist(); } chotUpdate(lop.txk || null); A.labg = (lop.labg && lop.labg[A.sbd]) || null; A.snm = lop.sn || null; if((+lop.khoi || null) !== A.khoi){ A.khoi = +lop.khoi || null; A.lop = lop.ten || A.lop; persist(); return true; } return lc; }catch(e){} return false; }
 function logout(){ switchSave(SAVE_KEY); renderAcct(); showMenu(); }
 let syncT = null;
 function cloudTxt(t){ const el = $('cloud'); if(el) el.textContent = t; }
@@ -3416,8 +3416,17 @@ const snVN = (ms = snNow())=> new Date(ms + 7*3600e3);            // giờ Việ
 const snDay = (ms = snNow())=> snVN(ms).toISOString().slice(0, 10);
 const snMin = (ms = snNow())=>{ const d = snVN(ms); return d.getUTCHours()*60 + d.getUTCMinutes() + d.getUTCSeconds()/60; };
 const snTst = ()=> SN_TEST || SN.tst;      // đang ở sân thử (không giờ giấc, không thưởng)
-function snPhase(ms){ if(snTst()) return 'play'; const m = snMin(ms); return m < SN_OPEN ? 'pre' : m < SN_START ? 'lobby' : m < SN_END ? 'play' : 'post'; }
-const snLeft = to=> Math.max(0, Math.round((to - snMin())*60));    // số giây còn đến mốc (phút trong ngày)
+// thầy/cô mở sân bằng tay trong MathBank: game/lop/{mã}/sn = {a: giờ máy chủ lúc bấm, d: số phút, m: 'that' (ván thật, có thưởng) | 'thu' (chơi thử)}
+const SN_LOBBY_TAY = 2;   // ván thật mở tay: 2 phút đầu để vào sân, lấy cầu
+const snHM = ms=>{ const d = snVN(ms); return String(d.getUTCHours()).padStart(2, '0') + String(d.getUTCMinutes()).padStart(2, '0'); };
+function snManual(ms = snNow()){ const M = save.acct && save.acct.snm; if(!M || !(+M.a > 0) || !(+M.d > 0)) return null;
+  const o = +M.a, e = o + Math.min(240, +M.d)*60000, thu = M.m === 'thu'; if(ms < o - 60000 || ms > e + (thu ? 0 : 5*60000)) return null;   // ván thật: xem kết quả thêm 5 phút
+  return {man:1, m:thu ? 'thu' : 'that', o, s:thu ? o : Math.min(e, o + SN_LOBBY_TAY*60000), e, dk:snDay(o) + '-m' + snHM(o)}; }
+function snReg(ms = snNow()){ const d0 = Date.parse(snDay(ms) + 'T00:00:00Z') - 7*3600e3; return {o:d0 + SN_OPEN*60000, s:d0 + SN_START*60000, e:d0 + SN_END*60000, dk:snDay(ms)}; }
+const snWin = (ms = snNow())=> SN.on && SN.win ? SN.win : (snManual(ms) || snReg(ms));
+function snPhase(ms = snNow()){ if(snTst()) return 'play'; const W = snWin(ms); return ms < W.o ? 'pre' : ms < W.s ? 'lobby' : ms < W.e ? 'play' : 'post'; }
+const snLeft = k=> Math.max(0, Math.round((snWin()[k] - snNow())/1000));    // số giây còn đến mốc: 'o' mở cổng, 's' bắt đầu ném, 'e' hết giờ
+async function snPullMan(){ const A = save.acct; if(!A) return; try{ const v = await snFbT(`game/lop/${A.ma}/sn`, 6000); A.snm = v || null; }catch(e){} }
 const snUid = ()=> fbAuth && fbAuth.uid;
 const snSc = k=> ((k && k.h) || 0) + ((k && k.f) || 0);
 const snFrozen = u=> (SN.fz[u] || 0) > performance.now();
@@ -3529,12 +3538,14 @@ async function snEnterAsk(){ if(SN.on) return;
   const A = save.acct; auInit(); sfx('click');
   if(!A || !fbAuth) return snInfo('Sân ném tuyết dành cho học sinh đã vào lớp. Em đăng nhập lớp để chơi cùng các bạn nhé.');
   const kh = snKhoi(A); if(+grade !== kh) return snInfo(kh ? `Sân ném tuyết của em ở vùng đất Lớp ${kh}.` : 'Chưa biết em học khối mấy. Nhờ thầy/cô ghi khối cho lớp trong MathBankPro nhé.');
-  SN.tst = false; const ph0 = snPhase(); if(snMeTester() && (ph0 === 'pre' || ph0 === 'post')) SN.tst = true;
-  const ph = snPhase(); if(ph === 'pre') return snInfo(); if(ph === 'post') return snResultDlg(snDay(), String(kh));
+  SN.busy = true; SN.busyAt = performance.now(); await snPullMan(); SN.busy = false;   // xem thầy/cô có vừa mở sân bằng tay không
+  SN.tst = false; SN.win = null; const mw = snManual(); if(mw && mw.m === 'thu') SN.tst = true;
+  const ph0 = snPhase(); if(!SN.tst && snMeTester() && (ph0 === 'pre' || ph0 === 'post')) SN.tst = true;
+  SN.win = SN.tst ? (mw && mw.m === 'thu' ? mw : null) : snWin(); const ph = snPhase(); if(ph === 'pre') return snInfo(); if(ph === 'post') return snResultDlg(SN.win.dk, String(kh), SN.win);
   SN.busy = true; SN.busyAt = performance.now();
   try{ await snJoin(); }
   catch(e){ console.error(e); toast('❄️ Chưa vào được sân: ' + String(e && e.message || e).slice(0, 80), 4200); }
-  finally{ SN.busy = false; if(!SN.on) SN.tst = false; } }
+  finally{ SN.busy = false; if(!SN.on){ SN.tst = false; SN.win = null; } } }
 // khối của em: ghi trong lớp; lớp chưa ghi khối thì đọc số đầu tên lớp (10A9 → 10); tài khoản thử lấy vùng đất đang đứng
 function snKhoi(A){ const k = +A.khoi || +((String(A.lop || '').match(/^\s*(\d{1,2})(?!\d)/) || [])[1]) || 0;
   return k >= 6 && k <= 12 ? k : snIsTester(A.ma, A.sbd) ? +grade : 0; }
@@ -3547,9 +3558,9 @@ function snRules(){ return `<div class="fmList">${fmRow('⏰', 'Cổng mở 20:2
   ${fmRow('🎯', 'Ném trúng bạn đội kia', 'Bạn ấy đóng băng 3 giây, đội em +1 điểm. Bị ném trúng không mất điểm.')}
   ${fmRow('🏰', 'Ném vào pháo đài đội kia', 'Phá đổ pháo đài trước thì đội em thắng. Hết giờ thì đội nhiều điểm hơn thắng.')}
   ${fmRow('🏆', 'Nhất +2, nhì +1, ba +1 điểm thường xuyên', `Xếp theo số lần ném trúng (bạn và pháo đài) của cả sân. Đội thắng: mỗi bạn có ném trúng +${SN_XU} 🪙.`)}</div>`; }
-function snInfo(msg){ const ph = snPhase(), wait = ph === 'pre' ? snLeft(SN_OPEN) : 0;
+function snInfo(msg){ const ph = snPhase(), wait = ph === 'pre' ? snLeft('o') : 0;
   fmOpen(fmHd('❄️ Sân ném tuyết', msg || (wait ? `Cổng mở lúc 20:25, còn ${wait >= 3600 ? Math.floor(wait/3600) + ' giờ ' + Math.floor(wait % 3600/60) + ' phút' : mmss(wait)} nữa.` : '')) + snRules()); }
-async function snJoin(){ const A = save.acct, uid = snUid(), k = String(snKhoi(A)), dk = snTst() ? 'thu' : snDay(), base = `game/tuyet/${k}/${dk}`;
+async function snJoin(){ const A = save.acct, uid = snUid(), k = String(snKhoi(A)), dk = snTst() ? 'thu' : (SN.win || snWin()).dk, base = `game/tuyet/${k}/${dk}`;
   let I, P, K; try{ [I, P, K] = await Promise.all([snFbT(base + '/i'), snFbT(base + '/p'), snFbT(base + '/k')]); }
   catch(e){ toast(e.message === 'DENIED' ? '❄️ Máy chủ chưa mở sân ném tuyết — nhờ thầy/cô bật nhé' : '❄️ Chưa kết nối được máy chủ — thử lại sau ít phút', 3200); return; }
   I = I || {}; P = P || {}; K = K || {}; const now = snNow(), live = Object.keys(P).filter(u=> u !== uid && P[u] && now - (P[u].t || 0) < 20000);
@@ -3563,7 +3574,7 @@ async function snJoin(){ const A = save.acct, uid = snUid(), k = String(snKhoi(A
   catch(e){ toast(e.message === 'DENIED' ? '❄️ Máy chủ chưa mở sân ném tuyết — nhờ thầy/cô bật nhé' : '❄️ Chưa vào được sân — thử lại nhé', 3200); return; }
   I[uid] = rec; const mk = K[uid] || {};
   Object.assign(SN, {k, dk, base, tm, I, P:{}, K, h:mk.h || 0, f:mk.f || 0, st:+mk.s || 0});
-  if(!snTst()){ save.sn = save.sn || {}; save.sn.pend = save.sn.pend || {}; save.sn.pend[dk] = k; persist(); }
+  if(!snTst()){ save.sn = save.sn || {}; save.sn.pend = save.sn.pend || {}; save.sn.pend[dk] = k; if(SN.win && SN.win.man){ save.sn.pe = save.sn.pe || {}; save.sn.pe[dk] = SN.win.e; } persist(); }
   SN.fell = [snFort(0, I, K).fell, snFort(1, I, K).fell];
   try{ snEnter(); }
   catch(e){ console.error(e); clearInterval(SN.timer); SN.timer = null; SN.on = false; try{ snHud(false); buildWorld(SN.g != null ? SN.g : grade); snGateBack(); peerStart(); }catch(e2){ console.error(e2); }
@@ -3577,9 +3588,9 @@ function snEnter(){ const g = grade; SN.g = g;
   buildArena(); const sp = snSpawn(); player.position.set(sp.x, 0, sp.z); player.rotation.y = SN.tm ? 0 : Math.PI; yaw = SN.tm ? Math.PI : 0;
   $('zone').textContent = `❄️ Sân ném tuyết · ${SN_TEAM[SN.tm].ic} đội ${SN_TEAM[SN.tm].n}`; snHud(true);
   clearInterval(SN.timer); SN.timer = setInterval(snTick, 250); snTick();
-  const ph = snPhase(); toast(`❄️ Em ở <b>${SN_TEAM[SN.tm].ic} đội ${SN_TEAM[SN.tm].n}</b>!<br><span style="font-size:.62em">${ph === 'lobby' ? `Còn ${mmss(snLeft(SN_START))} nữa bắt đầu ném — ra 🎅 ông già Noel giữa sân nhận cầu trước nhé` : 'Ra 🎅 ông già Noel giữa sân giải toán nhận cầu, rồi ném vào đội kia và pháo đài của họ'}</span>`, 4600); }
+  const ph = snPhase(); toast(`❄️ Em ở <b>${SN_TEAM[SN.tm].ic} đội ${SN_TEAM[SN.tm].n}</b>!<br><span style="font-size:.62em">${ph === 'lobby' ? `Còn ${mmss(snLeft('s'))} nữa bắt đầu ném — ra 🎅 ông già Noel giữa sân nhận cầu trước nhé` : 'Ra 🎅 ông già Noel giữa sân giải toán nhận cầu, rồi ném vào đội kia và pháo đài của họ'}</span>`, 4600); }
 const snSpawn = ()=> ({x:(Math.random() - 0.5)*12, z:(SN.tm ? -1 : 1)*(26 + Math.random()*1.5)});
-function snExit(){ if(!SN.on) return; SN.on = false; SN.tst = false; clearInterval(SN.timer); SN.timer = null; snDropAll(); fmClose();
+function snExit(){ if(!SN.on) return; SN.on = false; SN.tst = false; SN.win = null; clearInterval(SN.timer); SN.timer = null; snDropAll(); fmClose();
   if(snUid() && SN.base) fb(`${SN.base}/p/${snUid()}`, 'DELETE').catch(()=>{}); if(SN.kDirty) snPutK();
   snHud(false); sfx('lvl'); flashScreen('#ffc24a', 0.6); buildWorld(SN.g);
   snGateBack();
@@ -3762,7 +3773,11 @@ function snTick(){ if(!SN.on || !running) return; const ph = snPhase(), n = Obje
   if(t - SN.lastSend >= per) snSend(); if(t - SN.lastPull >= per) snPull();
   if(t - SN.kt >= (ph === 'play' ? 2500 : 6000)) snPullK(); if(t - SN.it >= 10000) snPullI();
   if(SN.kDirty) snPutK();
-  if(!SN.end && !snTst() && ph === 'post'){ SN.end = {at:t, why:'time'}; snEndShow(); }
+  if(SN.win && SN.win.man){ if(t - (SN.mt || 0) >= 20000){ SN.mt = t; snPullMan(); }   // thầy/cô kéo dài hoặc đóng sân sớm
+    const mw = snManual(); if(!mw || mw.o !== SN.win.o) SN.win.e = Math.min(SN.win.e, snNow()); else SN.win.e = mw.e;
+    const S = save.sn; if(S && S.pe && S.pe[SN.win.dk] && S.pe[SN.win.dk] !== SN.win.e){ S.pe[SN.win.dk] = SN.win.e; persist(); }
+    if(SN.win.m === 'thu' && snNow() >= SN.win.e){ toast('❄️ Thầy/cô đã đóng sân chơi thử', 3000); snExit(); return; } }
+  if(!SN.end && !snTst() && snPhase() === 'post'){ SN.end = {at:t, why:'time'}; snEndShow(); }
   if(!SN.end && snTst() && SN.fell){ const F = [snFort(0), snFort(1)], d = F.map((f, i)=> f.fell > SN.fell[i]);   // sân thử: pháo đài đổ thì hết ván, vào lại có pháo đài mới
     if(d[0] || d[1]){ SN.end = {at:t, why:'fort', win:d[0] && d[1] ? -1 : d[0] ? 1 : 0}; snEndShow(); } }
   if(!SN.end){ const R = snResult(SN.I, SN.K); if(R.how === 'fort'){ SN.end = {at:t, why:'fort', win:R.win}; snEndShow(); } } }
@@ -3798,7 +3813,7 @@ function snHitMe(u){ SN.frz = performance.now() + SN_FRZ; keys = {}; joyV = {x:0
 /* ---------- ném ---------- */
 function snThrow(aim){ if(!SN.on || inQuiz || cine || !$('farm').classList.contains('hidden')) return; const ph = snPhase();
   if(SN.end || ph === 'post'){ toast('Ván hôm nay đã kết thúc', 1800); return; }
-  if(ph !== 'play'){ toast(`⏳ Còn ${mmss(snLeft(SN_START))} nữa mới được ném — lấy cầu tuyết trước nhé`, 2200); return; }
+  if(ph !== 'play'){ toast(`⏳ Còn ${mmss(snLeft('s'))} nữa mới được ném — lấy cầu tuyết trước nhé`, 2200); return; }
   if(snFrozenMe()){ sfx('bad'); return; }
   if(SN.balls <= 0){ sfx('bad'); toast('Hết cầu tuyết — ra 🎅 ông già Noel giữa sân giải toán để nhận thêm', 2400); return; }
   const tn = performance.now(); if(tn - SN.cdT < SN_CD) return; SN.cdT = tn;
@@ -3921,18 +3936,18 @@ function snHud(on){ let el = $('snHud');
     b.addEventListener('pointermove', e=> snAimMove(e)); b.addEventListener('pointerup', e=>{ e.preventDefault(); snAimEnd('btn'); }); b.addEventListener('pointercancel', ()=> snAimEnd('btn', true));
     document.body.appendChild(b); }
   if(!SN.on) return; const ph = snPhase(), F = [snFort(0), snFort(1)], pts = [snPts(0), snPts(1)], me = SN_TEAM[SN.tm];
-  const clock = snTst() ? (SN.end ? 'hết ván thử' : 'sân thử') : SN.end ? 'hết ván' : ph === 'lobby' ? `bắt đầu sau ${mmss(snLeft(SN_START))}` : ph === 'play' ? `⏱ ${mmss(snLeft(SN_END))}` : 'hết giờ';
+  const clock = snTst() ? (SN.end ? 'hết ván thử' : SN.win && SN.win.man ? `sân thử · ⏱ ${mmss(snLeft('e'))}` : 'sân thử') : SN.end ? 'hết ván' : ph === 'lobby' ? `bắt đầu sau ${mmss(snLeft('s'))}` : ph === 'play' ? `⏱ ${mmss(snLeft('e'))}` : 'hết giờ';
   const R = snResult(SN.I, SN.K).rank, my = R.findIndex(x=> x.u === snUid());
   const top = R.slice(0, 3).map((x, i)=> `<span style="color:${SN_TEAM[x.tm].css}">${['🥇', '🥈', '🥉'][i]} ${escHtml(x.n)} ${x.sc}</span>`).join(' · ');
   el.innerHTML = `<div style="display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap"><span style="color:${SN_TEAM[0].css}">🔴 ${pts[0]} đ · 🏰 ${Math.ceil(F[0].hp/F[0].max*100)}%</span><b>${clock}</b><span style="color:${SN_TEAM[1].css}">🔵 ${pts[1]} đ · 🏰 ${Math.ceil(F[1].hp/F[1].max*100)}%</span></div>
     <div style="font-weight:500;font-size:12.5px;opacity:.95">${me.ic} Em: <b>${SN.balls}/${SN_MAX}</b> cầu · trúng <b>${SN.h + SN.f}</b>${my >= 0 ? ` · hạng <b>${my + 1}</b>` : ''} · ${Object.keys(SN.P).length + 1} bạn trong sân <button id="snOut" style="margin-left:6px;font:inherit;padding:1px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;cursor:pointer">🚪 Rời sân</button></div>
     ${top ? `<div style="font-size:12px;margin-top:2px">${top}</div>` : ''}${snFrozenMe() ? '<div style="color:#9fe6ff">🧊 Đang đóng băng…</div>' : ''}`;
-  $('snOut').onclick = ()=>{ if(SN.end || snTst() || confirm('Rời sân ném tuyết? Em vào lại được trước 21:00, vẫn giữ đội và số lượt trúng.')) snExit(); };
+  $('snOut').onclick = ()=>{ if(SN.end || snTst() || confirm(`Rời sân ném tuyết? Em vào lại được trước ${SN.win && SN.win.man ? (snHM(SN.win.e).slice(0, 2) + ':' + snHM(SN.win.e).slice(2)) : '21:00'}, vẫn giữ đội và số lượt trúng.`)) snExit(); };
   const b = $('snThrowB'); if(b) b.style.opacity = SN.balls > 0 && ph === 'play' && !SN.end && !snFrozenMe() ? 1 : 0.45; }
 function snEndShow(){ const R = snResult(SN.I, SN.K), w = SN.end && SN.end.win != null ? SN.end.win : R.win, fort = (SN.end && SN.end.why === 'fort') || R.how === 'fort'; sfx('lvl');
   const head = w < 0 ? '🤝 Hai đội hoà!' : `${SN_TEAM[w].ic} Đội ${SN_TEAM[w].n} thắng${fort ? ' — phá đổ pháo đài đội kia' : ''}!`;
   if(w === SN.tm) hero.victory && hero.victory();
-  fmOpen(fmHd('❄️ Hết ván', head) + snBoard(R) + `<p style="font-size:13px;opacity:.85;margin:8px 0 0">${snTst() ? 'Sân thử không có thưởng. Vào lại là có pháo đài mới.' : 'Phần thưởng được cộng sau 21:00, khi bảng điểm cả sân đã chốt.'}</p><div style="margin-top:10px"><button class="ibtn" id="snBack">🏡 Về nhà</button></div>`);
+  fmOpen(fmHd('❄️ Hết ván', head) + snBoard(R) + `<p style="font-size:13px;opacity:.85;margin:8px 0 0">${snTst() ? 'Sân thử không có thưởng. Vào lại là có pháo đài mới.' : `Phần thưởng được cộng sau ${SN.win && SN.win.man ? 'khi hết giờ' : '21:00'}, khi bảng điểm cả sân đã chốt.`}</p><div style="margin-top:10px"><button class="ibtn" id="snBack">🏡 Về nhà</button></div>`);
   const b = $('snBack'); if(b) b.onclick = snExit; }
 function snBoard(R){ const me = snUid();
   return `<div class="fmList">${R.rank.slice(0, 10).map((x, i)=> fmRow(x.t ? '🧪' : i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}.`, `<span style="color:${SN_TEAM[x.tm].css}">${SN_TEAM[x.tm].ic}</span> ${escHtml(x.n)} · ${escHtml(x.l)}${x.t ? ' (thử)' : ''}${x.u === me ? ' (em)' : ''}`, `${x.sc} lần trúng: ${x.h} bạn, ${x.f} pháo đài${i < 3 && !x.t ? ` · +${SN_PRIZE[i]} điểm thường xuyên` : ''}`)).join('') || '<p style="opacity:.75">Chưa có ai ném trúng.</p>'}</div>`; }
@@ -3940,9 +3955,9 @@ function snBoard(R){ const me = snUid();
 /* ---------- chốt thưởng sau 21:00 ---------- */
 async function snSettle(dk, k){ const S = save.sn = save.sn || {}; S.aw = S.aw || {}; if(S.aw[dk] || !snUid()) return null;
   const base = `game/tuyet/${k}/${dk}`; let I, K; try{ [I, K] = await Promise.all([fb(base + '/i'), fb(base + '/k')]); }catch(e){ return null; }
-  I = I || {}; K = K || {}; const R = snResult(I, K), u = snUid(), me = I[u]; if(!me){ delete (S.pend || {})[dk]; persist(); return null; }
+  I = I || {}; K = K || {}; const R = snResult(I, K), u = snUid(), me = I[u]; if(!me){ delete (S.pend || {})[dk]; if(S.pe) delete S.pe[dk]; persist(); return null; }
   const i = R.rank.findIndex(x=> x.u === u), b = i >= 0 && i < 3 && !R.rank[i].t ? SN_PRIZE[i] : 0, xu = R.win === me.tm && snSc(K[u]) > 0 ? SN_XU : 0;
-  const A = S.aw[dk] = {r:i + 1, b, x:xu, w:R.win, tm:me.tm}; delete (S.pend || {})[dk];
+  const A = S.aw[dk] = {r:i + 1, b, x:xu, w:R.win, tm:me.tm}; delete (S.pend || {})[dk]; if(S.pe) delete S.pe[dk];
   if(xu) fmGet().x += xu;
   if(b){ S.du = (S.du || 0) + b; } snBonus(); persist(); if(xu) fmSave(); syncSoon();
   return {A, R}; }
@@ -3953,13 +3968,13 @@ function snBonus(){ const S = save.sn; if(!S || !S.du || !save.acct || !txOn() |
     X.sn = (X.sn || 0) + add; S.du -= add; used += add; const sc = txSc(X, fmTaskN(X)), t = today(); X.n = Math.max(X.n || 0, 1); X.h.push(sc + '@' + t); X.h = X.h.slice(-8); if(sc > X.b){ X.b = sc; X.d = t; } }
   if(used){ persist(); syncNow(); } return used; }
 async function snSettleAll(){ const S = save.sn; if(!S || !S.pend || SN.on) return; const tdy = snDay();
-  for(const [dk, k] of Object.entries(S.pend)){ if(dk > tdy || (dk === tdy && snMin() < SN_END + 1)) continue;   /* chờ 1 phút sau 21:00 cho bảng điểm chốt */ const r = await snSettle(dk, k); if(r && (r.A.b || r.A.x)) snPrize(dk, r); }
+  for(const [dk, k] of Object.entries(S.pend)){ const day = dk.slice(0, 10), mw = snManual(); let pe = S.pe && S.pe[dk]; if(pe && mw && mw.dk === dk) pe = Math.min(pe, mw.e); if(day > tdy || (pe ? snNow() < pe + 60000 : day === tdy && snMin() < SN_END + 1)) continue;   /* chờ 1 phút sau 21:00 cho bảng điểm chốt */ const r = await snSettle(dk, k); if(r && (r.A.b || r.A.x)) snPrize(dk, r); }
   if(S.du) snBonus(); }
-function snPrize(dk, {A, R}){ const d = dk.split('-').reverse().slice(0, 2).join('/');
-  toast(`❄️ Sân ném tuyết tối ${d}: ${A.b ? `em hạng <b>${A.r}</b> cả sân, <b>+${A.b}</b> điểm thường xuyên` : ''}${A.b && A.x ? ' · ' : ''}${A.x ? `đội em thắng, <b>+${A.x}</b> 🪙` : ''}`, 5200, true); sfx('lvl'); }
-async function snResultDlg(dk, k){ let I, K; try{ [I, K] = await Promise.all([fb(`game/tuyet/${k}/${dk}/i`), fb(`game/tuyet/${k}/${dk}/k`)]); }catch(e){ return snInfo(); }
-  if(!I) return snInfo('Tối nay chưa có ván nào. Sân mở lại từ 20:25 tối mai.');
-  const R = snResult(I, K || {}), w = R.win; fmOpen(fmHd('❄️ Kết quả tối nay', w < 0 ? '🤝 Hai đội hoà.' : `${SN_TEAM[w].ic} Đội ${SN_TEAM[w].n} thắng ${R.pts[0]}–${R.pts[1]} điểm${R.how === 'fort' ? ', phá đổ pháo đài đội kia' : ''}.`) + snBoard(R) + '<p style="font-size:13px;opacity:.85">Sân mở lại 20:25 tối mai.</p>'); snSettleAll(); }
+function snPrize(dk, {A, R}){ const d = dk.slice(8, 10) + '/' + dk.slice(5, 7), m = dk.match(/-m(\d\d)(\d\d)$/);
+  toast(`❄️ Sân ném tuyết ${m ? `ván ${m[1]}:${m[2]} ngày` : 'tối'} ${d}: ${A.b ? `em hạng <b>${A.r}</b> cả sân, <b>+${A.b}</b> điểm thường xuyên` : ''}${A.b && A.x ? ' · ' : ''}${A.x ? `đội em thắng, <b>+${A.x}</b> 🪙` : ''}`, 5200, true); sfx('lvl'); }
+async function snResultDlg(dk, k, W){ const man = W && W.man, again = man ? '' : 'Sân mở lại 20:25 tối mai.'; let I, K; try{ [I, K] = await Promise.all([fb(`game/tuyet/${k}/${dk}/i`), fb(`game/tuyet/${k}/${dk}/k`)]); }catch(e){ return snInfo(); }
+  if(!I) return snInfo(man ? 'Ván thầy/cô mở chưa có bạn nào vào chơi.' : 'Tối nay chưa có ván nào. Sân mở lại từ 20:25 tối mai.');
+  const R = snResult(I, K || {}), w = R.win; fmOpen(fmHd(man ? '❄️ Kết quả ván thầy/cô mở' : '❄️ Kết quả tối nay', w < 0 ? '🤝 Hai đội hoà.' : `${SN_TEAM[w].ic} Đội ${SN_TEAM[w].n} thắng ${R.pts[0]}–${R.pts[1]} điểm${R.how === 'fort' ? ', phá đổ pháo đài đội kia' : ''}.`) + snBoard(R) + (again ? `<p style="font-size:13px;opacity:.85">${again}</p>` : '')); snSettleAll(); }
 setInterval(()=>{ if(running && !SN.on && save.sn && save.sn.pend && Object.keys(save.sn.pend).length) snSettleAll(); }, 60000);
 
 let lastT = 0, near = null, lastFps = 0; const perfM = {t:0, n:0, skip:1}; const tmp = new THREE.Vector3(), camTarget = new THREE.Vector3(), fpos = new THREE.Vector3();
