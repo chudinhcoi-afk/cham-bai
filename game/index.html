@@ -1154,14 +1154,6 @@ function buildCampus(gA){
       for(let j=0;j<7;j++)put(Ic(.182,0),[0xffaf33,0xff6b55,0xfff8dc][(j+i)%3],M4(x- .91+j*.302,.331,z+.13*Math.sin(j*4)));
     }
   }
-  // Huy hiệu ngôi sao lát đá giữa lối vào
-  for(const [r,h,c] of [[1.97,.112,0x9c503a],[1.858,.132,0xffd986],[1.692,.15,0x267985]])
-    put(Cy(r,r,.019,40),c,M4(0,h,20.4));
-  const star=new THREE.Shape();
-  for(let j=0;j<10;j++){const a=j*Math.PI/5,r=j%2 ? .63 : 1.477;
-    if(j)star.lineTo(r*Math.sin(a),r*Math.cos(a));else star.moveTo(0,r);}
-  star.closePath();
-  put(new THREE.ShapeGeometry(star),0xffda65,M4(0,.169,20.4,1,1,1,-Math.PI/2));
   cyl(0x9e543c,0,.17,13.5,1.341,.16);cyl(milk,0,.333,13.5,1.103,.177);
   cyl(stone,0,.321,13.5,1,.572);cyl(milk,0,.645,13.5,.749,.137);cyl(0xbac8ca,0,5.76,13.5,.087,10.56);
   put(Sp(.15,8,6),0xffbf49,M4(0,11.067,13.5));
