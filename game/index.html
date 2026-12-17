@@ -280,6 +280,53 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
 .fmRow{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px}.fmRow .ic{font-size:26px;width:34px;text-align:center}.fmRow .tx{flex:1;min-width:0}.fmRow small{display:block;opacity:.78;font-size:12px;margin-top:2px}
 .fmBtn{border:none;border-radius:10px;padding:8px 12px;font-weight:800;cursor:pointer;background:linear-gradient(180deg,#ffd76a,#f2a93b);color:#2b1a00;white-space:nowrap}.fmBtn:disabled{opacity:.4;cursor:default}
 .fmChips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.fmChip{background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:10px;padding:3px 8px;font-size:13px}
+/* Màn hình vào lớp */
+#menu{padding:max(20px,env(safe-area-inset-top)) 14px max(28px,env(safe-area-inset-bottom))}
+#menu .start{width:min(100%,580px);margin:clamp(0px,8vh,84px) auto 0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+#menu .startHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+#menu h1{font-size:clamp(21px,5.6vw,34px);margin:0;padding:0;text-align:left;letter-spacing:0;line-height:1.18}
+#menuGear{position:static;flex:none;width:42px;height:42px;padding:0;font-size:21px}
+#menu #acct{margin:0;padding:16px;min-width:0;background:#304d40}
+#menu #acct .me{font-size:14px;overflow-wrap:anywhere}
+#menu #acct .muted{opacity:.9;line-height:1.45}
+#menu #acct h3{font-size:18px;margin-bottom:12px}
+#menu #acct .row{display:grid;grid-template-columns:1fr 1fr}
+#menu #acct .row>*{width:100%;min-width:0;max-width:none!important;min-height:45px}
+#menu #aSbd:first-child,#menu #aTen,#menu #aGo{grid-column:1/-1}
+#menu .fold{background:#fff9eaf5;color:#493922;border:1px solid #fffcf4;border-radius:16px;box-shadow:0 3px 10px #31432318;min-width:0}
+#menu .fold summary{list-style:none;display:flex;gap:10px;align-items:center;cursor:pointer;padding:13px 16px;font-size:15px;font-weight:700}
+#menu summary::-webkit-details-marker{display:none}
+#menu summary:after{content:'+';margin-left:auto;color:#537053;font-size:20px;line-height:1}
+#menu details[open]>summary:after{content:'−'}
+#menu .fold[open]{padding-bottom:12px}
+#menu .howto,#menu .who,#menu .worlds{margin:0 12px;gap:8px;grid-template-columns:minmax(0,1fr)}
+#menu .who .card{color:var(--ink);width:100%;justify-content:center;flex-wrap:wrap;gap:8px;font-size:13px;box-shadow:none}
+#menu .chars .lb{max-width:none;width:100%;text-align:center}
+#menu .chars button img{width:46px;height:46px}
+#menu .tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#menu .tools .ibtn{padding:10px 12px;box-shadow:0 3px 8px #31432320}
+#menu .world{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;text-align:left;width:100%;min-height:0;font:inherit;padding:12px 14px;border:1px solid #dcdcc6;border-radius:14px;background:#f2f3df;color:#2d4937;box-shadow:none}
+#menu .world b{font-size:16px;line-height:1.25}
+#menu .world i{font-size:12px}
+#menu .world .enter{grid-column:2;grid-row:1/4;font-weight:800;font-size:14px}
+#menu .world.locked{filter:none;color:#69695d;background:#edece4}
+#menu .world:not(.locked):hover{transform:translateY(-1px);box-shadow:0 3px 8px #49392225}
+#menu #homeWorld .world{padding:20px;border:2px solid #fff6d7;background:linear-gradient(125deg,#285744,#417653);color:#fffdf0;box-shadow:0 6px 16px #28412c33;border-radius:20px}
+#menu #homeWorld b{font-size:22px}
+#menu #homeWorld .enter{background:linear-gradient(#ffe08a,#ffc24e);color:#472c13;padding:13px 17px;border-radius:13px;box-shadow:0 3px 0 #ae7225;font-size:16px}
+#menu #homeWorld i{opacity:1;font-size:13px}
+#menu :focus-visible{outline:3px solid #ffac2c;outline-offset:2px}
+@media(max-width:480px){
+  #menu .start{margin-top:2vh;gap:10px}
+  #menu #homeWorld .world{padding:16px;gap:6px}
+  #menu #homeWorld .enter{grid-column:1/-1;grid-row:auto;text-align:center;margin-top:5px}
+  #menu .world b{font-size:14px}
+  #menu .world .enter{font-size:12px}
+  #menu #acct .me{gap:7px}
+  #menu #acct .me .ibtn{padding:8px;font-size:12px}
+  #menu .chars{padding:8px 4px!important;gap:4px!important}
+}
+@media(max-height:560px){#menu .start{margin-top:0}}
 </style>
 </head>
 <body>
@@ -287,13 +334,22 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
 <div id="paper"></div>
 
 <div id="menu">
-  <button class="ibtn" id="menuGear">⚙<span class="t"> Cài đặt</span></button>
-  <h1>🌾 Nông Trại Toán Học</h1>
-  <p class="sub">Làm nông trại qua 7 vùng đất từ <b>Lớp 6</b> đến <b>Lớp 12</b>. Giải toán ở <b>🪣 Giếng toán</b> để lấy nước tưới cây, trồng rau, nuôi gà bò, buôn bán ở chợ và ngắm cảnh. Không có quái vật, không đánh nhau.</p>
-  <div style="text-align:center;margin:-4px 0 12px"><button class="ibtn" id="menuInstall">📲 Cài game lên điện thoại</button> <button class="ibtn" id="menuChat">💬 Kênh chat khối<span class="cbadge hidden" id="chatBadge2"></span></button> <button class="ibtn" id="menuEq">👗 Ngoại hình<span class="cbadge hidden" id="eqBadge2"></span></button> <button class="ibtn" id="menuQ">📜 Nhiệm vụ<span class="cbadge hidden" id="qBadge2"></span></button></div>
-  <div id="acct"></div>
-  <div class="who"><div class="card" id="pinfo"></div><div class="card chars" id="charPick"></div></div>
-  <div class="worlds" id="worlds"></div>
+  <div class="start">
+    <div class="startHead"><h1>🌾 Nông Trại Toán Học</h1><button class="ibtn" id="menuGear" title="Cài đặt" aria-label="Cài đặt">⚙</button></div>
+    <div id="acct"></div>
+    <div id="homeWorld" class="hidden"></div>
+    <details id="worldList" class="fold hidden">
+      <summary id="worldLabel">Chọn lớp</summary>
+      <div class="worlds" id="worlds"></div>
+    </details>
+    <div class="tools hidden" id="startTools"><button class="ibtn" id="menuQ">📜 Nhiệm vụ<span class="cbadge hidden" id="qBadge2"></span></button><button class="ibtn" id="menuChat">💬 Chat khối<span class="cbadge hidden" id="chatBadge2"></span></button></div>
+    <details class="fold hidden" id="playerTools">
+      <summary>Nhân vật và nông trại</summary>
+      <div class="who"><div class="card" id="pinfo"></div><div class="card chars" id="charPick"></div><button class="ibtn" id="menuEq">👗 Ngoại hình<span class="cbadge hidden" id="eqBadge2"></span></button></div>
+    </details>
+    <details class="fold" id="startHelp">
+      <summary>Hướng dẫn chơi</summary>
+      <div class="tools"><button class="ibtn" id="menuInstall">📲 Cài game lên điện thoại</button></div>
   <div class="howto">
     <div>🎮 <b>Di chuyển:</b> phím W A S D hoặc mũi tên · kéo chuột để xoay góc nhìn · lăn chuột để phóng to. Điện thoại: cần điều khiển bên trái, vuốt màn hình để xoay. Đến gần một chỗ rồi bấm nút giữa màn hình (phím E).</div>
     <div>🪣 <b>Giếng toán</b> ở mỗi khu vườn: chọn cỡ gầu rồi giải một câu toán. Đúng thì giếng cho nước: câu Nhận biết <b>+1 💧</b>, Thông hiểu <b>+2 💧</b>, Vận dụng <b>+3 💧</b>. Sai thì lần đó chưa có nước, dạng bài đó sẽ quay lại để em làm lại.</div>
@@ -310,6 +366,8 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
     <div>👥 <b>Gặp các bạn</b>: vào lớp thì thấy các bạn đang chơi cùng vùng đất (10 bạn gần nhất hiện nhân vật, còn lại là chấm xanh trên bản đồ nhỏ). Máy chậm thì tắt trong ⚙ Cài đặt.</div>
     <div>👗 <b>Ngoại hình</b> (phím I): đổi kiểu tóc, màu áo; phụ kiện ⌛ nhận từ 📜 Nhiệm vụ giúp <b>tăng thời gian suy nghĩ</b>.</div>
     <div>💬 <b>Kênh chat</b> theo khối: trao đổi với các bạn cùng khối (cần vào lớp). Lịch sự, không nói tục, thầy/cô đọc được và có thể khoá chat.</div>
+      </div>
+    </details>
   </div>
 </div>
 
@@ -914,16 +972,18 @@ async function testerCheck(){ try{ const P = new URLSearchParams(location.search
 function testerOff(){ if(!confirm('Tắt chế độ chơi thử trên máy này? Muốn bật lại phải mở link thử riêng.')) return; try{ localStorage.removeItem('mbp_game_thu'); }catch(e){} TESTER = false; renderAcct(); }
 function renderAcct(err){
   const el = $('acct'), A = save.acct;
-  if(A){ el.innerHTML = `<div class="me"><div style="font-size:28px">🎓</div><div style="flex:1"><b>${A.ten}</b> · SBD ${A.sbd}<div class="muted" style="margin:2px 0 0">Lớp ${A.lop}${A.khoi ? ' · khối ' + A.khoi : ''} — điểm chuyên cần được gửi cho thầy/cô</div></div><button class="ibtn" id="aOut">Đổi người chơi</button></div>`;
+  if(A){ el.innerHTML = `<div class="me"><div style="font-size:28px">🎓</div><div style="flex:1"><b>${A.ten}</b> · SBD ${A.sbd}<div class="muted" style="margin:2px 0 0">Lớp ${A.lop}${A.khoi ? ' · khối ' + A.khoi : ''}</div></div><button class="ibtn" id="aOut">Đổi tài khoản</button></div>`;
     $('aOut').onclick = ()=>{ if(confirm('Thoát tài khoản ' + A.ten + '? Tiến độ vẫn được lưu.')) logout(); }; return; }
-  el.innerHTML = `<h3>🎓 Vào lớp (tính điểm chuyên cần)</h3><div class="row">${qsLop ? '' : '<input id="aMa" maxlength="10" placeholder="Mã lớp" style="max-width:130px;text-transform:uppercase">'}<input id="aSbd" inputmode="numeric" maxlength="10" placeholder="Số báo danh" style="max-width:150px"><input id="aTen" maxlength="40" placeholder="Họ và tên (có dấu)"><button class="go2" id="aGo">Vào lớp</button></div>
+  el.innerHTML = `<h3>🎓 Vào lớp của em</h3><div class="row">${qsLop ? '' : '<input id="aMa" aria-label="Mã lớp" maxlength="10" placeholder="Mã lớp" style="max-width:130px;text-transform:uppercase">'}<input id="aSbd" aria-label="Số báo danh" inputmode="numeric" maxlength="10" placeholder="Số báo danh" style="max-width:150px"><input id="aTen" aria-label="Họ và tên" maxlength="40" placeholder="Họ và tên (có dấu)"><button class="go2" id="aGo">Vào lớp</button></div>
     ${qsLop ? `<div class="muted">Mã lớp: <b>${qsLop}</b></div>` : ''}${err ? `<div class="err">${err}</div>` : ''}
     ${TESTER ? `<div class="muted">🧪 <b>Máy thử của thầy/cô</b> — chơi tự do (không tính điểm): <input id="pname" maxlength="20" placeholder="Tên nhân vật" style="max-width:200px;padding:7px 10px;font-size:14px" value="${(save.name || '').replace(/"/g, '')}"> <a href="#" onclick="testerOff();return false" style="color:#ffb0a0">tắt</a>
-      <label style="display:block;margin-top:6px;cursor:pointer"><input type="checkbox" ${testerDemo() ? 'checked' : ''} onchange="try{ localStorage.setItem('mbp_game_demo', this.checked ? '1' : '0'); }catch(e){}"> 👁 Xem thử khoá chương & Người gác chương (đã mở đến chương 3)</label>${Object.keys(tUnl()).length ? ` <a href="#" onclick="localStorage.removeItem('mbp_game_unlock');this.remove();return false" style="color:#ffd76a">↺ khoá lại ${Object.keys(tUnl()).length} chương đã mở thủ công</a>` : ''}</div>` : '<div class="muted">Học sinh vào lớp bằng <b>mã lớp + số báo danh + họ tên</b> (thầy/cô phát) để chơi và được tính điểm.</div>'}`;
+      <label style="display:block;margin-top:6px;cursor:pointer"><input type="checkbox" ${testerDemo() ? 'checked' : ''} onchange="try{ localStorage.setItem('mbp_game_demo', this.checked ? '1' : '0'); }catch(e){}"> 👁 Xem thử khoá chương & Người gác chương (đã mở đến chương 3)</label>${Object.keys(tUnl()).length ? ` <a href="#" onclick="localStorage.removeItem('mbp_game_unlock');this.remove();return false" style="color:#ffd76a">↺ khoá lại ${Object.keys(tUnl()).length} chương đã mở thủ công</a>` : ''}</div>` : '<div class="muted">Dùng thông tin thầy cô đã cấp để ghi nhận điểm chuyên cần.</div>'}`;
   $('aGo').onclick = async ()=>{ const b = $('aGo'); b.disabled = true; b.textContent = 'Đang kiểm tra…';
     try{ await login(qsLop || $('aMa').value, $('aSbd').value, $('aTen').value); renderAcct(); showMenu(); chatPull(); chatLoop(); }catch(e){ renderAcct(e.message); } };
 }
 async function showMenu(){
+  $('menu').scrollTop=0;
+  $('playerTools').open=$('startHelp').open=false;
   posKeep(true); if(save.pos) syncSoon(800);
   labReset();
   $('menu').classList.remove('hidden'); $('game').classList.add('hidden'); document.body.classList.remove('playing'); running = false; musStop(); $('tip').classList.add('hidden'); peerStop();
@@ -937,14 +997,45 @@ async function showMenu(){
   $('charPick').querySelectorAll('button[data-c]').forEach(b=> b.onclick = ()=>{ auInit(); sfx('click'); save.char = b.dataset.c; persist(); makeHero(save.char); $('charPick').querySelectorAll('button[data-c]').forEach(x=> x.classList.toggle('on', x === b)); });
   const acc = save.acct, mg = maxGrade();
   if(acc) refreshKhoi().then(ch=>{ if(ch && !$('menu').classList.contains('hidden')) showMenu(); });
-  const meta = await loadMeta();
-  const css = c=> '#' + c.toString(16).padStart(6,'0');
-  $('worlds').innerHTML = Object.keys(WORLDS).map(g=>{ const W = WORLDS[g], st = save.stat[g] || {}, ch = meta[g].filter(c=> c.n > 0).length;
-    const done = meta[g].filter((c, ci)=> c.n && chScore((save.ch || {})[g] && save.ch[g][ci], c).lv >= 7).length, titles = meta[g].filter((c, ci)=> c.n && chScore((save.ch || {})[g] && save.ch[g][ci], c).lv >= 10).length;
-    const lk = +g > mg;
-    return `<div class="world${lk ? ' locked' : ''}" data-g="${g}" style="background:linear-gradient(160deg, ${css(W.ground[0])} 0%, ${css(W.sky)} 55%, ${css(W.fog)} 100%);color:${g>=11?'#fff':'#1a1a1a'}">
-      <span class="lv">${W.mood} Lớp ${g}</span>${save.badges && save.badges[g] && !FARM ? ' <span class="lv" title="Đã hạ Ma Vương Vô Cực thức tỉnh">👑 Kẻ Diệt Vô Cực</span>' : ''}<b>${W.name}</b><i>${ch} khu vực (chương) · ${meta[g].reduce((s,c)=> s + c.n, 0)} câu đố</i>
-      <div class="bar"><div style="width:${Math.round(100*done/Math.max(1,ch))}%"></div></div><i>Đạt ≥ 7 điểm: ${done}/${ch} chương${titles ? ` · 🏅 ${titles} danh hiệu` : ''}</i>${acc && acc.khoi == g ? '<div style="position:absolute;right:10px;top:10px" class="lv">📌 Lớp của em</div>' : ''}${lk ? `<div class="lock">🔒 Mở khi em lên lớp ${g}<span>Ôn tập các lớp từ ${mg} trở xuống</span></div>` : ''}</div>`; }).join('');
+
+  const primary=acc && WORLDS[+acc.khoi] ? +acc.khoi : null;
+  const playable=!!acc || TESTER;
+  $('startTools').classList.toggle('hidden', !playable);
+  $('playerTools').classList.toggle('hidden', !playable);
+  if(!playable){
+    $('homeWorld').classList.add('hidden'); $('worldList').classList.add('hidden');
+    $('homeWorld').innerHTML=$('worlds').innerHTML='';
+    loadMeta().catch(()=>{});
+    return;
+  }
+  let meta;
+  try{ meta=await loadMeta(); }
+  catch(e){
+    if(acc!==save.acct)return;
+    $('worldList').classList.add('hidden');
+    $('homeWorld').classList.remove('hidden');
+    $('homeWorld').innerHTML='<button class="ibtn" id="retryWorlds">Chưa tải được danh sách lớp. Thử lại</button>';
+    $('retryWorlds').onclick=()=>showMenu();
+    return;
+  }
+  if(acc !== save.acct) return;
+  $('homeWorld').classList.toggle('hidden', !primary);
+  $('worldList').classList.remove('hidden');
+  $('worldList').open=!primary;
+  $('worldLabel').textContent=primary ? 'Các lớp khác' : 'Chọn lớp để chơi';
+  const worldCard=g=>{
+    const W=WORLDS[g], chapters=meta[g], locked=+g>mg;
+    const scores=chapters.map((c,ci)=>c.n ? chScore(save.ch?.[g]?.[ci],c).lv : null).filter(v=>v!=null);
+    const done=scores.filter(v=>v>=7).length, titles=scores.filter(v=>v>=10).length;
+    const progress=`${done}/${scores.length} chương đạt từ 7 điểm${titles?' · 🏅 '+titles:''}`;
+    return `<button type="button" class="world${locked?' locked':''}" data-g="${g}" aria-disabled="${locked}">
+      <span>${W.mood} Lớp ${g}</span><b>${W.name}</b>
+      <i>${locked?'Mở khi em lên lớp '+g:progress}</i>
+      <span class="enter">${locked?'🔒':primary && +g<primary?'Ôn tập ›':'Vào chơi ›'}</span>
+    </button>`;
+  };
+  $('homeWorld').innerHTML=primary ? worldCard(primary) : '';
+  $('worlds').innerHTML=Object.keys(WORLDS).filter(g=>+g!==primary).map(worldCard).join('');
   document.querySelectorAll('.world').forEach(el=> el.onclick = ()=>{ if(+el.dataset.g > maxGrade()){ sfx('bad'); toast(`🔒 Vùng đất Lớp ${el.dataset.g} sẽ mở khi em lên lớp ${el.dataset.g}`, 2600); return; } if(!save.acct){ if(!TESTER){ sfx('bad'); ($('aSbd') || $('aMa')).focus(); toast('🎓 Vào lớp bằng mã lớp + SBD + họ tên để bắt đầu chơi', 2800); return; } const nm = $('pname') ? $('pname').value.trim() : ''; if(!nm){ $('pname').focus(); toast('Nhập tên nhân vật để chơi thử', 2600); return; } save.name = nm; } persist(); auInit(); sfx('click'); enterWorld(+el.dataset.g); });
 }
 
