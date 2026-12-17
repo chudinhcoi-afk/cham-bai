@@ -122,6 +122,22 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-
 #tip .x{margin-left:auto;font-size:12px;opacity:.75;cursor:pointer;white-space:nowrap;text-decoration:underline}
 /* hộp thoại câu đố */
 #quiz{position:fixed;inset:0;z-index:15;display:flex;align-items:center;justify-content:center;background:rgba(40,52,44,.42);padding:14px}
+#farmBox:has(#moonPanel){background:linear-gradient(155deg,#392c54,#22213c);border:1px solid #dca780;color:#fff5eb}
+#moonPanel header,#moonPanel .moonBar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+#moonPanel h2{margin:2px 0 8px;color:#ffdf9b;font:700 26px Georgia,serif}
+#moonPanel small,#moonNote{color:#eadcef;font-size:13px;line-height:1.45}
+#moonPanel form{padding:12px;border-radius:14px;background:#ffffff0c;margin-bottom:16px}
+#moonInput{box-sizing:border-box;width:100%;padding:10px 12px;border-radius:10px;border:1px solid #d4a7a8;background:#fff7e9;color:#382a42;font:16px/1.35 system-ui;margin:7px 0;resize:vertical;user-select:text;-webkit-user-select:text;touch-action:auto}
+#moonSend{background:#ffd380;color:#45233d;border-radius:24px;padding:10px 18px}
+#moonPanel button:disabled{opacity:.55}
+#moonReload{background:none;border:0;color:#ffdb88;cursor:pointer;font:inherit;padding:7px}
+#moonList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:10px;max-height:34vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#moonList article{background:#ffe7df;color:#452540;border-radius:6px 18px 6px 6px;padding:12px 14px;border-left:5px solid #ec8a9d;min-width:0}
+#moonList article:nth-child(3n+2){background:#fff1cb;border-color:#edb546}
+#moonList article:nth-child(3n){background:#d9f1e9;border-color:#54b4ad}
+#moonList article small{color:#67455a;font-size:12px}
+#moonList p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.45 system-ui}
+#moonMore[hidden],#moonNote:empty{display:none}
 #quiz .box{width:min(760px,100%);max-height:94vh;overflow:auto;background:linear-gradient(180deg,#3b5044,#2a3a31);border:1px solid rgba(242,193,78,.45);border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.6);padding:16px 18px;animation:pop .25s ease-out}
 @keyframes pop{from{transform:scale(.9);opacity:0}}
 #quiz .hd{display:flex;align-items:center;gap:12px;margin-bottom:10px}
@@ -1051,6 +1067,7 @@ function schoolLayout(a){
   return {c,s,boxes};
 }
 function schoolSolid(A,x,z){
+  if(FARM && Math.hypot(x*SCHOOL_SCALE-MOON_X,(z-SCHOOL_FRONT)*SCHOOL_SCALE-MOON_Z)<1.62)return true;
   if(Math.abs(x)>SCHOOL_HALF+1||z<SCHOOL_BACK-1||z>SCHOOL_FRONT+1.2)return false;
   for(const b of A.boxes)if(x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])return true;
   return false;
@@ -3010,8 +3027,237 @@ const fmVeg = ()=> FEED.reduce((t, k)=> t + fmN(fmGet().pr, k), 0);
 
 /* ---------- vị trí: nhà (trại) và khu vườn mỗi chương ---------- */
 const fmAt = (a, r)=> [Math.cos(a)*r, Math.sin(a)*r];
+// Cây Nguyệt Ước. Tọa độ tính từ cổng, đối diện vị trí đứng của Thầy Định.
+const MOON_X=-8.4,MOON_Z=3.35;
+function moonTree(){
+  const root=new THREE.Group(),P=[],lit=[],cards=[],spark=[],anchors=[];
+  const V=(...v)=>new THREE.Vector3(...v),tau=Math.PI*2;
+  let seed=741;
+  const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
+  function beam(a,b,r,t,c,list=P){
+    const v=b.clone().sub(a);
+    list.push({g:Cy(t,r,v.length(),8),c,m:new THREE.Matrix4().compose(a.clone().lerp(b,.5),new THREE.Quaternion().setFromUnitVectors(V(0,1,0),v.normalize()),V(1,1,1))});
+  }
+  const bud=(p,r,c,list=P,sy=1)=>list.push({g:Ic(1,0),c,m:M4(p.x,p.y,p.z,r,r*sy,r,0,rnd()*tau)});
+  const twig=(a,b,r,t)=>beam(a,b,r,t,0x744050);
+  const A=V(.12,1.34,.02),B=V(-.25,2.58,-.085),C=V(.08,3.74,0);
+  twig(V(0,-.16,0),A,.61,.39);twig(A,B,.4,.325);twig(B,C,.33,.175);
+  // Dây đèn vàng ôm thân cây
+  let prev;
+  for(let j=0;j<38;j++){
+    const a=j*.483,y=.35+j*.056,r=.603-.004*j;
+    const pt=V(.11-.075*y+Math.sin(a)*r,y,Math.cos(a)*r);
+    if(prev)beam(prev,pt,.014,.014,0xd48b49);
+    if(j%2===0)bud(pt,.05,0xffed83,lit);
+    prev=pt;
+  }
+  bud(A,.409,0x744050);bud(B,.339,0x744050);
+  for(let i=0;i<10;i++){
+    const a=tau*i/10;
+    twig(V(Math.sin(a)*1.13,.01,Math.cos(a)*1.13),V(0,.63,0),.039,.281);
+    for(let j=0;j<4;j++){
+      const p=V(Math.sin(a+.139*j),.119,Math.cos(a+.139*j));
+      bud(p,.248,j%2?0x437867:0x2c6158);
+      bud(p.add(V(0,.18,0)),.109,j%2?0xff9bb4:0xffcf71);
+    }
+  }
+  P.push({g:Cy(1.33,1.42,.21,28),c:0x795970,m:M4(0,.047,0)},{g:Cy(1.31,1.34,.064,28),c:0xe8ac71,m:M4(0,.162,0)});
+  // Tán hoa xếp tầng
+  function crown(x,y,z,r){
+    const at=V(x,y,z);
+    P.push({g:Sp(1,10,6),c:0xb24b85,m:M4(x,y,z,r,.61*r,r*.927)});
+    for(let j=0;j<13;j++){
+      const a=j*2.4,d=j<8?.751:.426,h=j<8?.067:.46;
+      const p=at.clone().add(V(Math.sin(a)*d*r,(h+rnd()*.204)*r,Math.cos(a)*d*r));
+      const size=(.39+.205*rnd())*r;
+      bud(p,size,[0xe979a0,0xf38ea8,0xd467a0,0xffb3b8,0xe689c4][j<8?j%3:3+j%2],P,.914);
+      for(let k=0;k<3;k++)bud(p.clone().add(V(Math.sin(a+k)*size*.74,size*(.27+rnd()*.51),Math.cos(a+k)*size*.74)),.054+.072*rnd(),k===1?0xffdebb:0xffc4dc);
+    }
+  }
+  for(let i=0;i<8;i++){
+    const a=tau*i/8+.196,s=Math.sin(a),c=Math.cos(a),r=2.06+.483*rnd(),y=3.44+.64*rnd();
+    const joint=V(1.117*s,y-1.168,1.117*c),end=V(s*r,y,c*r);
+    twig(i%2?B:V(-.038,1.89,0),joint,.204,.137);twig(joint,end,.149,.082);
+    twig(joint,V(s*r-.52*c,y+.126,c*r+.52*s),.083,.023);
+    crown(end.x,y,end.z,.899+.169*rnd());
+    for(let j=0;j<3;j++){
+      const b=a+(j-1)*.207,d=r+(j===1?.355:-.095);
+      const from=V(Math.sin(b)*d,y-.037,Math.cos(b)*d);
+      const to=from.clone();to.y-=.93+.789*rnd();
+      beam(from,to,.012,.011,0xf1b660);
+      if(j===1){
+        bud(to,.149,0xffde78,lit,1.36);
+        for(const v of [-1,1])P.push({g:Cy(.089,.089,.059,8),c:0x934a39,m:M4(to.x,to.y+.158*v,to.z)});
+        spark.push(to);
+      }else anchors.push({to,b});
+    }
+  }
+  for(let i=0;i<5;i++){
+    const a=i*tau/5+.4,p=V(Math.sin(a)*1.26,4.451+rnd()*.52,Math.cos(a)*1.26);
+    twig(C,p,.13,.056);crown(p.x,p.y,p.z,1.122);
+  }
+  crown(0,5.209,0,1.172);
+  // Trăng khuyết bằng hai cung tròn. Các mặt đều nhìn thấy từ sân và ngoài cổng.
+  const shape=new THREE.Shape();
+  shape.absarc(0,0,.795,.928,tau-.928,false);
+  shape.absarc(.43,0,.638,-1.496,-tau+1.496,true);
+  const moon=new THREE.ExtrudeGeometry(shape,{depth:.115,bevelEnabled:true,bevelThickness:.03,bevelSize:.021,bevelSegments:2,curveSegments:18});
+  lit.push({g:moon,m:M4(0,6.916,0,1,1,1,0,0,.47),c:0xffdf7a});
+  spark.push(V(-.39,6.582,.063));
+  for(const [x,y,r] of [[.46,6.98,.181],[.91,6.59,.097],[-1.024,7.29,.098]]){
+    for(let j=0;j<2;j++)lit.push({g:Oc(1),c:0xffefad,m:M4(x,y,.046,r*.291,r,r*.32,0,0,j*Math.PI/2)});
+    spark.push(V(x,y,.046));
+  }
+  const mesh=(parts,mat)=>{const g=merge(parts);g.userData.keep=false;const m=new THREE.Mesh(g,mat);root.add(m);return m;};
+  const tree=mesh(P,toon({vertexColors:true}));tree.castShadow=!!tier.shadow;
+  mesh(lit,new THREE.MeshBasicMaterial({vertexColors:true}));
+  // Một lưới thẻ, quay quanh từng nút dây.
+  for(const [i,{to,b}] of anchors.entries()){
+    const M=M4(to.x,to.y,to.z,1,1,1,0,b);
+    const card=(g,m,c)=>cards.push({g,m:M.clone().multiply(m),c});
+    card(BX(.218,.402,.029),M4(0,-.198,0),[0xffcf71,0xf26665,0x65d5c6,0xffedd0][i%4]);
+    card(BX(.234,.045,.04),M4(0,-.023,0),0xaa4653);
+    for(let k=0;k<3;k++)card(BX(.036,.04,.039),M4(0,-.127-k*.072,0),0x874552);
+    card(Oc(.061),M4(0,-.452,0,1,1.42,1),0xffac42);
+  }
+  const slips=mesh(cards,new THREE.MeshBasicMaterial({vertexColors:true}));
+  const pa=slips.geometry.attributes.position,original=pa.array.slice();
+  // Đốm sáng mềm, không tạo thêm nguồn sáng động.
+  const points=spark.map(v=>v.clone());
+  for(let i=0;i<58;i++){
+    const a=i*2.4,d=1.27+rnd()*2.24;
+    points.push(V(Math.cos(a)*d,.4+rnd()*5.26,Math.sin(a)*d));
+  }
+  const pg=new THREE.BufferGeometry().setFromPoints(points);
+  const pm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{clock:{value:0}},
+    vertexShader:`uniform float clock;attribute float seed;varying float shine;
+    void main(){vec3 p=position;float f=seed*2.4;shine=.64+.33*sin(clock*1.9+f);
+      if(seed>=12.){p.x+=.14*sin(clock+f);p.y+=.28*cos(.85*clock+f);}
+      vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;
+      float scale=projectionMatrix[3][3]>.5?0.086:1./max(1.,-v.z);
+      gl_PointSize=clamp((seed<12.?880.:275.)*scale*shine,2.,128.);}`,
+    fragmentShader:`varying float shine;void main(){vec2 q=gl_PointCoord-.5;float r=length(q)*2.;float a=pow(max(0.,1.-r),3.)+.72*exp(-r*r*135.);gl_FragColor=vec4(1.,.89,.52,a*shine);}`});
+  pg.setAttribute('seed',new THREE.Float32BufferAttribute(points.map((_,i)=>i),1));
+  const stars=new THREE.Points(pg,pm);root.add(stars);
+  let last=-1;
+  function tick(t){
+    const now=t*.001;pm.uniforms.clock.value=now;
+    if(t-last<45)return;last=t;
+    const span=pa.count/anchors.length;
+    anchors.forEach(({to},i)=>{
+      const angle=.157*Math.sin(i*1.73+now*1.62),c=Math.cos(angle),s=Math.sin(angle);
+      for(let j=i*span;j<(i+1)*span;j++){
+        const x=original[j*3]-to.x,y=original[j*3+1]-to.y;
+        pa.setXY(j,to.x+x*c-y*s,to.y+y*c+x*s);
+      }
+    });
+    pa.needsUpdate=true;
+  }
+  return {root,tick};
+}
+// Thẻ dùng cùng kênh theo khối, cùng kiểm tra quyền và bộ lọc như chat.
+// Gắn nhãn riêng để thẻ không hiện lẫn trong cửa sổ trò chuyện.
+const MOON_TAG='🌙 Nguyệt Ước',MOON_LIMIT=180;
+const isMoonCard=m=>m?.n===MOON_TAG&&typeof m.t==='string'&&m.t.trim()!==''&&Number.isFinite(m.ts);
+function moonPage(raw,uid){
+  const batch=Object.entries(raw||{}).filter(([,m])=>Number.isFinite(m?.ts)).sort((a,b)=>b[1].ts-a[1].ts);
+  return {
+    cards:batch.filter(([,m])=>isMoonCard(m)).map(([id,m])=>({id,text:clean(m.t.slice(0,MOON_LIMIT)),time:m.ts,mine:!!uid&&uid===m.u})),
+    before:batch.length<60?null:batch[batch.length-1][1].ts-1
+  };
+}
+async function moonRead(k,before){
+  await ensureWho();
+  const q='&orderBy=%22ts%22&limitToLast=60'+(before==null?'':'&endAt='+before);
+  const data=await fb('game/chat/'+k,'GET',undefined,q);
+  return moonPage(data,fbAuth?.uid);
+}
+let moonSending=false;
+async function moonPost(k,str){
+  const text=clean(str.normalize('NFC').trim());
+  if(!text||text.length>MOON_LIMIT||!k||chatK()!==k||!fmOnline())throw Error('INVALID');
+  if(moonSending||Date.now()-CHAT.sent<5000)throw Error('WAIT');
+  moonSending=true;
+  try{
+    await ensureWho();await fbToken();
+    if(!fbAuth?.uid||chatK()!==k||!fmOnline())throw Error('INVALID');
+    const doc={u:fbAuth.uid,n:MOON_TAG,t:text,ts:{'.sv':'timestamp'}};
+    const reply=await fb('game/chat/'+k,'POST',doc);
+    CHAT.sent=Date.now();
+    return {id:reply.name,text,time:Date.now(),mine:true};
+  }finally{moonSending=false;}
+}
+function moonOpen(it){
+  const k=chatK();
+  fmOpen(`<section id="moonPanel" aria-labelledby="moonTitle">
+    <header><div><small>✧ &nbsp; DƯỚI TÁN HOA</small><h2 id="moonTitle">Cây Nguyệt Ước</h2></div><button class="ibtn" data-x aria-label="Đóng">✕</button></header>
+    <div id="moonBody"></div></section>`);
+  const panel=$('moonPanel'),body=$('moonBody');
+  if(!k||!fmOnline()){
+    body.innerHTML='<p>Hãy vào lớp bằng mã lớp, số báo danh và họ tên để viết và đọc điều ước của các bạn cùng khối.</p>';
+    return;
+  }
+  body.innerHTML=`<form id="moonForm">
+    <label for="moonInput">Điều em ước</label>
+    <textarea id="moonInput" rows="3" maxlength="180" required placeholder="Mình ước một ngày…"></textarea>
+    <small>Các bạn khối ${escHtml(k)} có thể đọc thẻ này. Thẻ không hiện tên. Em đừng ghi thông tin riêng tư nhé.</small>
+    <div class="moonBar"><small id="moonCount">0 / 180</small><button class="fmBtn" id="moonSend" disabled>✦ Treo điều ước</button></div>
+    <small role="status" id="moonStatus"></small>
+  </form><div class="moonBar"><b>Điều ước trên cây</b><button id="moonReload" type="button">Làm mới</button></div>
+  <div id="moonList"></div><p id="moonNote" role="status"></p>
+  <button class="ibtn" id="moonMore" type="button" hidden>Xem thẻ cũ hơn</button>`;
+  const input=$('moonInput'),send=$('moonSend'),status=$('moonStatus'),list=$('moonList'),
+    note=$('moonNote'),more=$('moonMore'),reload=$('moonReload'),count=$('moonCount');
+  const active=()=>panel.isConnected&&!$('farm').classList.contains('hidden')&&k===chatK();
+  let before=null,loading=false,pending=false;
+  const ids=new Set();
+  function paint(card,first=false){
+    if(ids.has(card.id))return;ids.add(card.id);
+    const entry=document.createElement('article'),msg=document.createElement('p'),by=document.createElement('small');
+    msg.textContent=card.text;
+    by.textContent=(card.mine?'✦ Thẻ của em':'☾ Một người bạn')+' · '+new Date(card.time).toLocaleDateString('vi-VN');
+    entry.append(by,msg);if(first)list.prepend(entry);else list.append(entry);
+  }
+  function state(){
+    send.disabled=pending||loading||!input.value.trim();input.readOnly=pending;
+    more.disabled=reload.disabled=loading||pending;
+    count.textContent=input.value.length+' / '+MOON_LIMIT;
+  }
+  async function load(reset){
+    if(loading||pending)return;
+    loading=true;state();note.textContent='Đang tìm những điều ước…';
+    try{
+      let cursor=reset?null:before,batch,steps=0;
+      do{
+        batch=await moonRead(k,cursor);if(!active())return;
+        cursor=batch.before;
+      }while(!batch.cards.length&&cursor!=null&&++steps<3);
+      if(reset){ids.clear();list.replaceChildren();}
+      batch.cards.forEach(c=>paint(c));before=cursor;more.hidden=cursor==null;
+      note.textContent=ids.size?'':cursor!=null?'Chưa thấy thẻ gần đây. Em có thể xem tiếp các thẻ cũ.':'Hãy treo điều ước đầu tiên lên cây nhé!';
+    }catch(e){if(active())note.textContent='Chưa tải được các thẻ. Bấm Làm mới để thử lại.';}
+    finally{loading=false;state();}
+  }
+  input.oninput=state;
+  $('moonForm').onsubmit=async e=>{
+    e.preventDefault();if(send.disabled||!active())return;
+    pending=true;state();status.textContent='Đang treo thẻ…';
+    try{
+      const card=await moonPost(k,input.value);if(!active())return;
+      paint(card,true);list.scrollTop=0;input.value='';note.textContent='';
+      status.textContent='Đã lưu và treo điều ước lên cây.';sfx('heal');
+      if(it?.tree)burst(it.tree.root.position.clone().add(new THREE.Vector3(0,2.5,0)),0xffdf85,1.3,18);
+    }catch(err){
+      status.textContent=err.message==='WAIT'?'Đợi 5 giây trước khi treo tiếp nhé.':err.message==='DENIED'?'Tài khoản chưa được phép gửi thẻ.':'Chưa xác nhận được thẻ. Bấm Làm mới để kiểm tra trước khi gửi lại.';
+    }finally{pending=false;state();}
+  };
+  more.onclick=()=>load(false);reload.onclick=()=>load(true);load(true);
+}
 function fmSpots(gA, zc){ const S = W._fm = {gA}, av = W._fmAv = [];
   S.shop = fmAt(gA + Math.PI/2, 13.5); S.coop = fmAt(gA - Math.atan2(PEN_SIDE,PEN_FRONT), Math.hypot(PEN_SIDE,PEN_FRONT)); S.mill = fmAt(gA + 0.95, 13.6); S.snow = fmAt(gA - 0.76, 14.2);
+  const c=Math.cos(gA),s=Math.sin(gA);
+  S.moon=[c*(GATE_R+MOON_Z)+s*MOON_X,s*(GATE_R+MOON_Z)-c*MOON_X];
+  av.push([...S.moon,4.1]);
   av.push([...S.shop, 5], [...S.coop, 7.5], [...S.mill, 3.5], [...S.snow, 4.5]);
   // Chọn đất khô trước khi tạo lưới địa hình. Kiểm tra cả nền thấp ngoài hồ.
   let best=null,score=-Infinity;
@@ -3647,6 +3893,11 @@ function fmMeadow(cx,cz){
 function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.mill = null; FM.mat = toon({vertexColors:true, flatShading:true}); FM.matW = toon({vertexColors:true, flatShading:true, color:0xd2b46a}); FM.matD = toon({vertexColors:true, flatShading:true, color:0x806650});
   const S = W._fm; if(!S) return;
   const gy0 = height(0, 0);
+  const [wx,wz]=S.moon,wy=height(wx,wz),tree=moonTree();
+  tree.root.position.set(wx,wy,wz);tree.root.rotation.y=Math.atan2(Math.cos(S.gA),Math.sin(S.gA));
+  world.add(tree.root);
+  const lab=fmLabel('☾  Cây Nguyệt Ước',wx,wy+8.28,wz,.67,'rgba(58,34,86,.9)');
+  FM.it.push({farm:true,kind:'wish',tree,lab,x:wx,z:wz,r:4.35});
   // 🛒 chợ ở nhà
   { const [x, z] = S.shop, y = height(x, z), ry = Math.atan2(-x, -z), market=makeMarket(false);
     market.group.position.set(x,y,z); market.group.rotation.y=ry; world.add(market.group);
@@ -3697,7 +3948,7 @@ function fmDecor(){ const S = W._fm, F = fmGet(); if(!S) return; if(FM.dec){ wor
   const gA = S.gA, slots = [], dA = (a, b)=> Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   [9.6, 11.2].forEach((r, ri)=>{ for(let k = 0; k < 30; k++){ const a = gA + (k + ri*0.5)/30*Math.PI*2;
     if(dA(a, gA) < 0.62 || dA(a, gA + Math.PI) < 0.95 || dA(a, gA + Math.PI/2) < 0.42 || dA(a, gA - Math.PI/2) < 0.45 || dA(a, gA + 0.95) < 0.36 || dA(a, gA - 0.95) < 0.4) continue;
-    const [x, z] = fmAt(a, r); if(pathDist(x, z) < 2.4) continue; slots.push([x, z, a]); } });
+    const [x, z] = fmAt(a, r); if(pathDist(x, z) < 2.4 || Math.hypot(x-S.moon[0],z-S.moon[1])<3.2) continue; slots.push([x, z, a]); } });
   // xếp xen kẽ hai vòng cho đều
   slots.sort((p, q)=> p[2] - q[2]);
   const P = [], y0 = height(0, 0); let si = 0;
@@ -3722,6 +3973,7 @@ function farmTxt(it){ const F = fmGet();
   if(it.kind === 'tree'){ const s = fmTree(grade, it.Z.ci); return s >= 3 ? '🍊 Hái cam' : `💧 Tưới cây cam (${TREE_W}💧) · ${s}/3`; }
   if(it.kind === 'well') return '🪣 Lấy nước ở Giếng toán';
   if(it.kind === 'stall') return '🏪 Phiên chợ cuối chương';
+  if(it.kind==='wish')return '🌙 Đọc và viết điều ước';
   if(it.kind === 'shop') return '🛒 Vào chợ';
   if(it.kind === 'coop'){ const R = fmCoopReady(); return R ? `🐔 Chuồng: thu ${R}` : '🐔 Chuồng gà, bò'; }
   if(it.kind === 'view') return '🌅 Ngắm cảnh';
@@ -3731,6 +3983,7 @@ function farmAct(it){ if(!$('farm').classList.contains('hidden')) return; auInit
   if(it.kind === 'tree') return fmTreeAct(it);
   if(it.kind === 'well') return fmWell(it);
   if(it.kind === 'stall') return fmStall(it);
+  if(it.kind==='wish')return moonOpen(it);
   if(it.kind === 'shop') return fmShop('seed');
   if(it.kind === 'coop') return fmCoop();
   if(it.kind === 'view') return viewEnter(it); }
@@ -3901,6 +4154,7 @@ function farmUpd(dt, t){ if(LAB.on || SN.on) return; fmFlush();
     const P = player.position;
     for(const it of FM.it){
       if(it.lab) it.lab.visible = !VIEW.on && Math.hypot(P.x-it.x,P.z-it.z)<9;
+      if(it.kind==='wish' && Math.hypot(P.x-it.x,P.z-it.z)<48)it.tree.tick(t);
       if(it.market){
         const M=it.market,Q=M.group.position,near=Math.hypot(P.x-Q.x,P.z-Q.z)<5.5;
         if(near||M.wave>.001) greetMarket(M,dt,t,near);
@@ -3914,7 +4168,7 @@ function farmUpd(dt, t){ if(LAB.on || SN.on) return; fmFlush();
     m.position.x += dx/d*Math.min(sp, d); m.position.z += dz/d*Math.min(sp, d); m.position.y = height(m.position.x, m.position.z) + Math.abs(Math.sin(t*0.012 + m.id))*0.05; m.rotation.y = Math.atan2(dx, dz); }
   if(FM.mill) FM.mill.b.rotation.z -= dt*0.9;
   if(VIEW.on){ yaw += dt*0.07; if(!running) viewExit(); } }
-function fmMini(P){ const ICO = {well:'🪣', shop:'🛒', coop:'🐔', view:'🌅'}; mx.font = '14px sans-serif'; mx.textAlign = 'center'; mx.textBaseline = 'middle';
+function fmMini(P){ const ICO = {wish:'🌙',well:'🪣', shop:'🛒', coop:'🐔', view:'🌅'}; mx.font = '14px sans-serif'; mx.textAlign = 'center'; mx.textBaseline = 'middle';
   for(const it of FM.it){ const ic = ICO[it.kind]; if(!ic) continue; const [x, y] = P(it.x, it.z); if(Math.hypot(x, y) > mini.width/2) continue; mx.save(); mx.translate(x, y); mx.rotate(-(yaw + Math.PI)); mx.fillText(ic, 0, 0); mx.restore(); } }
 const fmGuide = ()=> FM.it.find(x=> x.kind === 'well') || zones[0];
 function fmEnter(){ fmGet(); fmHud(); if(save.eqNew && save.eqNew.length){ const n = save.eqNew.length; save.eqNew = save.eqNew.filter(id=>{ const x = eqItem(id); return x && x.s === 'acc'; }); if(n !== save.eqNew.length){ persist(); eqBadge(); } }
@@ -5924,7 +6178,7 @@ function chatRender(force){ const L = $('chatList'), me = fbAuth && fbAuth.uid;
 function chatBadge(){ let seen = 0; try{ seen = +localStorage.getItem(CHAT.seenKey + chatK()) || 0; }catch(e){} const n = CHAT.open ? 0 : CHAT.msgs.filter(m=> m.ts > seen && m.u !== (fbAuth && fbAuth.uid)).length;
   ['chatBadge', 'chatBadge2'].forEach(id=>{ const b = $(id); if(b){ b.textContent = n > 9 ? '9+' : n; b.classList.toggle('hidden', !n); } }); }
 async function chatPull(){ const k = chatK(); if(!k) return; await ensureWho();
-  try{ const d = await fb('game/chat/' + k, 'GET', undefined, '&orderBy=%22ts%22&limitToLast=60'); CHAT.msgs = Object.values(d || {}).filter(m=> m && m.t).sort((a, b)=> a.ts - b.ts); $('chatNote').textContent = 'Lịch sự, không nói tục, không chia sẻ đáp án. Thầy/cô đọc được tất cả tin nhắn.'; }
+  try{ const d = await fb('game/chat/' + k, 'GET', undefined, '&orderBy=%22ts%22&limitToLast=60'); CHAT.msgs = Object.values(d || {}).filter(m=> m && m.t && !isMoonCard(m)).sort((a, b)=> a.ts - b.ts); $('chatNote').textContent = 'Lịch sự, không nói tục, không chia sẻ đáp án. Thầy/cô đọc được tất cả tin nhắn.'; }
   catch(e){ if(CHAT.open) $('chatNote').textContent = e.message === 'DENIED' ? '⚠ Kênh chat chưa mở — báo thầy/cô cập nhật quy tắc máy chủ.' : '⚠ Chưa tải được tin nhắn, sẽ thử lại.'; }
   if(CHAT.open){ chatRender(); try{ localStorage.setItem(CHAT.seenKey + k, String(Date.now())); }catch(e){} } chatBadge(); }
 function chatLoop(){ clearTimeout(CHAT.timer); CHAT.timer = setTimeout(async ()=>{ if(!document.hidden && chatK()) await chatPull(); chatLoop(); }, CHAT.open ? 4000 : 45000); }
