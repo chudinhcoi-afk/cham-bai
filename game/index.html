@@ -3996,7 +3996,9 @@ function labWire(){
    game/tuyet/{khối}/{ngày}/p/{uid} = {x, z, r, q?, t}               — vị trí; q = các cú ném trong 3 giây gần nhất
    game/tuyet/{khối}/{ngày}/k/{uid} = {h, f, s}                        — trúng bạn, trúng pháo đài, giờ máy chủ lúc đạt
    Thử ngoài giờ: thêm ?tuyet=thu vào địa chỉ trang game (sân riêng tên "thu", không tính giờ, không có thưởng). */
-const SN_OPEN = 20*60 + 25, SN_START = 20*60 + 30, SN_END = 21*60, SN_CAP = 30, SN_MAX = 10, SN_FRZ = 3000, SN_CD = 1200, SN_RANGE = 21;
+const SN_OPEN = 20*60 + 25, SN_START = 20*60 + 30, SN_END = 21*60, SN_CAP = 30, SN_MAX = 10, SN_FRZ = 3000, SN_CD = 1200, SN_RANGE = 21, SN_SAFE = 3.8;
+// vòng an toàn quanh ông già Noel (cũng là chỗ đứng giải toán): bạn trong vòng không bị chọn làm mục tiêu, cầu tuyết bay vào vòng không tính trúng
+const snSafe = (x, z)=> Math.hypot(x, z) < SN_SAFE;
 const SN_TEAM = [{n:'Đỏ', ic:'🔴', c:0xff5a4a, css:'#ff9a8a'}, {n:'Xanh', ic:'🔵', c:0x3fa0ff, css:'#9fd0ff'}];
 const SN_FORT = [{x:0, z:33}, {x:0, z:-33}], SN_FR = 4, SN_W = 24, SN_L = 40, SN_XU = 30;
 const SN_BALLS = {NB:3, TH:4, VD:5}, SN_PRIZE = [2, 1, 1];
@@ -4219,7 +4221,7 @@ function buildSnowman(){
 
 function snNear(){ const P = player.position;
   if(!SN.on) return SN.gate && SN.gate.G.position.distanceTo(P) < 3.5 ? SN.gate : null;
-  return Math.hypot(P.x, P.z) < 3.8 ? SN.well : null; }
+  return snSafe(P.x, P.z) ? SN.well : null; }
 function snAct(M){ if(M.snK === 'gate') return snEnterAsk(); if(M.snK === 'well') return snWell(); }
 
 /* ---------- vào sân ---------- */
@@ -4260,6 +4262,7 @@ const snFbT = (path, ms = 10000, ...a)=> Promise.race([fb(path, ...a), new Promi
 function snRules(){ return `<div class="fmList">${fmRow('⏰', 'Cổng mở 20:25, ném từ 20:30 đến 21:00', 'Mỗi tối một ván. Vào sân lần đầu thì em được chia ngẫu nhiên vào 🔴 Đỏ hoặc 🔵 Xanh, cả tối giữ nguyên đội.')}
   ${fmRow('🧪', 'Sân chơi thử: vào lúc nào cũng được', 'Qua cửa là chọn: sân chơi thử (vẫn chia hai đội, vẫn ném, không tính thưởng) hoặc ván có thưởng khi đang giờ ván.')}
   ${fmRow('🎅', 'Giải toán nhận cầu tuyết', `Gặp ông già Noel giữa sân: Dễ +3, Vừa +4, Khó +5 quả. Mang tối đa ${SN_MAX} quả.`)}
+  ${fmRow('🛡️', 'Vòng an toàn quanh ông già Noel', 'Đứng trong vòng sáng quanh ông già Noel thì không ai chọn em làm mục tiêu, cầu tuyết bay vào vòng không tính trúng. Muốn ném thì bước ra khỏi vòng.')}
   ${fmRow('🎯', 'Ngắm rồi ném', mobile ? 'Chạm vào một bạn đội kia để khoá: dấu + vàng hiện trên bạn đó. Bấm ❄️ (hoặc chạm lần nữa vào bạn đó) là ném trúng. Bấm 🎯 để đổi sang bạn khác.' : 'Đưa chuột đặt dấu + lên một bạn đội kia (dấu + chuyển vàng) rồi bấm chuột trái là ném. Bấm vào mặt sân thì ném tới chỗ đó. Phím F (hoặc dấu cách) ném vào bạn đang có vòng vàng; R / Tab đổi bạn.')}
   ${fmRow('🧱', 'Nấp sau vật cản', 'Tường tuyết, khối băng, nhà tuyết, thùng gỗ chặn được cầu tuyết. Nấp sau đó để tránh bị ném trúng.')}
   ${fmRow('🎯', 'Ném trúng bạn đội kia', 'Bạn ấy đóng băng 3 giây, đội em +1 điểm. Bị ném trúng không mất điểm.')}
@@ -4694,6 +4697,8 @@ function buildArena(){ clearWorld(); W = Object.assign({}, WORLDS[10], {name:'S�
     return {m:G, fg, shake:0}; });
   // ông già Noel vác bao tải quà giữa sân: giải toán ở đây để nhận cầu tuyết
   SN.santa = snSanta(); world.add(SN.santa.g);
+  { const safe = new THREE.Mesh(new THREE.RingGeometry(SN_SAFE - 0.18, SN_SAFE, 64), new THREE.MeshBasicMaterial({color:0xffd9a0, transparent:true, opacity:0.6, side:THREE.DoubleSide, depthWrite:false}));
+    safe.rotation.x = -Math.PI/2; safe.position.y = 0.06; safe.renderOrder = 3; world.add(safe); }
   { const wl = textSprite('🎅 Ông già Noel\nGiải toán nhận cầu tuyết', {screen:0.024, color:'#ffe3e0'}); wl.position.set(0, 4.1, 0); world.add(wl);
     SN.well = {snK:'well', snTxt:'🎅 Nhận cầu tuyết từ ông già Noel'}; }
   // dấu ngắm: vòng đích và chấm đường bay
@@ -4764,6 +4769,7 @@ function snThrow(aim){ if(!SN.on || inQuiz || cine || !$('farm').classList.conta
   if(SN.end || ph === 'post'){ toast('Ván hôm nay đã kết thúc', 1800); return; }
   if(ph !== 'play'){ toast(`⏳ Còn ${mmss(snLeft('s'))} nữa mới được ném — lấy cầu tuyết trước nhé`, 2200); return; }
   if(snFrozenMe()){ sfx('bad'); return; }
+  if(snSafe(player.position.x, player.position.z)){ sfx('bad'); toast('🎅 Em đang ở vòng an toàn quanh ông già Noel: bước ra khỏi vòng mới ném được', 2000); return; }
   if(SN.balls <= 0){ sfx('bad'); toast('Hết cầu tuyết — ra 🎅 ông già Noel giữa sân giải toán để nhận thêm', 2400); return; }
   const tn = performance.now(); if(tn - SN.cdT < SN_CD) return; SN.cdT = tn;
   const P = player.position, T = snTarget(aim), EF = SN_FORT[1 - SN.tm]; let to = T.to, kind = T.kind, vic = T.vic;
@@ -4772,7 +4778,7 @@ function snThrow(aim){ if(!SN.on || inQuiz || cine || !$('farm').classList.conta
   setTimeout(()=>{ if(!SN.on) return; sfx('swing'); const from = player.position.clone(); from.y = 1.6;
   snBall(from, to, ()=>{ snPuff(to.x, to.z); let k = 0, v = '';
     if(blk) floatText(new THREE.Vector3(to.x, 0.4, to.z), '🧱', '#d8f2ff', false);
-    if(kind === 1){ const G = SN.G.get(vic); if(G && !snFrozen(vic) && Math.hypot(G.root.position.x - to.x, G.root.position.z - to.z) < 1.5){ k = 1; v = vic; SN.h++; SN.fz[vic] = performance.now() + SN_FRZ;
+    if(kind === 1){ const G = SN.G.get(vic); if(G && !snFrozen(vic) && !snSafe(G.root.position.x, G.root.position.z) && !snSafe(to.x, to.z) && Math.hypot(G.root.position.x - to.x, G.root.position.z - to.z) < 1.5){ k = 1; v = vic; SN.h++; SN.fz[vic] = performance.now() + SN_FRZ;
         floatText(G.root.position, '🎯 +1', '#ffe08a', true); sfx('hit'); } }
     else if(kind === 2 && !SN.end){ k = 2; SN.f++; SN.forts[1 - SN.tm].shake = 0.4; floatText(new THREE.Vector3(EF.x, 3, EF.z), '🏰 −1', SN_TEAM[1 - SN.tm].css, true); sfx('thud'); }
     if(k){ SN.st = snNow(); SN.kDirty = true; snMine(); }
@@ -4781,7 +4787,7 @@ function snThrow(aim){ if(!SN.on || inQuiz || cine || !$('farm').classList.conta
 function snToss(h, n){ if(!h) return 0; if(h.toss) return h.toss(n) || 0; if(h.attack) h.attack(); return 0.15; }
 // chọn đích: aim = {x, z} là điểm ngắm (giữ nút kéo, giữ F đưa chuột); không có aim thì tự nhắm bạn đội kia gần trước mặt
 // bạn đội kia trong tầm ném, chưa bị đóng băng
-function snFoes(){ const P = player.position, out = []; SN.G.forEach((G, u)=>{ const I = SN.I[u]; if(!I || I.tm === SN.tm || snFrozen(u)) return; const R = G.root.position, d = Math.hypot(R.x - P.x, R.z - P.z); if(d <= SN_RANGE && d >= 0.4) out.push({u, R, d}); }); return out; }
+function snFoes(){ const P = player.position, out = []; SN.G.forEach((G, u)=>{ const I = SN.I[u]; if(!I || I.tm === SN.tm || snFrozen(u)) return; const R = G.root.position, d = Math.hypot(R.x - P.x, R.z - P.z); if(snSafe(R.x, R.z)) return; if(d <= SN_RANGE && d >= 0.4) out.push({u, R, d}); }); return out; }
 // điểm của một mục tiêu theo hướng (fx, fz): càng gần, càng ở phía trước, không bị vật cản che thì càng nhỏ
 function snScore(f, fx, fz){ const P = player.position, c = ((f.R.x - P.x)*fx + (f.R.z - P.z)*fz)/f.d; let sc = f.d*(2.4 - c); if(snBlock(P.x, P.z, f.R.x, f.R.z)) sc *= 2.5; return sc; }
 const snFwd = ()=> ({x:Math.sin(yaw), z:Math.cos(yaw)});   // hướng máy quay nhìn
@@ -4802,7 +4808,8 @@ function snScrFoe(x, y, rad){ const r = renderer.domElement.getBoundingClientRec
   SN.G.forEach((G, u)=>{ const I = SN.I[u]; if(!I || I.tm === SN.tm) return; for(const hy of [0.5, 1.2, 1.9]){ v.set(G.root.position.x, hy, G.root.position.z).project(camera); if(v.z > 1) continue;
     const sx = r.left + (v.x + 1)/2*r.width, sy = r.top + (1 - v.y)/2*r.height, d = Math.hypot(sx - x, sy - y); if(d < bd){ bd = d; best = u; } } });
   return best; }
-const snWhyNot = u=> snFrozen(u) ? '🧊 Bạn này đang bị đóng băng' : 'Bạn này còn xa quá, lại gần hơn nhé';
+const snSafeU = u=>{ const G = SN.G.get(u); return !!G && snSafe(G.root.position.x, G.root.position.z); };
+const snWhyNot = u=> snFrozen(u) ? '🧊 Bạn này đang bị đóng băng' : snSafeU(u) ? '🎅 Bạn này đang ở vòng an toàn quanh ông già Noel' : 'Bạn này còn xa quá, lại gần hơn nhé';
 // khoá đúng bạn được chạm vào trên màn hình; chạm lần nữa vào bạn đang khoá là ném
 function snTapLock(x, y){ if(snBusy()) return false; const best = snScrFoe(x, y, mobile ? 70 : 56); if(!best) return false;
   const f = snFoes().find(f=> f.u === best); if(!f){ toast(snWhyNot(best), 1400); return true; }
@@ -4827,7 +4834,7 @@ function snCross(){ let el = $('snX'); const cv = renderer.domElement;
   else { const G = SN.lk && SN.G.get(SN.lk); if(!G || snBusy()){ el.style.display = 'none'; return; } const r = cv.getBoundingClientRect(), v = new THREE.Vector3(G.root.position.x, 1.2, G.root.position.z).project(camera);
     if(v.z > 1){ el.style.display = 'none'; return; } x = r.left + (v.x + 1)/2*r.width; y = r.top + (1 - v.y)/2*r.height; u = SN.lk; st = 1; }
   el.style.display = ''; el.style.transform = `translate(${x}px,${y}px)`;
-  const col = st === 1 ? '#ffd23a' : st === 2 ? '#9fb3c8' : '#ffffff', X = el.firstChild, I = u && SN.I[u], txt = st === 1 && I ? I.n : st === 2 ? (snFrozen(u) ? '🧊' : 'xa quá') : '';
+  const col = st === 1 ? '#ffd23a' : st === 2 ? '#9fb3c8' : '#ffffff', X = el.firstChild, I = u && SN.I[u], txt = st === 1 && I ? I.n : st === 2 ? (snFrozen(u) ? '🧊' : snSafeU(u) ? '🎅 an toàn' : 'xa quá') : '';
   if(el._c !== col){ el._c = col; el.style.color = col; X.style.transform = st === 1 ? 'scale(1.3)' : ''; }
   const t = el.lastChild; if(t._t !== txt){ t._t = txt; t.textContent = txt; } }
 // dấu khoá: vòng vàng dưới chân và mũi tên trên đầu bạn bị khoá; tên bạn đó dưới nút ❄️
