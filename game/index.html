@@ -1679,22 +1679,95 @@ function buildCampus(gA){
     }
     put(Ic(.18,0),0xffa7ba,M4(-24+k*1.7,.92,16+k));
   }
-  const petals=[0xff7846,0xffda51,0xfff8db,0xf0738d];
+  // Dùng chung ba lưới hoa trong hệ tọa độ của trường.
+  const detail=tier.amb<.6?0:tier.amb<1?1:2;
+  const roses=[],hydrangeas=[],bells=[];
+  function shrub(x,y,z,size,index){
+    const scale=size*(.94+.08*Math.sin(index*1.73));
+    (index%4<2?roses:hydrangeas).push(M4(x,y,z,scale,scale,scale,0,index*2.4));
+  }
   for(const [x,z,w,d] of SCHOOL_BEDS){
     box(brick,x,.28,z,w,.54,d);box(milk,x,.56,z,w+.08,.1,d+.08);
     box(leaf,x,.63,z,w-.19,.08,d-.19);
-    for(let i=0;i<Math.ceil(w*d*1.7);i++){
-      const u=x+(w-.56)*.5*Math.sin(i*2.4),v=z+(d-.56)*.5*Math.cos(i*3.88);
-      put(Ic(1,0),0x7faa46,M4(u,.75,v,.36,.28,.34));
-      put(Ic(.17,0),petals[i%4],M4(u,.99,v));
+    const cols=Math.max(1,Math.round(w/1.24)),rows=Math.max(1,Math.round(d/1.24));
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+      const u=x+w*((i+.5)/cols-.5),v=z+d*((j+.5)/rows-.5);
+      shrub(u,.66,v,1.06,i+j+Math.round(Math.abs(x)));
     }
+  }
+  // Trồng trong phần chân tường, chừa trống khoảng giữa hai trụ cổng.
+  for(const side of [-1,1]){
+    for(let i=0;i<24;i++)shrub(side*(11.4+1.4*i),.82,SCHOOL_FRONT+.16,1.05,i);
+    for(let i=0;i<32;i+=detail===2?1:2)shrub(side*(SCHOOL_HALF+.12),.82,-22+i*1.53,.94,i+1);
+    for(let i=0;i<26;i+=detail===2?1:2)shrub(side*(.85+1.7*i),.82,SCHOOL_BACK-.12,.9,i+2);
   }
   for(const [x,z] of SCHOOL_TREES){
     cyl(brick,x,.29,z,1.16,.52);cyl(milk,x,.55,z,1.19,.1);cyl(leaf,x,.62,z,1.04,.08);
     cyl(wood,x,2.2,z,.23,4);
-    for(let j=0;j<7;j++)put(Ic(1,1),[0x427653,0x59944b,0x85ae54,0xa4c565][j>>1],
-      M4(x+1.22*Math.sin(j*2.4),4.1+j*.3,z+1.1*Math.cos(j*2.4),1.92,1.46,1.85));
+    const yellow=x===-15||x===14||x===23||x===-36;
+    for(let j=0;j<7;j++){
+      const a=j*2.4,u=x+1.22*Math.sin(a),v=z+1.1*Math.cos(a),h=4.1+j*.3;
+      put(Ic(1,1),yellow?[0xaf8422,0xe6a51b,0xffc333,0xffdd54][j>>1]:[0x427653,0x59944b,0x85ae54,0xa4c565][j>>1],
+        M4(u,h,v,1.92,1.46,1.85));
+      if(yellow){
+        for(let k=-1;k<=1;k+=detail===2?1:2){
+          const angle=a+k*.7;
+          bells.push(M4(u+1.65*Math.sin(angle),h-.58,v+1.65*Math.cos(angle),1,1,1,0,angle));
+        }
+        if(detail)bells.push(M4(u,h+1.33,v,1,1,1,0,a));
+      }
+    }
   }
+  function plant(key,poses,make){
+    const shape=geo('campus_'+key+detail,()=>merge(make()));
+    const group=new THREE.InstancedMesh(shape,toon({vertexColors:true}),poses.length);
+    poses.forEach((pose,i)=>group.setMatrixAt(i,pose));
+    group.receiveShadow=!!tier.shadow;
+    C.add(group);
+  }
+  // Tán lá thấp. Hồng có cánh cuộn, cẩm tú cầu có nhiều hoa nhỏ trên một chùm tròn.
+  function bush(rose){
+    const parts=[],add=(g,c,m)=>parts.push({g,c,m});
+    add(Ic(1),0x347255,M4(0,.31,0,.76,.43,.68));
+    for(let i=0;i<6;i+=detail?1:2){
+      const a=i*Math.PI/3;
+      add(Oc(1),i%2?0x589441:0x83b656,M4(.48*Math.sin(a),.46,.48*Math.cos(a),.2,.13,.4,-.36,a));
+    }
+    for(let j=0;j<3;j++){
+      const angle=j*2.094,head=M4(.38*Math.sin(angle),.75+.12*j,.38*Math.cos(angle),1,1,1,0,angle).multiply(M4(0,0,0,1,1,1,.46));
+      const bloom=(g,c,m)=>add(g,c,head.clone().multiply(m));
+      if(rose){
+        bloom(Ic(detail ? .172:.246),[0xab244b,0xc23948,0xe04b62][j],M4());
+        for(let k=0;k<[0,5,8][detail];k++){
+          const a=k*2.4,r=k<5?.155:.08;
+          bloom(Oc(1),k<5?[0xff536a,0xff896f,0xff91ab][j]:0xffc2a4,
+            M4(r*Math.sin(a),k<5?.045:.14,r*Math.cos(a),k<5?.18:.112,.124,.073,.41,a));
+        }
+      }else{
+        bloom(Ic(.32),[0x627dd5,0x996dda,0x518dc4][j],M4());
+        for(let k=0;k<[0,5,10][detail];k++){
+          const a=k*2.4,h=1-k*(detail===2 ? .127:.25),r=.297*Math.sqrt(1-h*h);
+          bloom(Oc(.135),[0xa1cbff,0xdbc1ff,0x89e2ff,0xffedff][(k+j)%4],M4(r*Math.sin(a),.29*h,r*Math.cos(a),1,.91,1,0,a));
+        }
+      }
+    }
+    return parts;
+  }
+  plant('rose',roses,()=>bush(true));
+  plant('hydrangea',hydrangeas,()=>bush(false));
+  plant('yellowBell',bells,()=>{
+    const parts=[];
+    for(let j=-1;j<=1;j+=detail===2?1:2){
+      const head=M4(j*.34,0,0,1,1,1,0,j*.53).multiply(M4(0,0,0,1,1,1,2.12));
+      parts.push({g:Cy(.22,.06,.44,6),c:0xffbd16,m:head},
+        {g:Cy(.134,.134,.018,6),c:0xf18113,m:head.clone().multiply(M4(0,.224,0))});
+      if(detail)for(let k=0;k<5;k++){
+        const a=k*Math.PI*.4;
+        parts.push({g:Oc(1),c:k%2?0xffdc34:0xffec74,m:head.clone().multiply(M4(.2*Math.sin(a),.23,.2*Math.cos(a),.16,.074,.135,0,a))});
+      }
+    }
+    return parts;
+  });
   // Trụ xây, chân tường và song sắt bốn phía, nối vào hai cánh cổng.
   function fence(x,z,l,ry){
     local(M4(x,0,z,1,1,1,0,ry,0),()=>{
