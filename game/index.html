@@ -3945,9 +3945,9 @@ function makeDiligentTurtle(){
 // Phượng Hoàng Bình Minh. Cánh gập ở vai và cổ tay, lông đuôi xòe khi bay.
 function makeDawnPhoenix(){
   const root=new THREE.Group(),body=new THREE.Group(),neck=new THREE.Group(),fan=new THREE.Group();
-  const wings=[],legs=[],red=0xd73939,ember=0xff7330,gold=0xffbe36,light=0xffed99,
-    pearl=0xfff4d3,ink=0x452337,teal=0x126073,turq=0x4ce6d4,berry=0x9e2447;
-  const mat=toon({vertexColors:true});
+  const wings=[],legs=[],red=0xbe2133,ember=0xf55314,gold=0xffb426,light=0xffed99,
+    pearl=0xfff4d3,ink=0x452337,teal=0x126073,turq=0x42fff3,berry=0x770e37;
+  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.18,side:THREE.DoubleSide});
   function joint(parent,x,y,z){
     const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);return g;
   }
@@ -3958,16 +3958,43 @@ function makeDawnPhoenix(){
     }
     // Lông thuôn về ngọn, dọc trục Z âm.
     function feather(c,x,y,z,l,w,rx,ry,rz=0){
-      const g=new THREE.SphereGeometry(1,10,7),p=g.attributes.position;
-      for(let i=0;i<p.count;i++){
-        const t=p.getZ(i),k=.77+.48*t;
-        p.setXYZ(i,p.getX(i)*k,p.getY(i)*k+.41*t*t,t);
+
+      // Mặt lông cong với gân giữa nổi, viền vàng và ngọn tách nhẹ.
+      const pos=[],idx=[],rows=11;
+      for(let i=0;i<=rows;i++){
+        const u=i/rows,t=1-2*u,r=.012+Math.pow(Math.sin(Math.PI*u),.68)*(1.19-.91*u);
+        const curl=(x<0?-1:1)*.065*u*u;
+        const rise=.026*t*t+.09*l*u*u*u;
+        for(const v of [-1,-.085,0,.085,1]){
+          const notch=Math.abs(v)===1&&i%3===1?.12:0;
+          pos.push(w*(v*r*(1-notch)+curl),rise+(.019*(1-Math.abs(v))+(v===0?.017:0))*r,l*t);
+        }
+        if(i)for(let j=0;j<4;j++){
+          const a=(i-1)*5+j;idx.push(a,a+1,a+5,a+1,a+6,a+5);
+        }
       }
-      g.computeVertexNormals();
-      parts.push({g,c,m:M4(x,y,z,w,.086,l,rx,ry,rz)});
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      g.setIndex(idx);g.computeVertexNormals();
+      const m=M4(x,y,z,1,1,1,rx,ry,rz);
+      parts.push({g,c,m,plume:true});
     }
     draw(oval,feather);
-    const m=new THREE.Mesh(merge(parts),mat);m.castShadow=tier.shadow;parent.add(m);
+    const geo=merge(parts),attr=geo.attributes.color;
+    let start=0;
+    for(const part of parts){
+      const count=part.g.index?.count||part.g.attributes.position.count;
+      if(part.plume){
+        const tone=new THREE.Color(part.c),shine=new THREE.Color(0xffdb62);
+        for(let j=0;j<count;j++){
+          const id=part.g.index.getX(j),u=Math.floor(id/5)/11,v=id%5;
+          const shade=tone.clone().multiplyScalar(.63+u*.49);
+          shade.lerp(shine,v===2?.86:u>.84?.8:v===0?.18:.025);
+          attr.setXYZ(start+j,shade.r,shade.g,shade.b);
+        }
+      }
+      start+=count;
+    }
+    const m=new THREE.Mesh(geo,mat);m.castShadow=tier.shadow;parent.add(m);
   }
   root.add(body);body.add(neck,fan);
   neck.position.set(0,1.4,.78);fan.position.set(0,1.08,-.9);
@@ -3979,6 +4006,18 @@ function makeDawnPhoenix(){
       for(let i=0;i<4;i++)f(i%2?gold:ember,k*.448,1.079-i*.091,-.749,.66,.229,.09,-k*.29,k*.82);
       o(gold,k*.46,1.303,-.146,.137,.357,.647,0,0,k*.46);
       o(teal,k*.477,1.321,-.146,.143,.321,.604,0,0,k*.46);
+    }
+    for(const k of [-1,1]){
+      for(let j=0;j<9;j++){
+        const a=j*.31;
+        o(gold,k*.616,1.29-.223*Math.sin(a),-.146+.53*Math.cos(a),.038,.042,.036);
+      }
+      o(gold,k*.63,1.285,-.146,.041,.149,.145);
+      o(turq,k*.666,1.285,-.146,.034,.093,.099);
+      for(let j=0;j<6;j++){
+        const a=j*.22;
+        f(j%2?gold:ember,k*(.25+.27*Math.sin(a)),.96+.044*j,1.03-.102*j,.405,.154,-.66,-k*.25,k*.75);
+      }
     }
     o(ink,0,1.55,-.115,.541,.158,.719);
     o(gold,0,1.639,-.115,.523,.131,.706);
@@ -4000,12 +4039,23 @@ function makeDawnPhoenix(){
       for(let i=0;i<3;i++)f([red,gold,light][i],k*.409,.679-i*.112,.264,.397,.158,.44-i*.22,-k*.588,k*1.08);
       o(ink,k*.244,.657,.893,.084,.112,.061,0,k*.45);
       o(pearl,k*.236,.696,.944,.027,.034,.02);
-      o(0xffa276,k*.334,.504,.856,.066,.031,.029,0,k*.43);
+      o(0xe27951,k*.334,.504,.856,.066,.031,.029,0,k*.43);
       o(light,k*.22,.821,.867,.126,.031,.046,0,k*.38,k*.27);
       f(gold,k*.147,1.099,.275,.423,.115,.57,-k*.31);
     }
-    f(red,0,1.153,.24,.506,.139,.697,0);
-    f(light,0,1.185,.278,.425,.074,.692,0);
+    for(let j=-2;j<=2;j++){
+      const d=Math.abs(j);
+      f([berry,red,ember][d],j*.10,1.19-d*.045,.12,.84-.09*d,.155,.62-.065*d,-j*.235);
+    }
+    for(const k of [-1,1]){
+      for(let j=0;j<6;j++){
+        const a=j*.26;
+        f(j%2?gold:red,k*(.29+.13*Math.cos(a)),.49-.096*j,.24,.53,.136,.28-j*.09,-k*.42,k*1.06);
+      }
+      o(gold,k*.417,.62,.661,.061,.09,.093);
+      o(turq,k*.455,.625,.676,.036,.052,.06);
+    }
+    f(light,0,1.235,.121,.765,.055,.62,0);
     o(gold,0,.904,.864,.103,.157,.05,-.54);
     o(turq,0,.915,.902,.066,.105,.039,-.54);
     o(0xb45129,0,.467,.99,.132,.083,.165);
@@ -4013,13 +4063,13 @@ function makeDawnPhoenix(){
   });
   sculpt(fan,(o,f)=>{
     for(let j=-3;j<=3;j++){
-      const a=j*.165,l=1.43-.165*Math.abs(j),x=l*Math.sin(a),z=-l*Math.cos(a);
-      f([red,ember,berry,gold][Math.abs(j)],x,.145,z,l,.265,.075,a);
-      f(light,x,.223,z,l*.93,.084,.075,a);
-      const u=x*1.69,v=z*1.69;
-      o(gold,u,.315,v,.161,.057,.29,.1,a);
-      o(teal,u,.358,v,.119,.047,.226,.1,a);
-      o(turq,u,.397,v,.066,.034,.127,.1,a);
+      const a=j*.214,l=2.12-.288*Math.abs(j),x=l*Math.sin(a),z=-l*Math.cos(a);
+      f([red,ember,berry,gold][Math.abs(j)],x,.145,z,l,.355,.018,-a);
+      f(light,x,.184,z,l*.94,.061,.018,-a);
+      const u=x*1.63,v=z*1.63,level=.174+.072*l;
+      o(gold,u,level,v,.161,.057,.29,.1,-a);
+      o(teal,u,level+.039,v,.119,.047,.226,.1,-a);
+      o(turq,u,level+.073,v,.066,.034,.127,.1,-a);
     }
   });
   for(const k of [-1,1]){
@@ -4033,15 +4083,19 @@ function makeDawnPhoenix(){
         f(gold,x,.057,-.287,.594,.174,-.07,-k*.253);
         f(red,x,.151,-.12,.394,.162,-.04,-k*.257);
       }
+      for(let j=0;j<8;j++){
+        const x=k*(.09+j*.155);
+        f(j%2?berry:red,x,.175,.065,.326,.136,-.07,-k*.35);
+      }
       o(light,k*.576,.118,.197,.658,.085,.089);
     });
     sculpt(wrist,(o,f)=>{
       for(let j=0;j<8;j++){
-        const a=.23+j*.195,l=.716+.069*j;
+        const a=.23+j*.182,l=.85+.087*j;
         const plume=(c,r,y,w)=>f(c,k*r*Math.sin(a),y,-r*Math.cos(a),r,w,.032,-k*a);
-        plume(j<3?berry:red,l,0,.245);
-        plume(ember,l*.806,.081,.208);
-        plume(j%2?light:gold,l*.571,.153,.175);
+        plume(j<3?berry:red,l,0,.32);
+        plume(ember,l*.806,.081,.262);
+        plume(j%2?light:gold,l*.571,.153,.215);
       }
     });
     const leg=joint(root,k*.339,.794,-.08);legs.push({leg,k});
