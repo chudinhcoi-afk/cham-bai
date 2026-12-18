@@ -295,6 +295,14 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
 #menu .start{width:min(100%,580px);margin:clamp(0px,8vh,84px) auto 0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 #menu .startHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
 #menu h1{font-size:clamp(21px,5.6vw,34px);margin:0;padding:0;text-align:left;letter-spacing:0;line-height:1.18}
+#menu [data-wide]{flex:none;width:42px;height:42px;padding:0;margin-left:auto}
+#menu [data-wide] span{display:none}
+@media(min-width:701px){
+  #menu .startHead h1{font-size:25px}
+  #menu [data-wide]{width:auto;padding:0 10px;display:flex;align-items:center;gap:6px;font-size:13px}
+  #menu [data-wide] span{display:inline}
+}
+[data-wide] svg{display:block;margin:auto;pointer-events:none}
 #menuGear{position:static;flex:none;width:42px;height:42px;padding:0;font-size:21px}
 #menu #acct{margin:0;padding:16px;min-width:0;background:#304d40}
 #menu #acct .me{font-size:14px;overflow-wrap:anywhere}
@@ -345,7 +353,7 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
 
 <div id="menu">
   <div class="start">
-    <div class="startHead"><h1>🌾 Nông Trại Toán Học</h1><button class="ibtn" id="menuGear" title="Cài đặt" aria-label="Cài đặt">⚙</button></div>
+    <div class="startHead"><h1>🌾 Nông Trại Toán Học</h1><button type="button" class="ibtn" data-wide title="Toàn màn hình" aria-label="Toàn màn hình"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15"/></svg><span>Toàn màn hình</span></button><button class="ibtn" id="menuGear" title="Cài đặt" aria-label="Cài đặt">⚙</button></div>
     <div id="acct"></div>
     <div id="homeWorld" class="hidden"></div>
     <details id="worldList" class="fold hidden">
@@ -389,7 +397,7 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
     <div class="pbar"><div id="hpBar" style="background:linear-gradient(90deg,#e5484d,#ff7a59)"></div><span id="hpTxt"></span></div>
     <div class="pbar"><div id="xpBar" style="background:linear-gradient(90deg,#4aa3ff,#7b5cff)"></div><span id="xpTxt"></span></div><div id="fmHud"></div><div id="cloud"></div><div id="peerN" style="font-size:10px;opacity:.85"></div></div></div>
   <div id="zone"></div>
-  <div id="topR"><div id="zoomB"><button id="zIn" title="Phóng to (lăn chuột / chụm 2 ngón)">＋</button><button id="zOut" title="Thu nhỏ — nhìn toàn cảnh">－</button></div><canvas id="mini" width="300" height="300"></canvas>
+  <div id="topR"><div id="zoomB"><button id="zIn" title="Phóng to (lăn chuột / chụm 2 ngón)">＋</button><button id="zOut" title="Thu nhỏ — nhìn toàn cảnh">－</button><button type="button" data-wide title="Toàn màn hình" aria-label="Toàn màn hình"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15"/></svg></button></div><canvas id="mini" width="300" height="300"></canvas>
     <div class="tbtns"><button class="ibtn" id="bChat" title="Kênh chat">💬<span class="t"> Chat</span><span class="cbadge hidden" id="chatBadge"></span></button><button class="ibtn" id="bQ" title="Nhiệm vụ">📜<span class="t"> Nhiệm vụ</span><span class="cbadge hidden" id="qBadge"></span></button><button class="ibtn" id="bKho" title="Kho">🧺<span class="t"> Kho</span></button><button class="ibtn" id="bEq" title="Ngoại hình">👗<span class="t"> Ngoại hình</span><span class="cbadge hidden" id="eqBadge"></span></button><button class="ibtn" id="bBook" title="Sổ tay">📖<span class="t"> Sổ tay</span></button><button class="ibtn" id="bGear" title="Cài đặt">⚙</button><button class="ibtn" id="bHome" title="Bản đồ">🗺<span class="t"> Bản đồ</span></button><button class="ibtn" id="bFold" title="Thu gọn">›</button></div></div>
   <div id="toast"></div>
   <div id="snBan" class="hidden" role="status"><span id="snBanT"></span><button id="snBanX" aria-label="Đóng thông báo">✕</button></div>
@@ -4267,7 +4275,7 @@ $('opts').onclick = e=>{ if(e.target.id === 'opts') $('opts').classList.add('hid
 $('oQ').onclick = e=>{ const b = e.target.closest('button'); if(!b) return; save.opt.q = b.dataset.q; const nt = b.dataset.q === 'auto' ? (save.opt.auto || (mobile ? 'mid' : 'high')) : b.dataset.q; persist(); setTier(nt, true); updOpts(); };
 $('oMus').onchange = ()=>{ save.opt.music = $('oMus').checked; persist(); auInit(); auVol(); if(running && save.opt.music && !mus.timer) musStart(grade); };
 $('oPeer').onchange = ()=>{ save.opt.peers = $('oPeer').checked; persist(); if(running){ if(save.opt.peers) peerStart(); else { peerStop(); const el = $('peerN'); if(el) el.textContent = ''; } } };
-$('oFull').onchange = ()=>{ save.opt.full = $('oFull').checked; persist(); if(save.opt.full) goFull(); else if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); };
+$('oFull').onchange = ()=>{ save.opt.full = $('oFull').checked; persist(); widePaused=false;setWide(save.opt.full); };
 $('oBai').querySelectorAll('button').forEach(b=> b.onclick = ()=>{ save.opt.bai = b.dataset.b; persist(); updOpts(); auInit(); mus.ss = 0; if(running && save.opt.music && !mus.timer) musStart(grade); });
 $('oSfx').onchange = ()=>{ save.opt.sfx = $('oSfx').checked; persist(); auInit(); auVol(); sfx('click'); };
 $('oTut').onclick = ()=>{ $('opts').classList.add('hidden'); save.tut = 0; save.tutF = 0; persist(); if(running) tutStart(); else toast('Hướng dẫn sẽ hiện khi vào vùng đất', 2000); };
@@ -5242,8 +5250,77 @@ function decorParts(k){ const P = [];
   else if(k === 'den'){ P.push({g:Cy(0.05, 0.07, 1.8, 6), m:M4(0, 0.9, 0), c:0x5a3a22}, {g:BX(0.5, 0.05, 0.05), m:M4(0.22, 1.78, 0), c:0x5a3a22}, {g:Sp(0.2, 8, 6), m:M4(0.42, 1.48, 0, 1, 1.2, 1), c:0xe0402e}, {g:Cy(0.12, 0.12, 0.06, 6), m:M4(0.42, 1.73, 0), c:0xf2c14e}, {g:Cy(0.12, 0.12, 0.06, 6), m:M4(0.42, 1.24, 0), c:0xf2c14e}); }
   else if(k === 'ghe'){ P.push({g:BX(1.5, 0.08, 0.45), m:M4(0, 0.45, 0), c:0xc48a4a}, {g:BX(1.5, 0.35, 0.06), m:M4(0, 0.72, -0.22, 1, 1, 1, -0.15, 0, 0), c:0xc48a4a}); [[-0.65, 0.17], [0.65, 0.17], [-0.65, -0.17], [0.65, -0.17]].forEach(([x, z])=> P.push({g:BX(0.07, 0.45, 0.07), m:M4(x, 0.22, z), c:0x7a5232})); }
   return P; }
-const millParts = ()=> [{g:Cy(0.7, 1.15, 4.6, 8), m:M4(0, 2.3, 0), c:0xfaf2e0}, {g:Co(1.05, 1.2, 8), m:M4(0, 5.2, 0), c:0xc0503a}, {g:BX(0.6, 1.0, 0.08), m:M4(0, 0.5, 1.0), c:0x5a3a22}, {g:BX(0.4, 0.4, 0.06), m:M4(0, 3.0, 0.83), c:0x7ab8d8}];
-const bladeParts = ()=>{ const P = [{g:Cy(0.16, 0.16, 0.3, 8), m:M4(0, 0, 0, 1, 1, 1, Math.PI/2, 0, 0), c:0x5a3a22}]; for(let i = 0; i < 4; i++){ const a = i*Math.PI/2; P.push({g:BX(0.12, 2.3, 0.05), m:M4(Math.sin(a)*1.2, Math.cos(a)*1.2, 0.08, 1, 1, 1, 0, 0, -a), c:0x9a6a3e}, {g:BX(0.5, 1.7, 0.03), m:M4(Math.sin(a)*1.35 + Math.cos(a)*0.3, Math.cos(a)*1.35 - Math.sin(a)*0.3, 0.1, 1, 1, 1, 0, 0, -a), c:0xfff4e0}); } return P; };
+// Tháp và guồng quay dùng hai lưới riêng, dùng lại khi thay đồ trang trí.
+function millParts(){
+  const parts=[],oak=0x72402d,trim=0xad633c,gold=0xffbf50,slate=0x245465;
+  const add=(g,c,m)=>parts.push({g,c,m});
+  const band=(y,top,base,h,c)=>add(Cy(top,base,h,16),c,M4(0,y,0));
+  band(.15,1.48,1.57,.58,0x877463);
+  band(2.65,.91,1.39,4.6,0xffe6bb);
+  for(const [y,r,h,c] of [[.5,1.44,.15,trim],[2.1,1.26,.13,oak],[2.22,1.25,.08,trim],[3.64,1.13,.13,oak],[4.93,1.32,.26,oak],[5.04,1.37,.1,gold]])band(y,r,r,h,c);
+  for(let j=0;j<5;j++){
+    const r=1.52-j*.264;
+    band(5.22+j*.28,r-.38,r,.36,[slate,0x28657a,0x317b88,0x358d93,0x54ac9c][j]);
+  }
+  band(6.64,.032,.05,.82,oak);
+  add(Ic(.18,1),gold,M4(0,6.46,0));
+  add(Co(.2,.77,4),0xda4933,M4(-.39,6.84,0,1,1,.32,0,0,Math.PI/2));
+  for(let i=0;i<16;i++){
+    const turn=M4(0,0,0,1,1,1,0,i*Math.PI/8);
+    const local=(g,c,...args)=>add(g,c,turn.clone().multiply(M4(...args)));
+    const box=(w,h,d,c,x,y,z)=>local(BX(w,h,d),c,x,y,z);
+    box(.54,.33,.19,[0xb09d85,0xc5ad90,0x9d8877][i%3],0,.24,1.44);
+    local(BX(.105,.4,.43),trim,0,4.7,1.07,1,1,1,-.48);
+    if(i%2){
+      local(BX(.105,4.35,.11),oak,0,2.68,1.13,1,1,1,-.104);
+    }else if(i%4===0){
+      box(.66,.88,.17,oak,0,2.88,1.1);
+      box(.5,.69,.07,0xffcf70,0,2.88,1.2);
+      box(.055,.73,.07,trim,0,2.88,1.25);
+      box(.54,.055,.07,trim,0,2.88,1.25);
+      box(.84,.11,.31,trim,0,2.44,1.18);
+      for(const side of [-1,1])box(.19,.82,.1,0x368486,.435*side,2.88,1.09);
+    }
+    if(i===0)continue;
+    const h=.38+.15*Math.cos(3*i);
+    local(Ic(1,0),i%2?0x548047:0x86aa45,0,h*.62,1.6,.48,h,.43);
+    for(let j=-1;j<=1;j++){
+      local(Ic(.115),[0xff7472,0xffc039,0xfff3d6][(i+j)%3],j*.19,h*1.49,1.72);
+      local(Ic(.055),gold,j*.19,h*1.49+.055,1.8);
+    }
+  }
+  for(let i=0;i<2;i++){
+    const r=i ? .445:.55,z=1.35+i*.06,c=i?0xa95a35:oak;
+    add(Cy(r,r,.14,16),c,M4(0,1.27,z,1,1,1,Math.PI/2));
+    add(BX(2*r,1.08,.14),c,M4(0,.73,z));
+    add(BX(1.42-i*.2,.14,.47),0xc0ae96,M4(0,.06+i*.13,1.98-i*.37));
+  }
+  for(let i=-2;i<=2;i++)add(BX(.016,1.18,.03),oak,M4(i*.17,.89,1.49));
+  for(const y of [.51,1.15])add(BX(.86,.07,.05),oak,M4(0,y,1.51));
+  add(Ic(.074,1),gold,M4(.29,.91,1.55));
+  add(Cy(.16,.16,.88,10),oak,M4(0,4.37,1.26,1,1,1,Math.PI/2));
+  return parts;
+}
+function bladeParts(){
+  const parts=[];
+  for(let i=0;i<4;i++){
+    const turn=M4(0,0,0,1,1,1,0,0,i*Math.PI/2);
+    const plank=(w,h,d,c,x,y,z)=>parts.push({g:BX(w,h,d),c,m:turn.clone().multiply(M4(x,y,z))});
+    plank(.115,2.91,.13,0x713d2d,0,1.46,0);
+    plank(.055,2.17,.07,0xaa6131,.66,1.79,0);
+    for(let j=0;j<6;j++){
+      const y=.71+j*.35;
+      plank(.6,.35,.038,j===5?0xdb4d30:j%2?0xffe0a0:0xfff1cd,.34,y+.175,0);
+      plank(.82,.042,.055,0x9e5735,.33,y,.046);
+    }
+    plank(.82,.07,.08,0x713d2d,.33,2.83,.05);
+    plank(.09,2.15,.05,0x87462f,-.18,1.79,0);
+    for(let j=0;j<=6;j++)plank(.21,.043,.05,0x87462f,-.09,.71+j*.35,0);
+  }
+  for(const [r,z,c] of [[.35,.05,0x673727],[.27,.16,0xffc255],[.17,.24,0x217981]])
+    parts.push({g:Cy(r,r,.14,12),m:M4(0,0,z,1,1,1,Math.PI/2),c});
+  return parts;
+}
 const fmLabel = (txt, x, y, z, s = 0.6, bg = 'rgba(70,46,24,.85)')=>{ const L = textSprite(txt, {scale:s, bg, color:'#ffe6a3'}); L.position.set(x, y, z); world.add(L); return L; };
 
 /* ---------- dựng nông trại (gọi cuối buildWorld; buildWorld chạy lại thì dựng lại hết) ---------- */
@@ -5414,7 +5491,7 @@ function fmDecor(){ const S = W._fm, F = fmGet(); if(!S) return; if(FM.dec){ wor
     fmPut(P, decorParts(k), x, height(x, z) - y0, z, Math.atan2(-x, -z) + (k === 'den' ? Math.PI/2 : 0)); } });
   if(P.length){ const m = fmMesh(P); m.position.set(0, y0, 0); world.add(m); outline(m, 0.03, true); FM.dec = m; }
   if(fmN(F.dc, 'coi')){ const [x, z] = S.mill, y = height(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(-x, -z);
-    const t = new THREE.Mesh(fmGeo('mill', millParts), FM.mat); const b = new THREE.Mesh(fmGeo('blades', bladeParts), FM.mat); b.position.set(0, 4.3, 1.0); t.castShadow = !!tier.shadow; g.add(t, b); outline(t, 0.04, true); world.add(g); FM.mill = {g, b}; } }
+    const t = new THREE.Mesh(fmGeo('mill', millParts), FM.mat); const b = new THREE.Mesh(fmGeo('blades', bladeParts), FM.mat); b.position.set(0, 4.37, 1.72); b.rotation.z = .57; t.castShadow = b.castShadow = !!tier.shadow; g.add(t, b); outline(t, 0.018, true); world.add(g); FM.mill = {g, b}; } }
 function fmAnimals(){ FM.anim.forEach(A=>{ world.remove(A.m); }); FM.anim = []; const F = fmGet(), C = FM.coop; if(!C) return;
   Object.keys(ANIMALS).forEach(k=>{ for(let i = 0; i < Math.min(ANIMALS[k].max, fmN(F.an, k)); i++){ const A=penAnimal(k,i),m=A.m;
     const [x,z]=penPoint(C,k,i);
@@ -7920,10 +7997,39 @@ function openBook(){ if(FARM) return fmBook();
 if(/debug/.test(location.search)) window.G = {chScore, chRec, chLock, chot, chotNote, refreshKhoi, openBook, login, wbTarget, wbMonNear, get gk(){ return W._gk; }, labEnter, labExit, labGkToggle, labSightOn, labSightOff, labTapeBtn, labOpenNpc, labSc, get TIGER(){ return TIGER; }, hitT:(n, c)=> hit(TIGER, n, c), pAtk:()=> pAtk(), tigerRaid, updTiger, get W(){ return W; }, labStakeBtn, labSightRecord, labExamStart, labExamStop, labBest, labDiag, labSubmit, labNotes, labTargets, labAz, labTrue, labAim, labSightSave, get labMode(){ return labMode(); }, get LAB(){ return LAB; }, get labIn(){ return W._labIn; }, get FB(){ return FB; }, get boss(){ return monsters.find(m=> m.boss); }, get monsters(){ return monsters; }, get q(){ return curQ; }, get cine(){ return cine; }, get tier(){ return tierName; }, get fps(){ return lastFps; }, get tut(){ return tut; }, player, hero, enterWorld, save:()=> save, openInst, emoBubble, fast:false, challenge:M=> challenge(M), kill:M=> killMonster(M), get wbo(){ return WBo; }, die:M=> die(M), setPos:(x,z)=>{ player.position.set(x, height(x,z), z); }, setTier, startCine, renderer, gA:()=> W._gA, lake:()=> W._lake, wl:()=> W.wl, zones:()=> zones, keepers:()=> keepers, setYaw:(y, p, d)=>{ yaw = y; if(p != null) pitch = p; if(d != null) dist = d; }};   // chỉ để kiểm thử
 // ----- luôn toàn màn hình (điện thoại mặc định bật): chạm bất kỳ đâu là vào lại toàn màn hình -----
 function fsOn(){ return save.opt.full == null ? mobile : !!save.opt.full; }
-function goFull(){ if(!fsOn()) return; const d = document, el = d.documentElement; if(d.fullscreenElement || d.webkitFullscreenElement) return;
-  const f = el.requestFullscreen || el.webkitRequestFullscreen; if(!f) return; try{ const p = f.call(el, {navigationUI:'hide'}); if(p && p.catch) p.catch(()=>{}); }catch(e){} }
-addEventListener('pointerdown', e=>{ if(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; goFull(); }, {capture:true});
-['fullscreenchange', 'webkitfullscreenchange'].forEach(ev=> document.addEventListener(ev, ()=> setTimeout(resize, 60)));
+const wideButtons=document.querySelectorAll('[data-wide]');
+const isWide=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+let wideBusy=false,widePaused=false;
+function syncWide(){
+  const on=isWide(),label=on?'Thoát toàn màn hình':'Toàn màn hình';
+  for(const button of wideButtons){
+    button.title=label;button.setAttribute('aria-label',label);
+    button.querySelector('path').setAttribute('d',on?'M4 9H9V4 M15 4V9H20 M20 15H15V20 M9 20V15H4':'M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15');
+    const span=button.querySelector('span');if(span)span.textContent=label;
+  }
+}
+async function setWide(on,quiet=false){
+  if(wideBusy||on===isWide())return;
+  const target=on?document.documentElement:document;
+  const action=on?(target.requestFullscreen||target.webkitRequestFullscreen):(target.exitFullscreen||target.webkitExitFullscreen);
+  wideBusy=true;
+  try{
+    if(!action)throw Error();
+    await action.call(target);
+  }catch{
+    widePaused=true;
+    if(!quiet)toast('Không thể chuyển toàn màn hình. Hãy mở trang trực tiếp trong trình duyệt.',3500);
+  }finally{wideBusy=false;syncWide();}
+}
+for(const button of wideButtons)button.onclick=()=>setWide(!isWide());
+for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,()=>{
+  widePaused=!isWide();syncWide();requestAnimationFrame(resize);
+});
+syncWide();
+addEventListener('pointerdown',e=>{
+  if(widePaused||!fsOn()||isWide()||e.target.closest?.('[data-wide],input,textarea,select,label'))return;
+  setWide(true,true);
+},{capture:true});
 if(window.visualViewport) visualViewport.addEventListener('resize', ()=> resize());
 // ----- kênh chat theo khối (Firebase: game/chat/{khối}) -----
 const CHAT = {open:false, msgs:[], last:0, sent:0, timer:null, seenKey:'mbp_chat_seen'};
