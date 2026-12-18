@@ -4880,7 +4880,7 @@ function moonTree(){
   }
   fine.push(...P.splice(groundStart));
   const mesh=(parts,mat)=>{const g=merge(parts);g.userData.keep=false;const m=new THREE.Mesh(g,mat);root.add(m);return m;};
-  const tree=mesh(P,toon({vertexColors:true}));tree.castShadow=!!tier.shadow;
+  const tree=mesh(P,toon({vertexColors:true,emissive:0x542039,emissiveIntensity:0}));tree.castShadow=!!tier.shadow;
   const detail=mesh(fine,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78,emissive:0x421027,emissiveIntensity:0}));
   const pollen=mesh(lit.splice(litStart),new THREE.MeshBasicMaterial({vertexColors:true}));
   mesh(lit,new THREE.MeshBasicMaterial({vertexColors:true}));
@@ -4944,13 +4944,14 @@ function moonTree(){
   function tick(t,d=0,night=0){
     near=d<(near?32:27);
     detail.visible=pollen.visible=drift.visible=near;
+    tree.material.emissiveIntensity=night*.62;
     stars.visible=d<48;slips.visible=d<42;
     if(!stars.visible)return;
     const now=t*.001;pm.uniforms.clock.value=now;
     if(t-last<(near?45:125))return;last=t;
     flutter(now);
     if(near){
-      detail.material.emissiveIntensity=night*.44;
+      detail.material.emissiveIntensity=night*.92;
       for(let i=0;i<drift.count;i++){
         const u=(now*(.139+.011*(i%5))+i*.618)%1,a=i*2.4+.53*u+.11*Math.sin(now+i);
         const r=1.64+.21*(i%8)+.31*Math.sin(5*u+i);
@@ -6017,7 +6018,7 @@ function fmBook(){
 /* ---------- 🌅 ngắm cảnh: ẩn bảng điều khiển, máy quay xoay chậm, đổi giờ, chụp ảnh ---------- */
 // Giờ Việt Nam (UTC+7), độc lập múi giờ thiết bị. Chế độ ngắm cảnh chỉ tạm đổi giờ.
 const TOD=[null,{n:'Buổi sáng',hour:8},{n:'Buổi chiều',hour:15},{n:'Hoàng hôn',hour:17.45},{n:'Đêm trăng',hour:21}];
-const NIGHT={sky:0x102141,haze:0x516b98,cloud:0x354775,light:0xc4deff,fill:0x90b2ec,ground:0x586c95,hi:.73,si:.84,moon:1,elevation:.28};
+const NIGHT={sky:0x102141,haze:0x516b98,cloud:0x354775,light:0xc4deff,fill:0x90b2ec,ground:0x586c95,hi:.95,si:1.09,moon:1,elevation:.28};
 const DAWN={sky:0x719bcc,haze:0xffd2a9,cloud:0xffe0bb,light:0xffdb99,fill:0xe7e6ff,ground:0x90997b,hi:.91,si:1,moon:0,elevation:.24};
 const AM={sky:0x86bee7,haze:0xe1eef0,cloud:0xfffcf3,light:0xfff2d5,fill:0xfff7ec,ground:0x8eae78,hi:1.08,si:1.38,moon:0,elevation:.84};
 const PM={sky:0x76a5d4,haze:0xffe2bb,cloud:0xffeacc,light:0xffd394,fill:0xffede3,ground:0x9a9964,hi:1,si:1.26,moon:0,elevation:.48};
