@@ -1142,7 +1142,9 @@ const VALLEY={...WORLDS[10],ground:[0x9ecb73,0x70ac5e],patch:0xb0ca64,path:0xd9a
 const PLOTS=Array.from({length:9},(_,i)=>{
   const a=i*Math.PI*2/9-Math.PI/2,r=30+i*6.5;
   return [Math.cos(a)*r,Math.sin(a)*r];
-}).concat([[-34,-31],[-36,5],[73,17]]);
+}).concat([[-34,-31],[-46,-1],[74,1]]);
+// Nới vòng cung phía sau trường, giữ nguyên chỉ số chương và lối từ cổng.
+PLOTS[3]=[51,26]; PLOTS[4]=[18,64]; PLOTS[5]=[-21,64];
 let valleyMesh=null,riverPlan=null;
 function valleyWorld(g){return {...VALLEY,name:WORLDS[g].name,mood:WORLDS[g].mood};}
 const SIDE_PATHS=[
@@ -1339,7 +1341,7 @@ function landHeight(x,z){
   // San nền trường, trại và chuồng, chuyển dần về địa hình tự nhiên.
   if(W._campusC && W._school){
     const {s,c}=W._school, u=Math.abs(x*s-z*c),v=x*c+z*s;
-    const gap=Math.min(Math.max(u-23,-39-v,v+6),Math.hypot(x,z)-13,Math.hypot(v-PEN_FRONT,x*s-z*c-PEN_SIDE)-6.5);
+    const gap=Math.min(Math.max(u-SCHOOL_HALF*SCHOOL_SCALE-4,SCHOOL_BACK*SCHOOL_SCALE-CAMPUS_R-4-v,v-GATE_R-4),Math.hypot(x,z)-13,Math.hypot(v-PEN_FRONT,x*s-z*c-PEN_SIDE)-6.5);
     const k=Math.max(0,Math.min(1,1-gap/4));
     h+=(FLAT[0].y-h)*k*k*(3-2*k);
   }
@@ -1359,13 +1361,24 @@ let zones = [], monsters = [], grade = 6, campPos = new THREE.Vector3(0, 0, 0), 
 // cổng trường THPT Võ Nhai (theo ảnh thật): 2 trụ đá xám, biển đỏ tên trường, mái hình quyển sách mở
 // (bìa trắng, gáy xanh), 2 vòm nâu trên biển, 2 cổng phụ thấp có cửa xếp, tường rào trắng hai bên.
 // Hệ trục của trường: +Z đi từ dãy lớp chính ra cổng, +X sang phải.
-const SCHOOL_SCALE=.7, SCHOOL_FRONT=27, SCHOOL_BACK=-9, SCHOOL_HALF=29;
+const SCHOOL_SCALE=.7, SCHOOL_FRONT=27, SCHOOL_BACK=-23, SCHOOL_HALF=45;
 const CAMPUS_R=28.9, GATE_R=SCHOOL_FRONT*SCHOOL_SCALE-CAMPUS_R, CAMP_OFFSET=3.6;
+// Nhìn từ cổng, x tăng sang phải, z giảm về phía dãy A.
 const SCHOOL_BLOCKS=[
-  [32,9,3,0,0,0,'🏫 Dãy phòng học A3 – A9'],
-  [17,8,3,-21,13,Math.PI/2,'🔬 Nhà học bộ môn'],
-  [17,8,2,21,13,-Math.PI/2,'🏢 Nhà hiệu bộ']
+  [72,5.2,3,-3,-18.65,0,'A3 – A9'],
+  [8,4.4,3,-39,-8.2,Math.PI/2,'A1 – A2'],
+  [29,7,3,-25,-.45,0,'NHÀ HỌC BỘ MÔN'],
+  [24,5,2,26,-1,0,'NHÀ HIỆU BỘ']
 ];
+const SCHOOL_PARKING=[[-25,24.3,30,3.5,0],[24,24.3,28,3.5,0],[-23,8.4,24,3,0],[-41,16,11,3,Math.PI/2]];
+const SCHOOL_BEDS=[[2,0,6,2],[-7.5,14.5,1.6,10],[7.5,14.5,1.6,10],
+  [-32,13,5,3],[-32,18.5,5,3],[-16,13,5,3],[-16,18.5,5,3]];
+const SCHOOL_TREES=[[-30,-8],[-15,-8],[14,-8],[30,-8],[40,-12],[-36,16],[23,6],[32,20]];
+function inCampusBounds(x,z,pad){
+  if(!W._campusC)return false;
+  const {s,c}=W._school,v=x*c+z*s+CAMPUS_R;
+  return Math.abs(x*s-z*c)<SCHOOL_HALF*SCHOOL_SCALE+pad && v>SCHOOL_BACK*SCHOOL_SCALE-pad && v<SCHOOL_FRONT*SCHOOL_SCALE+pad;
+}
 function schoolLayout(a){
   const c=Math.cos(a),s=Math.sin(a), boxes=[];
   // Cùng một bộ kích thước cho mô hình và vùng cản. Chừa khoảng cho thân nhân vật.
@@ -1382,18 +1395,18 @@ function schoolLayout(a){
     }
   }
   const H=SCHOOL_HALF,B=SCHOOL_BACK,F=SCHOOL_FRONT;
-  block(0,B,H*2,.45);block(0,13.5,2.46,2.46);
+  block(0,B,H*2,.45);
   for(const k of [-1,1]){
     block(k*H,(B+F)/2,.45,F-B);
     block(k*(H+2.61)/2,F,H-2.61,1.02);
-    block(k*11,14,1.42,12);
-    block(k*4.27,24.826,2.305,2.407);
-    for(const x of [8,16,23]){
-      block(k*x,24.35,2.77,2.77);
-      block(k*x,22.23,2.71,.813);
-    }
-    for(const z of [8.55,20.76])block(12.932*k,z,.42,.42);
   }
+  for(const [x,z,w,d,rot] of SCHOOL_PARKING)block(x,z,rot?d:w,rot?w:d);
+  for(const bed of SCHOOL_BEDS)block(...bed);
+  for(const [x,z] of SCHOOL_TREES)block(x,z,2.3,2.3);
+  block(-24,16,6,4); // Bể cá
+  block(40,14.5,6.6,13.5);
+  block(34,9,2.7,2.7);
+  block(14.5,14,9,.18); // Lưới bóng chuyền
   return {c,s,boxes};
 }
 function schoolSolid(A,x,z){
@@ -1439,7 +1452,7 @@ function signTex(back){ const t = canvasTex(2048, 384, (x)=>{ x.scale(2, 2); con
    dãy phòng học chính 3 tầng (A3–A9) có băng rôn "TIÊN HỌC LỄ, HẬU HỌC VĂN", 2 dãy hai bên (nhà học bộ môn, nhà hiệu bộ),
    bậc tam cấp, cột cờ, hàng tùng trong bồn gạch đỏ, cây cọ */
 
-function bannerTex(txt, bg, fg){ return canvasTex(1024, 96, (x, w, h)=>{ x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffffff'; x.lineWidth = 4; x.strokeRect(4, 4, w - 8, h - 8);
+function bannerTex(txt, bg, fg, width=1024){ return canvasTex(width, 96, (x, w, h)=>{ x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffffff'; x.lineWidth = 4; x.strokeRect(4, 4, w - 8, h - 8);
   x.fillStyle = fg; x.font = '800 54px "Segoe UI",Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w/2, h/2 + 3, w - 40); }); }
 function flagTex(){ return canvasTex(192, 128, (x, w, h)=>{ x.fillStyle = '#da251d'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffde00'; x.beginPath();
   for(let i = 0; i < 10; i++){ const r = i % 2 ? 17 : 42, a = -Math.PI/2 + i*Math.PI/5; i ? x.lineTo(w/2 + Math.cos(a)*r, h/2 + Math.sin(a)*r) : x.moveTo(w/2 + Math.cos(a)*r, h/2 + Math.sin(a)*r); } x.closePath(); x.fill(); }); }
@@ -1447,7 +1460,7 @@ function buildCampus(gA){
   const [cx,cz]=W._campusC, C=new THREE.Group(),P=[];
   C.position.set(cx,height(cx,cz),cz); C.rotation.y=Math.PI/2-gA;
   C.scale.setScalar(SCHOOL_SCALE);world.add(C);
-  const wall=0xffda88, milk=0xfff1cd, tile=0xb6442d, ridge=0x8b3529, blue=0x27647a,
+  const wall=0xffdf98, milk=0xfff1cd, tile=0xb6442d, ridge=0x8b3529, blue=0x27647a,
     wood=0x844a30, metal=0x335969, stone=0x9b9994, brick=0xb55d43, leaf=0x498152;
   let frame=M4();
   function local(m,fn){const prev=frame;frame=prev.clone().multiply(m);fn();frame=prev;}
@@ -1475,7 +1488,7 @@ function buildCampus(gA){
       for(let j=0;j<floors;j++){
         const y=j*3.2;
         box(milk,0,y+.116,1.18,len+.34,.237,dep+2.97);
-        box(0xd78a46,0,y+2.99,d+2.49,len+.4,.27,.43);
+        box(0x45889e,0,y+2.99,d+2.49,len+.4,.27,.43);
         for(let i=0;i<bays;i++){
           const u=-len/2+(i+.5)*span;
           for(const k of [-1,1]){
@@ -1503,70 +1516,100 @@ function buildCampus(gA){
       box(milk,0,H,1.2,len+.6,.41,dep+3.2);roof(0,H+.233,1.2,len+1.52,dep+4.16,2.046);
       // Cửa chớp ở hai đầu hồi
       for(const k of [-1,1])local(M4(k*(len/2+.07),0,0,1,1,1,0,k*Math.PI/2,0),()=>{
-        for(let j=0;j<floors;j++)for(const u of [-1.77,1.77]){
+        for(let j=0;j<floors;j++)for(const u of [-d/2,d/2]){
           box(milk,u,1.7+j*3.2,0,2.13,1.864,.125);
           box(blue,u,1.7+j*3.2,.088,1.836,1.57,.077);
           for(let i=-2;i<=2;i++)box(0x7db2af,u,1.7+j*3.2+i*.283,.16,1.692,.14,.125,.26);
           box(tile,u,2.698+j*3.2,.154,2.35,.117,.63,.144);
         }
       });
-      if(!rot){
-        box(wall,0,H+.43,d+2.94,5.52,3.64,1.435);
-        box(milk,0,H+2.2,d+2.94,5.87,.28,1.58);
-        roof(0,H+2.34,d+2.94,6.28,2.29,.652);
-        for(const [r,c,off] of [[1.242,blue,0],[1.085,milk,.088]])put(Cy(r,r,.122,32),c,M4(0,H+.566,d+3.725+off,1,1,1,Math.PI/2));
-        for(let i=0;i<12;i++){const a=i*Math.PI/6;box(blue,.912*Math.sin(a),H+.566+.912*Math.cos(a),d+3.865,.056,.157,.04,0,0,-a);}
-        for(const a of [-1.05,1.04])box(blue,.398*Math.sin(a),H+.566+.398*Math.cos(a),d+3.92,.096,.812,.05,0,0,-a);
-      }
+      if(label.startsWith("A")){
+        const count=rot?2:7;
+        for(let i=0;i<count;i++)sign("A"+(i+(rot?1:3)),len*((i+.5)/count-.5),3.67,d+2.78,2);
+      }else sign(label,0,3.67,d+2.78,10);
     });
-    const lab=textSprite(label,{screen:.026,color:'#ffebac'});lab.position.set(x,H+4.4,z);C.add(lab);
   }
-  for(const [x,y,txt] of [[0,3.91,'TIÊN HỌC LỄ, HẬU HỌC VĂN'],[10,7.121,'THI ĐUA DẠY TỐT – HỌC TỐT']]){
-    const b=new THREE.Mesh(new THREE.PlaneGeometry(10,.94),toon({map:bannerTex(txt,'#185e89','#ffffff')}));b.position.set(x,y,7.31);C.add(b);
+  function sign(txt,x,y,z,w){
+    const b=new THREE.Mesh(new THREE.PlaneGeometry(w,.94),toon({map:bannerTex(txt,'#165d85','#fffbe3',Math.round(w*102.4))}));
+    b.position.set(x,y,z);b.applyMatrix4(frame);C.add(b);
   }
-  // Sân chào cờ: nền gạch đất nung, lối chính và các dải đá viền.
-  box(0xd5bf98,0,-.106,9,58,.304,36);
-  box(0xd58d64,0,.049,16.9,20,.03,19.9);
-  box(0xefd4a7,0,.067,17.1,4.44,.023,19.81);
-  for(let i=-5;i<=5;i++)box(0xc9815b,i*2,.084,17,.038,.012,19.92);
-  for(let i=0;i<14;i++)box(0xc6805b,0,.083,7.37+i*1.46,20,.012,.038);
-  for(let i=0;i<3;i++)box(i%2?stone:milk,0,.189-i*.052,7.38+i*.42,12-i*.482,.212,.47);
-  for(const k of [-1,1]){
-    box(milk,2.34*k,.091,17,.12,.014,19.9);
-    box(0x984d38,k*9.92,.091,17,.18,.014,19.95);
-    box(0x82a94d,k*16.91,.05,24.48,21.65,.042,4.36);
-    box(0x88ad52,k*26.86,.046,6,3.02,.024,30.8);
-    for(let i=0;i<4;i++){
-      const x=k*(3.7+i*1.645);
-      box(0xffedb9,x,.102,11.1,.931,.016,.106);
-      for(let j=0;j<8;j++)box(0xf4ca8a,x,.103,12+j*1.389,.232,.018,.084);
+  // Sân lát gạch và lối chính từ cổng qua tam cấp đến sân lớp học.
+  const mid=(SCHOOL_FRONT+SCHOOL_BACK)/2, depth=SCHOOL_FRONT-SCHOOL_BACK;
+  box(0xda9e73,0,-.12,mid,2*SCHOOL_HALF,.32,depth);
+  for(let x=-44;x<=44;x+=2)box(0xc88a64,x,.045,mid,.035,.012,depth);
+  for(let z=-22;z<=26;z+=2)box(0xc88a64,0,.045,z,90,.012,.036);
+  box(0xe8cfa7,0,.056,16.5,12,.026,21);
+  for(const k of [-1,1])box(brick,k*5.7,.078,16.5,.21,.024,21);
+  for(let j=0;j<3;j++){
+    box(j===1?stone:milk,-.5,.128-j*.032,6.1+j*.42,19,.19-j*.064,.43);
+    box(milk,36.5-.4*j,.128-j*.032,14.5,.42,.19-j*.064,6);
+  }
+  // Nhà đa năng mở về sân tập trung.
+  local(M4(40,0,14.5,1,1,1,0,-Math.PI/2),()=>{
+    box(wall,0,3.25,0,13.5,6.5,6.6);
+    roof(0,6.5,0,14.4,7.6,1.85);
+    for(let i=-2;i<=2;i++){
+      box(milk,i*2.64,2,3.34,2.46,4,.16);
+      box(blue,i*2.64,1.87,3.45,2.21,3.72,.1);
+      box(0x83c0cf,i*2.64,2.54,3.52,2.05,1.98,.05);
+      box(milk,i*2.64,1.9,3.56,.07,3.79,.05);
     }
-    for(let i=0;i<2;i++){
-      const x=k*4.27,z=24.11+i*1.431;
-      box(0xa2543c,x,.107,z,2.305,.097,.977);
-      box(leaf,x,.189,z,2.17,.131,.868);
-      for(let j=0;j<7;j++)put(Ic(.182,0),[0xffaf33,0xff6b55,0xfff8dc][(j+i)%3],M4(x- .91+j*.302,.331,z+.13*Math.sin(j*4)));
-    }
-  }
-  cyl(0x9e543c,0,.17,13.5,1.341,.16);cyl(milk,0,.333,13.5,1.103,.177);
-  cyl(stone,0,.321,13.5,1,.572);cyl(milk,0,.645,13.5,.749,.137);cyl(0xbac8ca,0,5.76,13.5,.087,10.56);
-  put(Sp(.15,8,6),0xffbf49,M4(0,11.067,13.5));
+    sign('NHÀ ĐA NĂNG',0,5,3.41,10);
+  });
+  // Sân tập trung, cột cờ và sân bóng chuyền.
+  box(0xd6b596,27.7,.057,14,15.5,.03,14.8);
+  for(let i=0;i<7;i++)box(0xc8a384,27.7,.08,8+2*i,15.5,.018,.046);
+  cyl(brick,34,.23,9,1.35,.4);cyl(milk,34,.52,9,1,.2);
+  cyl(0xbac8ca,34,5.76,9,.087,10.56);
+  put(Sp(.15,8,6),0xffbf49,M4(34,11.067,9));
   const flag=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.6),toon({map:flagTex(),side:THREE.DoubleSide}));
-  flag.position.set(1.254,10.1,13.5);C.add(flag);W._vnFlag=flag;
-  for(const k of [-1,1]){
-    box(brick,k*11,.281,14,1.41,.56,12);box(leaf,k*11,.575,14,1.26,.099,11.8);
-    for(let j=0;j<4;j++)for(const p of grovePine(false,true))put(p.g,p.c,M4(k*11,.611,9.5+3*j,.679,.926,.679,0,j,0).multiply(p.m));
-    for(let i=0;i<28;i++)put(Ic(.137,0),[0xfe754b,0xffce54,0xfff3cd][i%3],M4(k*10.526,.697,8.396+i*.41));
-    for(const x of [8,16,23]){
-      cyl(brick,k*x,.236,24.35,1.381,.351);
-      cyl(milk,k*x,.43,24.35,1.41,.102);
-      cyl(leaf,k*x,.486,24.35,1.258,.072);
-      for(let j=0;j<12;j++)put(Ic(.181,0),[0xff764b,0xffdf5b,0xfcf6dd][j%3],M4(k*x+Math.sin(j*.524),.636,24.35+Math.cos(j*.524)));
-      cyl(wood,k*x,2.167,24.35,.221,4.25);
-      for(let j=0;j<6;j++)put(Ic(1,1),[0x42824c,0x6aa74d,0x92bf57][j%3],M4(k*x+1.04*Math.sin(j*2.4),4.2+j*.274,24.35+Math.cos(j*2.4),1.623,1.369,1.544));
-      for(const u of [-1,1])box(metal,k*x+u,.41,22.23,.183,.711,.58);
-      box(0xd8d6c8,k*x,.793,22.23,2.71,.151,.69);box(0xbcc4bc,k*x,1.216,22.57,2.71,.531,.123);
+  flag.position.set(35.254,10.1,9);C.add(flag);W._vnFlag=flag;
+  box(0x5e9991,14.5,.063,14,10.4,.042,15.4);
+  box(0xd27b53,14.5,.094,14,7,.03,14);
+  for(const x of [11,18])box(milk,x,.12,14,.09,.024,14.1);
+  for(const z of [7,11.67,14,16.33,21])box(milk,14.5,.12,z,7,.024,.09);
+  for(const x of [10,19])cyl(blue,x,1.42,14,.087,2.84);
+  for(let j=0;j<=5;j++)box(j===5?milk:metal,14.5,1.64+.2*j,14,9,j===5?.08:.022,.03);
+  for(let j=1;j<36;j++)box(metal,10+.25*j,2.14,14,.02,1,.024);
+  // Mái tôn xanh, khung thép và giá để xe.
+  for(const [x,z,w,d,rot] of SCHOOL_PARKING)local(M4(x,0,z,1,1,1,0,rot),()=>{
+    box(stone,0,.1,0,w,.2,d);
+    box(0x538ba2,0,2.83,0,w+.4,.16,d+.38,.14);
+    for(const k of [-1,1]){
+      box(blue,0,2.71-k*.07*d,k*d/2,w+.4,.23,.13);
+      const n=Math.ceil(w/4);
+      for(let i=0;i<=n;i++)box(metal,w*(i/n-.5),1.34,k*(d/2-.16),.12,2.69-k*.13*d,.12);
     }
+    for(let i=1;i<w;i++)box(0x85b7c4,i-w/2,2.924,0,.06,.07,d+.34,.14);
+    for(let i=1;i<w-1;i+=1.5)box(metal,i-w/2,.42,0,.07,.47,1.45);
+  });
+  // Bể cá, hoa súng và các bồn hoa.
+  box(brick,-24,.36,16,6,.72,4);
+  box(0x50b5bb,-24,.74,16,5.6,.06,3.6);
+  for(const k of [-1,1]){
+    box(milk,-24+k*2.91,.79,16,.25,.18,4.12);
+    box(milk,-24,.79,16+k*1.91,5.65,.18,.25);
+    for(let i=0;i<4;i++){
+      cyl(leaf,-24+k*(1.3+i*.33),.79,16+k*(1+.3*Math.sin(i*4)),.27,.04);
+      put(Ic(1,0),i%2?0xff872d:0xfff0c8,M4(-25.6+i,.793,16+k*.46,.3,.043,.09,0,i));
+    }
+    put(Ic(.18,0),0xffa7ba,M4(-24+k*1.7,.92,16+k));
+  }
+  const petals=[0xff7846,0xffda51,0xfff8db,0xf0738d];
+  for(const [x,z,w,d] of SCHOOL_BEDS){
+    box(brick,x,.28,z,w,.54,d);box(milk,x,.56,z,w+.08,.1,d+.08);
+    box(leaf,x,.63,z,w-.19,.08,d-.19);
+    for(let i=0;i<Math.ceil(w*d*1.7);i++){
+      const u=x+(w-.56)*.5*Math.sin(i*2.4),v=z+(d-.56)*.5*Math.cos(i*3.88);
+      put(Ic(1,0),0x7faa46,M4(u,.75,v,.36,.28,.34));
+      put(Ic(.17,0),petals[i%4],M4(u,.99,v));
+    }
+  }
+  for(const [x,z] of SCHOOL_TREES){
+    cyl(brick,x,.29,z,1.16,.52);cyl(milk,x,.55,z,1.19,.1);cyl(leaf,x,.62,z,1.04,.08);
+    cyl(wood,x,2.2,z,.23,4);
+    for(let j=0;j<7;j++)put(Ic(1,1),[0x427653,0x59944b,0x85ae54,0xa4c565][j>>1],
+      M4(x+1.22*Math.sin(j*2.4),4.1+j*.3,z+1.1*Math.cos(j*2.4),1.92,1.46,1.85));
   }
   // Trụ xây, chân tường và song sắt bốn phía, nối vào hai cánh cổng.
   function fence(x,z,l,ry){
@@ -1583,14 +1626,10 @@ function buildCampus(gA){
   }
   fence(0,SCHOOL_BACK,2*SCHOOL_HALF,0);
   for(const k of [-1,1]){
-    fence(k*SCHOOL_HALF,9,36,Math.PI/2);
+    fence(k*SCHOOL_HALF,(SCHOOL_FRONT+SCHOOL_BACK)/2,SCHOOL_FRONT-SCHOOL_BACK,Math.PI/2);
     fence(k*(SCHOOL_HALF+10.5)/2,SCHOOL_FRONT,SCHOOL_HALF-10.5,0);
   }
-  for(const k of [-1,1])for(const z of [8.55,20.76]){
-    const x=12.932*k;
-    cyl(metal,x,1.81,z,.083,3.62);cyl(stone,x,.335,z,.22,.67);
-    put(Sp(.337,10,6),0xffe690,M4(x,3.792,z));cyl(metal,x,4.076,z,.236,.084);
-  }
+
   const mesh=new THREE.Mesh(merge(P),toon({vertexColors:true}));mesh.geometry.userData.keep=false;
   mesh.castShadow=mesh.receiveShadow=!!tier.shadow;C.add(mesh);outline(mesh,.024,true);
   return C;
@@ -2110,7 +2149,7 @@ function protractorTex(full){ return canvasTex(1024, full ? 1024 : 560, (x, w, h
 // chỗ đất trống để đặt giác kế: quanh khu chương, ngoài vòng quái (bán kính 15), xa khu khác, xa trường, hồ; sát đường mòn (3–9 m) cho dễ thấy
 function gkSpot(c, zc){ let best = null, bs = -1e9;
   for(let k = 0; k < 48; k++) for(const rr of [22, 25, 28]){ const a = k/48*Math.PI*2, x = c[0] + Math.cos(a)*rr, z = c[1] + Math.sin(a)*rr, pd = pathDist(x, z);
-    if(pd < 3.5 || (brook && brook.distance(x,z)<5)) continue;
+    if(inCampusBounds(x,z,6) || pd < 3.5 || (brook && brook.distance(x,z)<5)) continue;
     const dz = Math.min(...zc.map(([p, q])=> Math.hypot(x - p, z - q) - 15)), dc = W._campusC ? Math.hypot(x - W._campusC[0], z - W._campusC[1]) - 34 : 99, dl = W._lake ? Math.hypot(x - W._lake.x, z - W._lake.z) - W._lake.r : 99, d0 = Math.hypot(x, z) - 14;
     const sc = Math.min(dz, dc, dl, d0, 12) - Math.max(0, pd - 9)*0.8; if(sc > bs){ bs = sc; best = [x, z]; } }
   return best || [c[0] + 22, c[1]]; }
@@ -2318,7 +2357,7 @@ function spawnWB(){ const open = zones.filter(z=> !z.lock); if(!open.length) ret
 function wbMonNear(x, z){ let d = 1e9; monsters.forEach(M=>{ if(!M.dead && M.g) d = Math.min(d, Math.hypot(x - M.g.position.x, z - M.g.position.z)); }); return d; }
 // Thầy Định chỉ dừng ở chỗ thoáng: ngoài các khu quái, cách quái ≥ 10 m, không vào trường, không xuống hồ; ưu tiên gần đường mòn để học sinh dễ tìm
 function wbTarget(nearGate){ const open = zones.filter(z=> !z.lock); if(!open.length && !nearGate) return null;
-  const ok = (x, z)=> zones.every(q=> Math.hypot(x - q.x, z - q.z) > q.r + 3) && wbMonNear(x, z) > 10 && Math.hypot(x, z) > 9 && !(W._campusC && Math.hypot(x - W._campusC[0], z - W._campusC[1]) < 34) && !(W._lake && Math.hypot(x - W._lake.x, z - W._lake.z) < W._lake.r + 3) && !(W._gkPos && Math.hypot(x - W._gkPos[0], z - W._gkPos[1]) < 4);
+  const ok = (x, z)=> !inCampusBounds(x,z,3) && zones.every(q=> Math.hypot(x - q.x, z - q.z) > q.r + 3) && wbMonNear(x, z) > 10 && Math.hypot(x, z) > 9 && !(W._campusC && Math.hypot(x - W._campusC[0], z - W._campusC[1]) < 34) && !(W._lake && Math.hypot(x - W._lake.x, z - W._lake.z) < W._lake.r + 3) && !(W._gkPos && Math.hypot(x - W._gkPos[0], z - W._gkPos[1]) < 4);
   const gA = W._gA || 0, G0 = [Math.cos(gA)*(GATE_R + 4) + Math.sin(gA)*2.5, Math.sin(gA)*(GATE_R + 4) - Math.cos(gA)*2.5];
   if(nearGate && W._gate && W._campusC){
     // Đứng cạnh cổng, không chắn lối vào sân.
@@ -2490,7 +2529,7 @@ function buildWorld(g){
   // cây cỏ, đá (tránh điểm xuất phát, khu vực, đường mòn)
   let rs = 12355; const rnd = ()=> (rs = (rs*16807) % 2147483647)/2147483647;
   // giác kế (lớp 10, chương Hệ thức lượng): đặt ở khoảng đất trống NGOÀI khu quái, sát đường mòn cho dễ thấy; cây cỏ không mọc đè lên chỗ này
-  const avoid = (x, z, d)=> (Math.abs(x)<3 && z>-68 && z<-43) || (brook && brook.distance(x,z)<5.8) || Math.hypot(x-homeX, z-homeZ) < 11 || (FARM && fmAvoid(x, z)) || (W._tgr && Math.hypot(x - W._tgr.x, z - W._tgr.z) < 15) || (W._gkPos && Math.hypot(x - W._gkPos[0], z - W._gkPos[1]) < 8) || (W._gate && Math.hypot(x - W._gate.x, z - W._gate.z) < 11) || (W._campusC && Math.hypot(x - W._campusC[0], z - W._campusC[1]) < 32) || PLOTS.some(([a, b])=> Math.hypot(x - a, z - b) < (d.grass ? 13 : 17.5)) || (!d.grass && pathDist(x, z) < 3.5);
+  const avoid = (x, z, d)=> inCampusBounds(x,z,3) || (Math.abs(x)<3 && z>-68 && z<-43) || (brook && brook.distance(x,z)<5.8) || Math.hypot(x-homeX, z-homeZ) < 11 || (FARM && fmAvoid(x, z)) || (W._tgr && Math.hypot(x - W._tgr.x, z - W._tgr.z) < 15) || (W._gkPos && Math.hypot(x - W._gkPos[0], z - W._gkPos[1]) < 8) || (W._gate && Math.hypot(x - W._gate.x, z - W._gate.z) < 11) || (W._campusC && Math.hypot(x - W._campusC[0], z - W._campusC[1]) < 32) || PLOTS.some(([a, b])=> Math.hypot(x - a, z - b) < (d.grass ? 13 : 17.5)) || (!d.grass && pathDist(x, z) < 3.5);
   const occupied=FARM?new Set():null;
   scatterFlora( rnd, avoid, occupied);
   if(FARM)plantWildflowers(10,pos,seg,avoid,occupied);
