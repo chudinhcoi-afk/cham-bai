@@ -3652,20 +3652,59 @@ $('bEq').onclick = ()=> openEquip(); $('menuEq').onclick = ()=> openEquip(); $('
 function qBadge(){ const n = QUESTS.filter(qReady).length; ['qBadge', 'qBadge2'].forEach(id=>{ const el = $(id); if(el){ el.textContent = n; el.classList.toggle('hidden', !n); } }); }
 // Hổ con ham học · trục +Z hướng về trước. Gộp các chi tiết theo khớp.
 const CUB_SIZE=1.32, CUB_SEAT=1.83;
+// Hai cấp hình học dùng chung các khớp. Chỉ đổi lưới khi vượt ngưỡng khoảng cách.
+function mountDetail(){
+  const near=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.16,roughness:.43});
+  const far=toon({vertexColors:true}),layers=[];
+  let lite=false;
+  function attach(parent,parts){
+    const simple=[];
+    for(const {g,c,m} of parts){
+      if(g.userData.fine)continue;
+      if(g.type==='SphereGeometry'){
+        const e=m.elements,r=Math.max(Math.hypot(e[0],e[1],e[2]),Math.hypot(e[4],e[5],e[6]),Math.hypot(e[8],e[9],e[10]));
+        if(r<.056)continue;
+        simple.push({g:new THREE.SphereGeometry(1,r>.4?9:5,r>.4?6:3),m,c});
+      }else if(g.type==='TorusGeometry'){
+        simple.push({g:new THREE.TorusGeometry(g.parameters.radius,g.parameters.tube,3,12),m,c});
+      }else simple.push({g:g.clone(),m,c});
+    }
+    const full=merge(parts),low=merge(simple),mesh=new THREE.Mesh(full,near);
+    mesh.castShadow=!!tier.shadow;parent.add(mesh);layers.push({mesh,full,low});
+  }
+  function lod(d2,mounted){
+    const next=!mounted && d2>(lite?18*18:22*22);
+    if(next===lite)return;
+    lite=next;
+    for(const {mesh,full,low} of layers){
+      mesh.geometry=lite?low:full;mesh.material=lite?far:near;
+    }
+  }
+  return {attach,lod};
+}
+// Phiến cong vuốt nhọn, gân nổi dọc theo trục từ gốc tới ngọn.
+function mountPetal(small=false){
+  const g=new THREE.SphereGeometry(1,small?5:7,small?3:5),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i),t=(y+1)/2;
+    p.setXYZ(i,p.getX(i)*(1.08-.54*t),y,p.getZ(i)*(.94-.42*t)+.87*t*t);
+  }
+  g.computeVertexNormals();g.userData.fine=true;return g;
+}
 function makeScholarCub(){
   const root=new THREE.Group(), body=new THREE.Group(), head=new THREE.Group(), tail=new THREE.Group();
   root.add(body,tail); body.add(head); head.position.set(0,1.69,1.32); tail.position.set(0,1.17,-1.17);
-  const honey=0xf4972e, cream=0xfff1cc, ink=0x45293a, rose=0xef8e77, jade=0x187976, gold=0xffcc59;
-  const mat=toon({vertexColors:true}), legs=[], eyes=new THREE.Group(); head.add(eyes);
+  const honey=0xfb8826, cream=0xfff1cc, ink=0x2e1b30, rose=0xef8e77, jade=0x187976, gold=0xffcc59;
+  const detail=mountDetail(), legs=[], eyes=new THREE.Group(); head.add(eyes);
   function sculpt(parent,draw){
     const parts=[];
-    const oval=(c,x,y,z,a,b,d,rz=0,ry=0,rx=0)=>parts.push({g:new THREE.SphereGeometry(1,a>.3?18:10,a>.3?12:7),m:M4(x,y,z,a,b,d,rx,ry,rz),c});
+    const oval=(c,x,y,z,a,b,d,rz=0,ry=0,rx=0)=>parts.push({g:new THREE.SphereGeometry(1,a>.3?18:9,a>.3?12:6),m:M4(x,y,z,a,b,d,rx,ry,rz),c});
     const box=(c,x,y,z,a,b,d,rz=0)=>parts.push({g:new THREE.BoxGeometry(a,b,d),m:M4(x,y,z,1,1,1,0,0,rz),c});
-    draw(oval,box);
-    const mesh=new THREE.Mesh(merge(parts),mat); mesh.castShadow=tier.shadow; parent.add(mesh);
+    draw(oval,box,(c,...v)=>parts.push({g:mountPetal(),m:M4(...v),c}));
+    detail.attach(parent,parts);
   }
   // Phiến giáp và lông vũ nhọn ở hai đầu, uốn dọc theo sống lưng.
-  const azure=0x12667c,sky=0x39cbd4,ice=0xbdfff6,bronze=0xb56724;
+  const azure=0x0a4971,sky=0x39cbd4,ice=0xbdfff6,bronze=0xb56724;
   function plume(o,c,s,x,y,z,w,h,l,a,flare){
     o(c,s*x,y,z,w,h,l,0,-s*flare,a);
   }
@@ -3680,9 +3719,13 @@ function makeScholarCub(){
     o(jade,0,1.456,1.019,.67,.235,.651);
     o(gold,0,1.392,1.051,.66,.184,.633);
     o(jade,0,1.372,1.046,.658,.161,.638);
-    o(0xdc8325,0,1.151,1.61,.143,.154,.126);
-    o(gold,0,1.176,1.615,.139,.133,.13);
-    o(ink,0,1.121,1.738,.025,.022,.013);
+    o(azure,0,1.098,1.627,.233,.248,.13);
+    o(gold,0,1.098,1.7,.205,.216,.111);
+    o(azure,0,1.098,1.76,.164,.177,.083);
+    o(sky,0,1.098,1.801,.128,.14,.076);
+    o(ice,-.043,1.139,1.867,.044,.044,.016);
+
+
     o(0x692e29,0,1.566,-.105,.506,.138,.747);
     o(0xae4934,0,1.62,-.105,.473,.135,.715);
     o(0x583228,0,1.932,.297,.345,.045,.046);
@@ -3706,6 +3749,10 @@ function makeScholarCub(){
         plume(o,[ice,sky,azure][i],s,.722,1.45-i*.114,.622+i*.043,.052,.065,.276,.42,.09);
         o(cream,s*(.205+i*.092),.898+i*.047,1.525-i*.075,.124,.265,.121,s*.37);
       }
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        o(i%2?ice:gold,s*.741,1.327+.226*Math.sin(a),.85+.273*Math.cos(a),.037,.034,.039);
+      }
       // Chăn yên viền vàng, túi sách và đinh tán
       o(gold,s*.378,1.311,-.056,.123,.38,.617,s*.415);
       o(jade,s*.387,1.325,-.056,.128,.353,.593,s*.415);
@@ -3727,20 +3774,32 @@ function makeScholarCub(){
   const fans=[];
   for(const s of [-1,1]){
     const wing=new THREE.Group();wing.position.set(s*.53,1.41,-.86);body.add(wing);fans.push([wing,s]);
-    sculpt(wing,o=>{
+    sculpt(wing,(o,b,petal)=>{
       for(let j=0;j<5;j++){
-        const a=.69-j*.188,f=.51+j*.108,l=.845-j*.092;
+        const a=.66-j*.189,f=.54+j*.118,l=.94-j*.108;
         const x=l*Math.cos(a)*Math.sin(f),y=l*Math.sin(a),z=-l*Math.cos(a)*Math.cos(f);
         plume(o,j===0?gold:azure,s,x,y,z,.106,.141,l,a,f);
         plume(o,[ice,sky,0x1ba8be,sky,ice][j],s,x+.036,y+.047,z,.09,.116,l*.94,a,f);
         plume(o,j===0?cream:ice,s,x+.073,y+.098,z,.049,.039,l*.83,a,f);
+      }
+      for(let j=0;j<5;j++){
+        const t=j*.16;
+        petal(j%2?jade:azure,s*(.35+t*.28),.355-t*.49,-.34,.154,.555-.24*t,.092,-.87-t,-s*(.71+t*.49),0);
+        petal(j%2?gold:sky,s*(.394+t*.28),.375-t*.49,-.34,.061,.506-.24*t,.073,-.87-t,-s*(.71+t*.49),0);
       }
       o(gold,s*.201,.094,-.141,.167,.165,.163);
       o(azure,s*.286,.117,-.158,.108,.126,.122);
       o(ice,s*.351,.127,-.164,.063,.081,.076);
     });
   }
-  sculpt(head,o=>{
+  sculpt(head,(o,b,petal)=>{
+    for(const s of [-1,1])for(let j=0;j<6;j++){
+      const a=.32+j*.371;
+      const x=.636*Math.sin(a),y=.536*Math.cos(a);
+      petal(j%2?0xf8c66e:gold,s*x,y,-.2,.235,.428,.173,-.5,0,-s*a);
+      petal(j%2?cream:0xffe9ac,s*x,y,-.135,.201,.397,.166,-.5,0,-s*a);
+      petal(j%2?azure:jade,s*x,y,-.063,.092,.32,.124,-.5,0,-s*a);
+    }
     o(honey,0,0,0,.73,.625,.61);
     o(cream,0,-.331,.398,.33,.168,.19);
     o(ink,0,-.289,.588,.106,.05,.027);
@@ -3770,6 +3829,17 @@ function makeScholarCub(){
       o(cream,s*.197,.542,.303,.254,.046,.084,s*.32,s*.51);
       o(gold,s*.119,.645,.241,.069,.221,.078,-s*.608,0,-.41);
       o(ice,s*.11,.646,.26,.044,.172,.079,-s*.606,0,-.41);
+      // Bờm hai lớp, lông đỡ miện và khuyên ngọc.
+      for(let j=0;j<5;j++){
+        const a=j*.24;
+        petal(j===0?gold:cream,s*(.64-.03*j),.11-.13*j,.044,.136,.295,.107,-.39,-s*.48,-s*(1.16+a));
+        petal(j%2?ice:sky,s*(.665-.03*j),.115-.13*j,.108,.057,.227,.043,-.39,-s*.48,-s*(1.16+a));
+      }
+      petal(gold,s*.322,.624,.21,.102,.293,.07,-.54,0,-s*.77);
+      petal(azure,s*.326,.632,.239,.075,.252,.053,-.54,0,-s*.77);
+      petal(ice,s*.326,.636,.268,.034,.212,.032,-.54,0,-s*.77);
+      o(gold,s*.691,.285,.126,.054,.077,.056);
+      o(sky,s*.699,.204,.136,.055,.099,.055);
       o(gold,s*.664,.322,.011,.058,.088,.062);
     }
     o(bronze,0,.551,.354,.166,.196,.069,0,0,-.49);
@@ -3798,6 +3868,9 @@ function makeScholarCub(){
     });
   }
   sculpt(tail,o=>{
+    o(gold,0,1.073,-1.042,.16,.16,.158);
+    o(azure,0,1.146,-.979,.165,.169,.16);
+    o(sky,0,1.189,-.877,.142,.15,.147);
     for(let i=0;i<15;i++){
       const a=i*.184;
       o(i>12?cream:i%4<2?ink:honey,0,.595*(1-Math.cos(a)),-.76*Math.sin(a)-i*.039,.112,.129,.132);
@@ -3818,23 +3891,23 @@ function makeScholarCub(){
     }
     return bounce;
   }
-  return {root,tick};
+  return {root,tick,lod:detail.lod};
 }
 // Từng chặng là một cờ đã đạt, dùng chung cơ chế hợp nhất qd giữa các thiết bị.
 // Rùa Con Chăm Chỉ dùng khung hoạt ảnh riêng cho bốn chân và phần đầu.
 function makeDiligentTurtle(){
   const root=new THREE.Group(),body=new THREE.Group(),head=new THREE.Group(),eyes=new THREE.Group(),legs=[];
   root.add(body);body.add(head);head.add(eyes);head.position.set(0,1.17,1.51);
-  const jade=0x186256,leaf=0x80c780,mint=0xb6e592,cream=0xffedbe,gold=0xffcb60,
-    ink=0x283445,pink=0xff8d93,ruby=0xb64243,teal=0x209b8e,mat=toon({vertexColors:true});
+  const jade=0x104458,leaf=0x6cc692,mint=0xb6e592,cream=0xffedbe,gold=0xffcb60,
+    ink=0x283445,pink=0xff8d93,ruby=0xb64243,teal=0x209b8e,detail=mountDetail();
   function sculpt(parent,draw){
     const parts=[];
     const add=(g,c,m)=>parts.push({g,c,m});
     function o(c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
-      add(new THREE.SphereGeometry(1,w>.45?20:10,w>.45?12:7),c,M4(x,y,z,w,h,d,rx,ry,rz));
+      add(new THREE.SphereGeometry(1,w>.45?20:w<.16?6:9,w>.45?12:w<.16?4:6),c,M4(x,y,z,w,h,d,rx,ry,rz));
     }
     draw(o,add);
-    const mesh=new THREE.Mesh(merge(parts),mat);mesh.castShadow=tier.shadow;parent.add(mesh);
+    detail.attach(parent,parts);
   }
   sculpt(body,(o,add)=>{
     o(leaf,0,.61,0,.919,.467,1.192);
@@ -3855,13 +3928,28 @@ function makeDiligentTurtle(){
         }
         const face=new THREE.BufferGeometry();
         face.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));face.computeVertexNormals();
-        add(face,[0x2f9983,0x37ac91,0x248777][i%3],M4());
+        add(face,[0x167e7b,0x278d74,0x126c70][i%3],M4());
         if(n===12){
           const p=point(a,b,1.073);
+          // Hoa thị bằng ngọc trên từng phiến mai, viền cánh vàng.
+          const normal=new THREE.Vector3(p.x/1.364,(p.y-.86)/.64,p.z/2.28).normalize();
+          const basis=new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),normal));
+          basis.setPosition(p);
+          for(let k=0;k<6;k++){
+            const rot=basis.clone().multiply(new THREE.Matrix4().makeRotationZ(k*Math.PI/3));
+            add(mountPetal(true),k%2?0x92ead5:0x48c9bf,rot.multiply(M4(0,.132,-.021,.052,.112,.029)));
+          }
+          add(new THREE.OctahedronGeometry(.064),0x13eade,basis.clone().multiply(M4(0,0,.075)));
+
           add(new THREE.OctahedronGeometry(.088),gold,M4(p.x,p.y,p.z,1,1.44,1));
           o(cream,1.13*Math.cos(a),.755,1.49*Math.sin(a),.08,.069,.082);
         }
       }
+    }
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12;
+      o(i%2?teal:jade,1.134*Math.sin(a),.808,1.474*Math.cos(a),.15,.092,.072,0,a);
+      o(i%2?gold:0x99f9ed,1.183*Math.sin(a),.808,1.522*Math.cos(a),.048,.055,.031,0,a);
     }
     // Yên gấm, hai túi đựng sách và ống cuộn bài tập.
     o(0x69373a,0,1.693,-.12,.53,.237,.79);
@@ -3881,6 +3969,14 @@ function makeDiligentTurtle(){
     for(const [x,r,h,c] of [[0,.103,1.16,cream],[.46,.126,.085,gold],[-.46,.126,.085,gold],[0,.118,.125,ruby]]){
       add(new THREE.CylinderGeometry(r,r,h,12),c,M4(x,1.39,-1.196,1,1,1,0,0,Math.PI/2));
     }
+    for(const k of [-1,1]){
+      for(let j=0;j<5;j++){
+        const a=.63*j;
+        add(mountPetal(),j%2?0x36ad88:0x88d474,M4(k*(.81+.15*Math.sin(a)),1.52,-.87+.24*Math.cos(a),.115,.287,.076,.68*Math.cos(a),0,-k*.78));
+      }
+      o(gold,k*.94,1.54,-.88,.09,.1,.1);
+      o(0x5bfff1,k*.99,1.562,-.865,.071,.081,.082);
+    }
     o(leaf,0,.913,1.211,.48,.427,.555);
     o(ruby,0,.88,1.336,.521,.163,.485);
     o(gold,0,.738,1.729,.103,.114,.085);
@@ -3895,18 +3991,25 @@ function makeDiligentTurtle(){
       o(jade,s*.085,-.079,.664,.021,.014,.016);
       o(pink,s*.397,-.149,.465,.104,.045,.025,0,s*.51);
       for(let i=0;i<3;i++)o(mint,s*(.482+i*.055),.184-i*.076,.306-i*.069,.047,.048,.047);
-      add(new THREE.TorusGeometry(.186,.017,5,24),0x995829,M4(s*.272,.039,.532,1,1,1,0,s*.31));
+      add(new THREE.TorusGeometry(.186,.017,5,24),0xc37a28,M4(s*.272,.039,.532,1,1,1,0,s*.31));
       o(gold,s*.451,.035,.467,.039,.041,.036);
       o(jade,s*.525,.045,.279,.026,.031,.215,0,-s*.391);
     }
     o(gold,0,.054,.593,.107,.019,.021);
-    // Hoa sen đội trên đầu.
+    // Lá sen, cánh đào nhiều tầng và nhụy vàng.
+    for(let j=0;j<9;j++){
+      const a=2*Math.PI*j/9;
+      const rot=new THREE.Matrix4().makeRotationY(a);
+      add(mountPetal(),j%2?0xfa6788:0xff8ba6,rot.clone().multiply(M4(0,.668,.215,.15,.222,.078,.83)));
+      add(mountPetal(),0xffd9c3,rot.clone().multiply(M4(0,.725,.126,.097,.182,.066,.49)));
+      o(gold,.079*Math.sin(a),.838,.079*Math.cos(a),.023,.044,.023);
+    }
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4;
       o(i%2?jade:teal,.207*Math.sin(a),.511,.207*Math.cos(a),.127,.053,.23,-.19,a);
       o(i%2?pink:0xffc3c6,.122*Math.sin(a),.623,.122*Math.cos(a),.088,.153,.087,-.71,a);
     }
-    o(gold,0,.72,0,.103,.117,.103);
+    o(gold,0,.796,0,.103,.117,.103);
   });
   sculpt(eyes,o=>{
     for(const s of [-1,1]){
@@ -3940,7 +4043,7 @@ function makeDiligentTurtle(){
     }
     return bob;
   }
-  return {root,tick};
+  return {root,tick,lod:detail.lod};
 }
 // Phượng Hoàng Bình Minh. Cánh gập ở vai và cổ tay, lông đuôi xòe khi bay.
 function makeDawnPhoenix(){
@@ -4400,6 +4503,7 @@ function updateMounts(dt,mounted){
     pet.root.position.copy(on?player.position:pet.home);
     pet.root.rotation.y=on?player.rotation.y:pet.angle;
     pet.root.scale.setScalar(on?CUB_SIZE:1.19);
+    pet.lod?.(d,on);
     const bob=pet.tick(dt,on?moveAmt:0,on&&airborne());
     if(on)seatRider(bob,isT);
   }
