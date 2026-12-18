@@ -3706,7 +3706,7 @@ function fmSpots(gA){ const S = W._fm = {gA}, av = W._fmAv = [];
   const c=Math.cos(gA),s=Math.sin(gA);
   S.moon=[c*(GATE_R+MOON_Z)+s*MOON_X,s*(GATE_R+MOON_Z)-c*MOON_X];
   av.push([...S.moon,6.4]);
-  av.push([...S.shop, 5], [...S.coop, 7.5], [...S.mill, 3.5], [...S.snow, 4.5]);
+  av.push([...S.shop, 5], [...S.coop, 7.5], [...S.mill, 3.5], [...S.snow, 6.6]);
   // Đồng hoa lớp 10 giữ cùng vị trí và cao độ khi đổi khối.
   S.field=[69.22,-60.6];
   FLAT.push({x:S.field[0],z:S.field[1],r:37.11,blend:15.11,y:.412});
@@ -5403,7 +5403,13 @@ function doorObj(){ const G = doorGeos(), M = wellMats(), o = new THREE.Group();
   o.userData.door = {hinge, glow, spill, flakes, seed, gemM, open:0}; return o; }
 function snGateIn(){ SN.gate = null; if(!FARM || !W._fm || !W._fm.snow) return; const [x, z] = W._fm.snow, y = height(x, z), G = doorObj();
   G.position.set(x, y, z); G.rotation.y = Math.atan2(-x, -z); world.add(G);
-  const sm = makeSnowman(), a = Math.atan2(-x, -z) + Math.PI/2; sm.position.set(x + Math.sin(a)*2.4, height(x + Math.sin(a)*2.4, z + Math.cos(a)*2.4), z + Math.cos(a)*2.4); sm.rotation.y = Math.atan2(-x, -z); world.add(sm);
+  // Chỉ phóng to mô hình đón khách, giữ nguyên kích thước trong sân.
+  const sm = makeSnowman(), offset = 4.6;
+  const sx = x + Math.cos(G.rotation.y)*offset, sz = z - Math.sin(G.rotation.y)*offset;
+  sm.scale.setScalar(2);
+  sm.position.set(sx, height(sx, sz), sz);
+  sm.rotation.y = G.rotation.y;
+  world.add(sm);
   const lab = textSprite('🚪 Cửa sang sân ném tuyết\n20:30 – 21:00 mỗi tối', {screen:0.026, color:'#d8f2ff'}); lab.position.set(x, y + 4.7, z); world.add(lab);
   SN.gate = {snK:'gate', G, snTxt:'🚪 Mở cửa sang sân ném tuyết', lz:null, cd:0}; }
 // cửa tự mở khi đến gần; đi xuyên qua khung cửa (từ phía vườn) là sang sân
