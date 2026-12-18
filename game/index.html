@@ -4751,16 +4751,48 @@ function moonTree(){
     }
   }
   P.push({g:Cy(1.33,1.42,.21,28),c:0x795970,m:M4(0,.047,0)},{g:Cy(1.31,1.34,.064,28),c:0xe8ac71,m:M4(0,.162,0)});
+  // Chùm hoa thả xuống theo mép tán. Dùng hạt giống riêng để không xê dịch thẻ.
+  let blossomSeed=163;
+  const randomPetal=()=> (blossomSeed=blossomSeed*16807%2147483647)/2147483647;
+  const fine=[],sparse=tier.amb<.6;
+  const sakura=[0xffd4dc,0xffacbf,0xfff0d8,0xf987ad,0xffc8bf];
+  function flower(p,r,angle,c){
+    const base=M4(p.x,p.y,p.z,1,1,1,0,angle).multiply(M4(0,0,0,1,1,1,-.46));
+    for(let k=0;k<5;k++){
+      const a=tau*k/5;
+      fine.push({g:Oc(1),c,m:base.clone().multiply(M4(.55*r*Math.sin(a),.55*r*Math.cos(a),0,.44*r,.63*r,.24*r,0,0,-a))});
+    }
+    fine.push({g:Oc(.29*r),c:0xffbf52,m:base.clone().multiply(M4(0,0,r*.18))});
+  }
+  function cascade(p,a,r,index){
+    const len=.57+randomPetal()*.88,tip=p.clone();
+    tip.y-=len;tip.x+=.21*Math.sin(a+.56);tip.z+=.21*Math.cos(a+.56);
+    beam(p,tip,.019,.006,0x784355,fine);
+    for(let k=0;k<6;k++){
+      const t=k/5,at=p.clone().lerp(tip,t),v=a+k*2.4,size=r*(.19-.107*t);
+      at.x+=Math.cos(v)*size*.45;at.z+=Math.sin(v)*size*.45;
+      fine.push({g:Oc(1),c:[0xc0477e,0xe76196,0xf687ab,0xfeabc3,0xffc3d3,0xffe4d7][k],m:M4(at.x,at.y,at.z,size*1.15,size*1.61,size*1.15,0,v)});
+      if((!sparse&&k===2)||k===5)flower(at.add(V(size*Math.sin(a),0,size*Math.cos(a))),.097,a,sakura[(k+index)%5]);
+    }
+  }
   // Tán hoa xếp tầng
   function crown(x,y,z,r){
     const at=V(x,y,z);
-    P.push({g:Sp(1,10,6),c:0xb24b85,m:M4(x,y,z,r,.61*r,r*.927)});
+    P.push({g:Sp(1,10,6),c:0x963968,m:M4(x,y,z,r,.61*r,r*.927)});
     for(let j=0;j<13;j++){
       const a=j*2.4,d=j<8?.751:.426,h=j<8?.067:.46;
       const p=at.clone().add(V(Math.sin(a)*d*r,(h+rnd()*.204)*r,Math.cos(a)*d*r));
       const size=(.39+.205*rnd())*r;
-      bud(p,size,[0xe979a0,0xf38ea8,0xd467a0,0xffb3b8,0xe689c4][j<8?j%3:3+j%2],P,.914);
-      for(let k=0;k<3;k++)bud(p.clone().add(V(Math.sin(a+k)*size*.74,size*(.27+rnd()*.51),Math.cos(a+k)*size*.74)),.054+.072*rnd(),k===1?0xffdebb:0xffc4dc);
+      bud(p,size,[0xd65686,0xf17d99,0xc55383,0xffc6bd,0xffa4b9][j<8?j%3:3+j%2],P,.87);
+      const facing=Math.sin(a)*x+Math.cos(a)*z;
+      if(facing>-.34){
+        for(let n=0;n<(sparse?1:2);n++){
+          const theta=a+(sparse?0:n-.5)*.97;
+          flower(p.clone().add(V(.88*size*Math.sin(theta),size*(n*.44-.18),.88*size*Math.cos(theta))),.115+randomPetal()*.091,theta,sakura[(n+j)%5]);
+        }
+        if(j<8&&facing>.39&&(!sparse||j%2===0))cascade(p.clone().add(V(size*.46*Math.sin(a),-.22*size,size*.46*Math.cos(a))),a,r,j);
+      }
+      for(let k=0;k<(sparse?1:2);k++)bud(p.clone().add(V(Math.sin(a+k)*size*.74,size*(.27+rnd()*.51),Math.cos(a+k)*size*.74)),.054+.072*rnd(),k===1?0xffdebb:0xffc4dc,fine);
     }
   }
   for(let i=0;i<8;i++){
@@ -4775,8 +4807,15 @@ function moonTree(){
       const to=from.clone();to.y-=.93+.789*rnd();
       beam(from,to,.012,.011,0xf1b660);
       if(j===1){
-        bud(to,.149,0xffde78,lit,1.36);
-        for(const v of [-1,1])P.push({g:Cy(.089,.089,.059,8),c:0x934a39,m:M4(to.x,to.y+.158*v,to.z)});
+        bud(to,.183,0xffd074,lit,1.28);
+        for(let n=0;n<8;n+=sparse?2:1){
+          const a=n*tau/8;
+          const rim=to.clone().add(V(.166*Math.sin(a),0,.166*Math.cos(a)));
+          for(const k of [-1,1])beam(rim,to.clone().add(V(.08*Math.sin(a),k*.189,.08*Math.cos(a))),.01,.008,0xac4636,fine);
+        }
+        fine.push({g:Cy(.03,.066,.23,7),c:0xdb3f56,m:M4(to.x,to.y-.334,to.z)});
+        lit.push({g:Oc(.046),c:0xffefab,m:M4(to.x,to.y-.237,to.z)});
+        for(const v of [-1,1])P.push({g:Cy(.089,.089,.059,8),c:0x934a39,m:M4(to.x,to.y+.19*v,to.z)});
         spark.push(to);
       }else anchors.push({to,b});
     }
@@ -4791,14 +4830,18 @@ function moonTree(){
   shape.absarc(0,0,.795,.928,tau-.928,false);
   shape.absarc(.43,0,.638,-1.496,-tau+1.496,true);
   const moon=new THREE.ExtrudeGeometry(shape,{depth:.115,bevelEnabled:true,bevelThickness:.03,bevelSize:.021,bevelSegments:2,curveSegments:18});
-  lit.push({g:moon,m:M4(0,6.916,0,1,1,1,0,0,.47),c:0xffdf7a});
+  lit.push({g:moon,m:M4(0,7.02,0,1,1,1,0,0,.47),c:0xffdf7a});
   spark.push(V(-.39,6.582,.063));
+  for(let i=0;i<32;i++){
+    const a=tau*i/32, r=1.07;
+    lit.push({g:Oc(i%4 ? .031:.058),c:0xffde88,m:M4(r*Math.cos(a),7.02+.88*r*Math.sin(a),0)});
+  }
   for(const [x,y,r] of [[.46,6.98,.181],[.91,6.59,.097],[-1.024,7.29,.098]]){
     for(let j=0;j<2;j++)lit.push({g:Oc(1),c:0xffefad,m:M4(x,y,.046,r*.291,r,r*.32,0,0,j*Math.PI/2)});
     spark.push(V(x,y,.046));
   }
   // Viền cỏ hình lưỡi liềm, để trống lối vào từ phía trước và phía cổng.
-  const sparse=tier.amb<.6, greens=[0x236357,0x378261,0x589549,0x91bb54,0xc5d86a];
+  const greens=[0x236357,0x378261,0x589549,0x91bb54,0xc5d86a];
   const petals=[0xff778f,0xffb8cf,0xfff5d8,0xffad45,0xb69afb];
   const leaf=(x,y,z,w,h,a,lean,color)=>P.push({g:Oc(1),c:color,m:M4(x,y,z,w,h,w*.43,0,a,lean)});
   const plant=(a,d)=>{
@@ -4806,6 +4849,7 @@ function moonTree(){
     if(z< -1.85 || (z>0 && Math.abs(x)<.69) || (x>0 && Math.abs(z)<.43))return null;
     return V(x,0,z);
   };
+  const groundStart=P.length,litStart=lit.length;
   // Thảm rêu xen bụi lá, cỏ nhọn và hoa năm cánh.
   for(let i=0;i<72;i++){
     const a=i*2.4,d=1.49+rnd()*.91,p=plant(a,d);if(!p)continue;
@@ -4834,8 +4878,11 @@ function moonTree(){
     }
     bud(V(top.x,h+.041,top.z),r*.53,0xffdb63,lit);
   }
+  fine.push(...P.splice(groundStart));
   const mesh=(parts,mat)=>{const g=merge(parts);g.userData.keep=false;const m=new THREE.Mesh(g,mat);root.add(m);return m;};
   const tree=mesh(P,toon({vertexColors:true}));tree.castShadow=!!tier.shadow;
+  const detail=mesh(fine,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78,emissive:0x421027,emissiveIntensity:0}));
+  const pollen=mesh(lit.splice(litStart),new THREE.MeshBasicMaterial({vertexColors:true}));
   mesh(lit,new THREE.MeshBasicMaterial({vertexColors:true}));
   // Một lưới thẻ, quay quanh từng nút dây.
   for(const [i,{to,b}] of anchors.entries()){
@@ -4888,10 +4935,34 @@ function moonTree(){
     }`});
   pg.setAttribute('seed',new THREE.Float32BufferAttribute(points.map((_,i)=>i-spark.length),1));
   const stars=new THREE.Points(pg,pm);root.add(stars);
-  let last=-1;
-  function tick(t){
-    const now=t*.001;pm.uniforms.clock.value=now;flutter(now);
-    if(t-last<45)return;last=t;
+  // Cánh hoa rơi dùng một lưới lặp. Tái sử dụng ma trận trong lúc cập nhật.
+  const drift=new THREE.InstancedMesh(Oc(1),new THREE.MeshBasicMaterial({color:0xffb6c8}),sparse?12:32);
+  drift.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  drift.boundingSphere=new THREE.Sphere(V(0,3,0),6);root.add(drift);
+  const pose=new THREE.Object3D();
+  let last=-100,near=true;
+  function tick(t,d=0,night=0){
+    near=d<(near?32:27);
+    detail.visible=pollen.visible=drift.visible=near;
+    stars.visible=d<48;slips.visible=d<42;
+    if(!stars.visible)return;
+    const now=t*.001;pm.uniforms.clock.value=now;
+    if(t-last<(near?45:125))return;last=t;
+    flutter(now);
+    if(near){
+      detail.material.emissiveIntensity=night*.44;
+      for(let i=0;i<drift.count;i++){
+        const u=(now*(.139+.011*(i%5))+i*.618)%1,a=i*2.4+.53*u+.11*Math.sin(now+i);
+        const r=1.64+.21*(i%8)+.31*Math.sin(5*u+i);
+        pose.position.set(r*Math.sin(a),.17+(1-u)*(3.1+.26*(i%7)),r*Math.cos(a));
+        pose.rotation.set(5*u+i,a,now*2+i);
+        pose.scale.set(.052,.084,.017).multiplyScalar(Math.min(1,u*8,(1-u)*9));
+        pose.updateMatrix();drift.setMatrixAt(i,pose.matrix);
+      }
+      drift.instanceMatrix.needsUpdate=true;
+    }
+    if(!slips.visible)return;
+
     const span=pa.count/anchors.length;
     anchors.forEach(({to},i)=>{
       const angle=.157*Math.sin(i*1.73+now*1.62),c=Math.cos(angle),s=Math.sin(angle);
@@ -4902,7 +4973,7 @@ function moonTree(){
     });
     pa.needsUpdate=true;
   }
-  root.scale.setScalar(MOON_SCALE);
+  tick(0);root.scale.setScalar(MOON_SCALE);
   return {root,tick};
 }
 // Thẻ dùng cùng kênh theo khối, cùng kiểm tra quyền và bộ lọc như chat.
@@ -6002,7 +6073,7 @@ function farmUpd(dt, t){ if(LAB.on || SN.on) return; fmFlush();
     const P = player.position;
     for(const it of FM.it){
       if(it.lab) it.lab.visible = !VIEW.on && Math.hypot(P.x-it.x,P.z-it.z)<(it.kind==='wish'?25:9);
-      if(it.kind==='wish' && Math.hypot(P.x-it.x,P.z-it.z)<48)it.tree.tick(t);
+      if(it.kind==='wish')it.tree.tick(t,Math.hypot(P.x-it.x,P.z-it.z),skyMat.uniforms.moon.value);
       if(it.market){
         const M=it.market,Q=M.group.position,near=Math.hypot(P.x-Q.x,P.z-Q.z)<5.5;
         if(near||M.wave>.001) greetMarket(M,dt,t,near);
