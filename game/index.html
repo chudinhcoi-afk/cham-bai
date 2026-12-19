@@ -1514,6 +1514,7 @@ function schoolSolid(A,x,z){
 }
 function schoolBlocked(x,z){
   if(!W._campusC)return false;
+  if(meadowBlocked(x,z))return true;
   const A=W._school;
   return schoolSolid(A,(A.s*x-A.c*z)/SCHOOL_SCALE,(A.c*x+A.s*z+CAMPUS_R)/SCHOOL_SCALE);
 }
@@ -1530,6 +1531,11 @@ function schoolMove(p,ox,oz){
     if(!schoolSolid(A,x,z+v))z+=v;
   }
   p.x=s*x*k+c*(z*k-CAMPUS_R);p.z=-c*x*k+s*(z*k-CAMPUS_R);
+  if(meadowBlocked(p.x,p.z)){
+    if(!meadowBlocked(ox,p.z))p.x=ox;
+    else if(!meadowBlocked(p.x,oz))p.z=oz;
+    else {p.x=ox;p.z=oz;}
+  }
   if(brook && bridgeRail(p.x,p.z)){
     if(!bridgeRail(ox,p.z))p.x=ox;
     else if(!bridgeRail(p.x,oz))p.z=oz;
@@ -5075,7 +5081,15 @@ function moonOpen(it){
   };
   more.onclick=()=>load(false);reload.onclick=()=>load(true);load(true);
 }
-const MEADOW_R=16;
+const MEADOW_R=16,MEADOW_GATE=2.15;
+function meadowBlocked(x,z){
+  const field=W._fm?.field;
+  if(!field||!W._campusC)return false;
+  const u=Math.abs(x-field[0]),v=Math.abs(z-field[1]);
+  if(u>MEADOW_R+.54||v>MEADOW_R+.54||Math.min(u,v)<MEADOW_GATE-.49)return false;
+  const d=u*u+v*v;
+  return d>(MEADOW_R-.55)**2&&d<(MEADOW_R+.51)**2;
+}
 function fmSpots(gA){ const S = W._fm = {gA}, av = W._fmAv = [];
   S.shop = fmAt(gA + Math.PI/2-.2, 14.5); S.coop = fmAt(gA - Math.atan2(PEN_SIDE,PEN_FRONT), Math.hypot(PEN_SIDE,PEN_FRONT)); S.mill = fmAt(gA + 0.95, 13.6); S.snow = fmAt(gA - 0.76, 14.2);
   const c=Math.cos(gA),s=Math.sin(gA);
@@ -5667,39 +5681,118 @@ const fmLabel = (txt, x, y, z, s = 0.6, bg = 'rgba(70,46,24,.85)')=>{ const L = 
 /* ---------- dựng nông trại (gọi cuối buildWorld; buildWorld chạy lại thì dựng lại hết) ---------- */
 // Mỗi giống dùng chung một lưới cho tất cả bông cùng màu, gió theo vị trí gốc.
 function meadowBloom(kind){
-  const P=[], yellow=kind===0, tall=yellow?1.17:kind===3 ? .91:.705;
+  const P=[],sun=kind===0,lav=kind===3,tall=[1.36,.82,.68,.99,.8][kind];
   const add=(g,c,m)=>P.push({g,c,m});
-  const petals=[12,8,7,6,8][kind],palette=[0xffc328,0xff6995,0xfff9e5,0xb599ff,0xff8354];
-  add(Cy(.012,.023,tall,4),0x417538,M4(0,tall/2,0));
-  for(let i=0;i<3;i++){
+  add(Cy(.013,.024,tall,4),0x396836,M4(0,tall/2,0));
+  for(let i=0;i<4;i++){
     const a=i*2.4;
-    add(Ic(1,0),i%2?0x7fb43e:0x438342,M4(.087*Math.sin(a),tall*(.29+i*.189),.087*Math.cos(a),.063,.024,.158,-.39,a,0));
+    add(Oc(1),[0x518d3e,0x86b83c,0x4c923d,0x9ec949][i],M4(.103*Math.sin(a),tall*(.22+i*.123),.103*Math.cos(a),lav ? .044:.096,.035,.189,-.47,a));
   }
-  const head=M4(0,tall,0,1,1,1,yellow ? .995:.526,0,.16);
-  const r=yellow ? .135:.093;
-  for(let j=0;j<petals;j++){
-    const a=2*Math.PI*j/petals;
-    const m=head.clone().multiply(M4(r*Math.sin(a),.023,r*Math.cos(a),1,1,1,0,a,0)).multiply(M4(0,0,0,yellow ? .058:.073,.025,yellow ? .104:.094,-.232));
+  if(lav){
+    // Bông oải hương mọc thành tháp, nhạt dần lên đỉnh.
+    for(let j=0;j<6;j++)for(let k=0;k<2;k++){
+      const a=j*1.74+k*Math.PI,w=.078-.006*j;
+      add(Oc(1),[0x6136a5,0x8152ce,0xa074e1,0xb494fa,0xd1b3ff,0xffddff][j],
+        M4(w*.77*Math.sin(a),tall-.24+j*.078,w*.77*Math.cos(a),w,.101,w,.48,a));
+    }
+    return merge(P);
+  }
+  const n=[13,8,11,0,6][kind],r=[.167,.114,.089,0,.112][kind];
+  const palette=[[0xffbd19,0xffdf46],[0xf64479,0xff93b8],[0xfff7d9,0xffffff],[],[0xff653a,0xff9e3f]];
+  const head=M4(0,tall,0,1,1,1,sun?1.05:.38,0,.16);
+  // Cánh gập ở gân giữa, viền cong và nhụy nổi.
+  for(let j=0;j<n;j++){
+    const a=2*Math.PI*j/n;
     const petal=new THREE.BufferGeometry();
-    petal.setAttribute('position',new THREE.Float32BufferAttribute([0,0,-1,-1,0,.17,-.69,.12,.827,0,.24,1,.69,.12,.827,1,0,.17,0,.734,0],3));
+    petal.setAttribute('position',new THREE.Float32BufferAttribute([0,0,-1,-1,.21,.15,-.72,.44,.84,0,.39,1,.72,.44,.84,1,.21,.15,0,-.31,.1],3));
     petal.setIndex([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6,0,5,1,1,5,2,2,5,4,2,4,3]);
-    petal.computeVertexNormals();add(petal,palette[kind],m);
+    petal.computeVertexNormals();
+    const m=head.clone().multiply(M4(r*Math.sin(a),.024,r*Math.cos(a),1,1,1,0,a))
+      .multiply(M4(0,0,0,[.061,.081,.042,0,.114][kind],.064,sun ? .145:.119,kind===4?-.75:-.24));
+    add(petal,palette[kind][j%2],m);
   }
-  add(Cy(yellow ? .086:.041,yellow ? .096:.054,.072,9),yellow?0x66371e:0xffad17,head);
+  add(Ic(1,0),sun?0x70321b:kind===4?0x91302a:0xffad17,head.clone().multiply(M4(0,.042,0,sun ? .111:.059,.068,sun ? .111:.059)));
+  if(sun)add(Oc(1),0xb76321,head.clone().multiply(M4(0,.104,0,.072,.023,.072)));
   return merge(P);
 }
-function meadowPath(z){return 1.57*Math.sin(z*.589)*Math.min(1,Math.abs(z)/3);}
+function meadowPath(z){return 1.33*Math.sin(z*.405)*Math.sin(Math.PI*Math.abs(z)/MEADOW_R);}
+function meadowCross(x){return 2.2*Math.cos(x*Math.PI/(2*MEADOW_R))+.54*Math.sin(x*.61)*Math.sin(x*Math.PI/MEADOW_R);}
 function fmMeadow(cx,cz){
   const rng=fmRng(5871),P=[],root=new THREE.Group(),cy=height(cx,cz);
   root.position.set(cx,cy,cz);world.add(root);
   const add=(g,c,m)=>P.push({g,c,m}),wood=0x865035,oak=0xca8448;
   const box=(c,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>add(BX(w,h,d),c,M4(x,y,z,1,1,1,rx,ry,rz));
   // Thảm cỏ và lối đá dẫn tới ghế.
-  add(Cy(MEADOW_R+.2,MEADOW_R+.48,.092,80),0x83b35b,M4(0,-.018,0));
+  add(Cy(MEADOW_R+.2,MEADOW_R+.48,.092,80),0x76aa52,M4(0,-.018,0));
   const steps=Math.floor(MEADOW_R/.673);
   for(let j=-steps;j<=steps;j++){
     const z=j*.673;
     add(Cy(.493,.528,.061,7),j%3?0xe2c497:0xf5dcae,M4(meadowPath(z)+.09*Math.sin(j*3.52),.058,z,1.21,.93,.693,0,.19*Math.sin(j),0));
+  }
+  // Hàng rào bám theo bốn cung tròn, cổng mở ở hai đầu mỗi lối đi.
+  const ivory=0xffefc8,trim=0xc7834d,cap=0x985035,lamps=[];
+  const turn=Math.PI/2,opening=Math.asin(MEADOW_GATE/MEADOW_R);
+  const post=(x,z,gate,lamp)=>{
+    const h=gate?1.54:1.15;
+    box(ivory,x,h/2,z,.184,h,.184);
+    box(trim,x,h,z,.246,.098,.246);
+    add(Co(.187,.178,4),cap,M4(x,h+.128,z,1,1,1,0,Math.PI/4));
+    if(lamp){
+      box(wood,x,h+.208,z,.18,.067,.18);
+      lamps.push({g:Cy(.089,.106,.206,8),c:0xffde8a,m:M4(x,h+.332,z)});
+      add(Co(.17,.121,8),cap,M4(x,h+.492,z));
+    }
+  };
+  for(let q=0;q<4;q++){
+    let prev=null;
+    for(let i=0;i<=9;i++){
+      const a=q*turn+opening+(turn-2*opening)*i/9;
+      const x=MEADOW_R*Math.sin(a),z=MEADOW_R*Math.cos(a);
+      const sideGate=q%2===1?i===0:i===9;
+      if(sideGate||i!==0&&i!==9)post(x,z,sideGate,i===3||i===6||sideGate);
+      if(prev){
+        const dx=x-prev.x,dz=z-prev.z,l=Math.hypot(dx,dz),ry=Math.atan2(-dz,dx);
+        for(const y of [.36,.84])box(ivory,x-dx/2,y,z-dz/2,l,.126,.09,0,ry);
+        for(let j=1;j<5;j++){
+          const u=x-j*dx/5,v=z-j*dz/5;
+          box(0xe8ce9e,u,.55,v,.098,.88,.073,0,ry);
+        }
+        if(i%2)for(const k of [-1,1]){
+          const u=x+k*.164*Math.cos(a),v=z-k*.164*Math.sin(a);
+          add(Ic(1),0x357655,M4(u,.99,v,.235,.163,.211));
+          add(Ic(.128),k>0?0xf15070:0xffbcad,M4(u,1.09,v+.064));
+        }
+      }
+      prev={x,z};
+    }
+  }
+  for(const k of [-1,1]){
+    const z=k*Math.sqrt(MEADOW_R**2-MEADOW_GATE**2);
+    for(const side of [-1,1]){
+      const x=side*MEADOW_GATE;
+      box(wood,x,2,z,.18,4,.19);
+      box(trim,x,3.7,z,.29,.16,.28);
+      box(oak,x*.79,3.66,z,.124,1.26,.16,0,0,side*.88);
+    }
+    box(wood,0,4.08,z,5.4,.22,.21);
+    for(let j=-5;j<=5;j++)box(oak,j*.474,4.23,z,.128,.124,1.08);
+    for(let j=0;j<42;j++){
+      const a=j*2.4,x=j<28?(j-13.5)*.19:(j%2?1:-1)*MEADOW_GATE;
+      const y=j<28?4.26+.13*Math.cos(a):3.88-.193*(j-28);
+      const v=z+.28*Math.sin(a);
+      add(Ic(1),j%2?0x519253:0x286849,M4(x,y,v,.32,.244,.29,0,a));
+      for(const s of [-1,1]){
+        add(Ic(.159),j%3?0xed4568:0xff9c97,M4(x,y+.04,v+s*.206));
+        add(Oc(.097),0xffd2ad,M4(x,y+.085,v+s*.315));
+      }
+    }
+  }
+  const lights=new THREE.Mesh(merge(lamps),new THREE.MeshBasicMaterial({vertexColors:true}));
+  lights.geometry.userData.keep=false;root.add(lights);
+  for(let i=-23;i<=23;i++){
+    const x=i*.685,z=meadowCross(x);
+    if(Math.abs(x-meadowPath(z))<.7)continue;
+    add(Cy(.537,.574,.048,8),i%3?0xe9d1aa:0xffe7bb,M4(x,.054,z,.72,1,1.11,0,.13*Math.sin(i)));
   }
   // Giàn gỗ phủ hồng leo, đèn treo và ghế tựa
   const gx=-1.93,gz=-.84;
@@ -5741,9 +5834,10 @@ function fmMeadow(cx,cz){
   const cells=Math.ceil(2*MEADOW_R/spacing);
   for(let i=0;i<cells;i++)for(let j=0;j<cells;j++){
     const x=-MEADOW_R+(i+.19+.6*rng())*spacing,z=-MEADOW_R+(j+.19+.6*rng())*spacing;
-    if(x*x+z*z>MEADOW_R*MEADOW_R||Math.abs(x-meadowPath(z))<.941||(Math.abs(x-gx)<1.94&&Math.abs(z-gz)<1.5))continue;
-    const band=Math.floor((x+Math.sin(z*.67)*1.02+Math.cos(z*.29)*1.48+13)/2.18);
-    const kind=rng()<.125?Math.floor(rng()*5):[3,2,1,4,0,2,3,1,0,4,2,1][((band%12)+12)%12];
+    if(x*x+z*z>(MEADOW_R-.81)**2||Math.abs(x-meadowPath(z))<1.02||Math.abs(z-meadowCross(x))<.91||(Math.abs(x-gx)<1.94&&Math.abs(z-gz)<1.5))continue;
+    const wave=x+.46*z+1.72*Math.sin(z*.44)+.76*Math.cos(x*.51);
+    const band=Math.floor((wave+24)/2.62);
+    const kind=x*x+z*z>13.65**2&&z<0?0:rng()<.083?Math.floor(rng()*5):[3,2,1,4,0,2,3,1,0,4,2,1][((band%12)+12)%12];
     const scale=.779+rng()*.523;
     sets[kind].push(M4(x,.023,z,scale,scale,scale,0,kind===0?(rng()-.5)*1.45:rng()*6.283,0));
     if(!low||rng()<.61)sets[5].push(M4(x+.174,.024,z-.169,.73+rng()*.61,1,1,0,rng()*6.283,0));
