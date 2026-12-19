@@ -142,6 +142,13 @@ body.scenic #snBan{display:none!important}
 #moonPanel header,#moonPanel .moonBar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
 #moonPanel h2{margin:2px 0 8px;color:#ffdf9b;font:700 26px Georgia,serif}
 #moonPanel small,#moonNote{color:#eadcef;font-size:13px;line-height:1.45}
+#moonSearch{box-sizing:border-box;width:100%;border:none;border-radius:12px;background:#fff7ed;color:#402940;font:16px system-ui;padding:11px;user-select:text;-webkit-user-select:text}
+#moonDesk .moonBar{flex-wrap:wrap;gap:6px}
+#moonDesk button[aria-pressed]{border:1px solid #d4b1c988;border-radius:20px;font:600 13px system-ui;background:#ffffff14;color:inherit;cursor:pointer;padding:7px 10px}
+#moonDesk article button[aria-pressed]{background:#ffffff77;margin:3px 3px 0 0}
+#moonDesk button[aria-pressed=true]{background:#ffd482;color:#48253e}
+#moonDesk #moonList{max-height:43vh;margin-top:9px}
+#moonDesk #moonOlder[hidden]{display:none}
 #moonPanel form{padding:12px;border-radius:14px;background:#ffffff0c;margin-bottom:16px}
 #moonInput{box-sizing:border-box;width:100%;padding:10px 12px;border-radius:10px;border:1px solid #d4a7a8;background:#fff7e9;color:#382a42;font:16px/1.35 system-ui;margin:7px 0;resize:vertical;user-select:text;-webkit-user-select:text;touch-action:auto}
 #moonSend{background:#ffd380;color:#45233d;border-radius:24px;padding:10px 18px}
@@ -1042,6 +1049,19 @@ function testerOff(){ if(!confirm('Tắt chế độ chơi thử trên máy này
 function renderAcct(err){
   const el = $('acct'), A = save.acct;
   if(A){ el.innerHTML = `<div class="me"><div style="font-size:28px">🎓</div><div style="flex:1"><b>${A.ten}</b> · SBD ${A.sbd}${isGameTest()?' · 🧪 Chơi thử, không ghi điểm':''}<div class="muted" style="margin:2px 0 0">Lớp ${A.lop}${A.khoi ? ' · khối ' + A.khoi : ''}</div></div><button class="ibtn" id="aOut">Đổi tài khoản</button></div>`;
+    if(isGameTest()&&!GUEST){
+      el.insertAdjacentHTML('beforeend',`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+        <button class="ibtn" id="moonAdminOpen">🌙 Quản lý Cây Nguyệt Ước</button>
+        <button class="ibtn" id="ghostMode"></button></div>
+        <div class="muted" style="margin-top:6px">Trong sân ném tuyết, bạn luôn là khán giả tàng hình.</div>`);
+      $('moonAdminOpen').onclick=()=>moonOpen();
+      const b=$('ghostMode'),refresh=()=>{
+        b.textContent='👻 Tàng hình trên bản đồ · '+(save.opt.ghost===false?'Tắt':'Bật');
+        b.setAttribute('aria-pressed',String(save.opt.ghost!==false));
+      };
+      b.onclick=()=>{save.opt.ghost=save.opt.ghost===false;persist();refresh();};
+      refresh();
+    }
     $('aOut').onclick = ()=>{ if(confirm('Thoát tài khoản ' + A.ten + '? Tiến độ vẫn được lưu.')) logout(); }; return; }
   el.innerHTML = `<h3>🎓 Vào lớp của em</h3><div class="row">${qsLop ? '' : '<input id="aMa" aria-label="Mã lớp" maxlength="10" placeholder="Mã lớp" style="max-width:130px;text-transform:uppercase">'}<input id="aSbd" aria-label="Số báo danh" inputmode="numeric" maxlength="10" placeholder="Số báo danh" style="max-width:150px"><input id="aTen" aria-label="Họ và tên" maxlength="40" placeholder="Họ và tên (có dấu)"><button class="go2" id="aGo">Vào lớp</button></div>
     ${qsLop ? `<div class="muted">Mã lớp: <b>${qsLop}</b></div>` : ''}${err ? `<div class="err">${err}</div>` : ''}
@@ -2320,7 +2340,7 @@ const PEER = {list:{}, ghosts:new Map(), off:0, lastSend:0, lastPos:null, timer:
 const peersOn = ()=> save.opt.peers !== false && !!save.acct && !!fbAuth;
 const peerMax = ()=> tierName === 'low' ? 3 : tierName === 'mid' ? 6 : 10;
 const peerName = ()=> String(save.acct.ten || save.name || '').trim().split(/\s+/).pop().slice(0, 16);
-async function peerSend(force){ if(!running || !peersOn() || document.hidden) return; const P = player.position, L = PEER.lastPos, moved = !L || Math.hypot(P.x - L.x, P.z - L.z) > 0.4 || Math.abs(player.rotation.y - L.r) > 0.3;
+async function peerSend(force){ if(SN.on||(isGameTest()&&save.opt.ghost!==false)||!running || !peersOn() || document.hidden) return; const P = player.position, L = PEER.lastPos, moved = !L || Math.hypot(P.x - L.x, P.z - L.z) > 0.4 || Math.abs(player.rotation.y - L.r) > 0.3;
   if(!force && !moved && Date.now() - PEER.lastSend < 15000) return; PEER.lastSend = Date.now(); PEER.lastPos = {x:P.x, z:P.z, r:player.rotation.y};
   try{ const r = await fb(`game/pos/${grade}/${fbAuth.uid}`, 'PUT', {n:peerName(), l:save.acct.lop || '', c:save.char || 'boy', w:wbKey(save.acct), h:lookOf(save.char || 'boy').hair, k:lookOf(save.char || 'boy').hairColor, nh:lookOf(save.char || 'boy').noHat ? 1 : 0, x:Math.round(P.x*10)/10, z:Math.round(P.z*10)/10, r:Math.round(player.rotation.y*100)/100, t:{'.sv':'timestamp'}});
     if(r && typeof r.t === 'number') PEER.off = r.t - Date.now(); }catch(e){} }
@@ -5135,12 +5155,89 @@ async function moonPost(k,str){
     return {id:reply.name,text,time:Date.now(),mine:true};
   }finally{moonSending=false;}
 }
+function moonManage(panel,body,k){
+  const owner=save.acct;
+  if(!k){body.textContent='Chưa xác định được khối của tài khoản. Hãy đăng nhập lại.';return;}
+  const active=()=>panel.isConnected&&!$('farm').classList.contains('hidden')&&owner===save.acct&&isGameTest()&&!GUEST&&chatK()===k;
+  const key='mbp_moon_'+owner.ma+'_'+owner.sbd+'_'+k;
+  let flags=new Map(),cursor=null,busy=false,filter='all';
+  try{flags=new Map(JSON.parse(localStorage.getItem(key)||'[]'));}catch{}
+  const cards=new Map();
+  panel.querySelector('header small').textContent='QUẢN LÝ · KHỐI '+k;
+  body.innerHTML=`<div id="moonDesk">
+    <input type="search" id="moonSearch" placeholder="Tìm trong các điều ước đã tải…" aria-label="Tìm điều ước">
+    <div class="moonBar"><button data-filter="all">Tất cả</button><button data-filter="new">Chưa đọc</button><button data-filter="star">★ Đã ghim</button><button id="moonReload">↻ Làm mới</button></div>
+    <small id="moonCount"></small><div id="moonList"></div>
+    <div class="moonBar"><span id="moonNote" role="status"></span><button class="ibtn" id="moonOlder">Tải thêm</button></div>
+    <small>Thẻ ẩn danh · Dấu đọc và ghim chỉ lưu trên máy này.</small></div>`;
+  const list=$('moonList'),note=$('moonNote'),older=$('moonOlder'),reload=$('moonReload'),search=$('moonSearch');
+  const filters=body.querySelectorAll('[data-filter]');
+  function render(){
+    if(!active())return;
+    const q=norm(search.value),frag=document.createDocumentFragment();
+    let unread=0;
+    filters.forEach(b=>b.setAttribute('aria-pressed',String(filter===b.dataset.filter)));
+    for(const {id,time,text} of cards.values()){
+      const state=flags.get(id)||0;
+      if(!(state&1))unread++;
+      if((filter==='new'&&(state&1))||(filter==='star'&&!(state&2))||!norm(text).includes(q))continue;
+      const card=document.createElement('article'),stamp=document.createElement('small'),p=document.createElement('p');
+      stamp.textContent=new Date(time).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'short'});
+      p.textContent=text;card.append(stamp,p);
+      for(const [bit,label] of [[1,state&1?'✓ Đã đọc':'Đánh dấu đã đọc'],[2,state&2?'★ Bỏ ghim':'☆ Ghim']]){
+        const btn=document.createElement('button');btn.textContent=label;
+        btn.setAttribute('aria-pressed',String(!!(state&bit)));
+        btn.onclick=()=>{
+          if(!active())return;
+          const next=state^bit;
+          if(next)flags.set(id,next);else flags.delete(id);
+          try{localStorage.setItem(key,JSON.stringify([...flags]));}catch{note.textContent='Không lưu được dấu trên máy.';}
+          render();
+        };
+        card.append(btn);
+      }
+      frag.append(card);
+    }
+    $('moonCount').textContent='Hiện '+frag.childElementCount+' / '+cards.size+' thẻ đã tải · '+unread+' chưa đọc';
+    list.replaceChildren(frag);
+    if(!list.children.length&&!busy)list.textContent=cards.size?'Không có thẻ phù hợp.':'Chưa tìm thấy điều ước.';
+  }
+  async function load(reset){
+    if(!active()||busy)return;
+    busy=older.disabled=reload.disabled=true;
+    note.textContent='Đang đọc điều ước…';
+    try{
+      if(await acctBind(false)!=='ok')throw Error();
+      // Các thẻ và tin nhắn dùng chung push ID. Giữ khóa thứ 61 cho trang sau, kể cả khi trùng thời gian.
+      let before=reset?null:cursor;
+      const found=[];
+      for(let i=0;i<4&&active();i++){
+        const query='&orderBy=%22%24key%22&limitToLast=61'+(before?'&endAt='+encodeURIComponent(JSON.stringify(before)):'');
+        const raw=await fb('game/chat/'+k,'GET',undefined,query)||{};
+        const ids=Object.keys(raw).sort();
+        before=ids.length>60?ids.shift():null;
+        found.push(...moonPage(Object.fromEntries(ids.reverse().map(id=>[id,raw[id]])),null).cards);
+        if(found.length||!before)break;
+      }
+      if(!active())return;
+      if(reset){cards.clear();list.scrollTop=0;}
+      found.forEach(c=>cards.set(c.id,c));
+      cursor=before;older.hidden=!cursor;
+      note.textContent=cursor?'Còn dữ liệu cũ hơn.':'Đã tải hết.';
+    }catch{note.textContent='Không đọc được. Kiểm tra kết nối và đăng nhập rồi thử lại.';}
+    finally{busy=older.disabled=reload.disabled=false;render();}
+  }
+  filters.forEach(b=>b.onclick=()=>{filter=b.dataset.filter;list.scrollTop=0;render();});
+  search.oninput=()=>{list.scrollTop=0;render();};
+  older.onclick=()=>load(false);reload.onclick=()=>load(true);older.hidden=true;load(true);
+}
 function moonOpen(it){
   const k=chatK();
   fmOpen(`<section id="moonPanel" aria-labelledby="moonTitle">
     <header><div><small>✧ &nbsp; DƯỚI TÁN HOA</small><h2 id="moonTitle">Cây Nguyệt Ước</h2></div><button class="ibtn" data-x aria-label="Đóng">✕</button></header>
     <div id="moonBody"></div></section>`);
   const panel=$('moonPanel'),body=$('moonBody');
+  if(isGameTest()&&!GUEST)return moonManage(panel,body,k);
   if(!k||!fmOnline()){
     body.innerHTML='<p>Hãy vào lớp bằng mã lớp, số báo danh và họ tên để viết và đọc điều ước của các bạn cùng khối.</p>';
     return;
@@ -6086,7 +6183,7 @@ function farmTxt(it){ if(it.kind==='fox')return mountOwned('fox',grade)?'🦊 C�
   if(it.kind === 'tree'){ const s = fmTree(grade, it.Z.ci); return s >= 3 ? '🍊 Hái cam' : `💧 Tưới cây cam (${TREE_W}💧) · ${s}/3`; }
   if(it.kind === 'well') return '🪣 Lấy nước ở Giếng toán';
   if(it.kind === 'stall') return '🏪 Phiên chợ cuối chương';
-  if(it.kind==='wish')return '🌙 Đọc và viết điều ước';
+  if(it.kind==='wish')return isGameTest()&&!GUEST?'🌙 Quản lý điều ước':'🌙 Đọc và viết điều ước';
   if(it.kind === 'shop') return '🛒 Vào chợ';
   if(it.kind === 'coop'){ const R = fmCoopReady(); return R ? `🐔 Chuồng: thu ${R}` : '🐔 Chuồng gà, bò'; }
   if(it.kind === 'view') return '🌅 Ngắm cảnh';
@@ -6128,7 +6225,7 @@ function fmTreeAct(it){ const F = fmGet(), s = fmTree(grade, it.Z.ci);
 
 /* ---------- hộp thoại nông trại ---------- */
 function fmOpen(html){ $('farmBox').innerHTML = html; $('farm').classList.remove('hidden'); const x = $('farmBox').querySelector('[data-x]'); if(x) x.onclick = fmClose; }
-function fmClose(){ $('farm').classList.add('hidden'); }
+function fmClose(){ $('farm').classList.add('hidden'); if($('moonDesk'))$('moonPanel').remove(); }
 const fmHd = (t, sub)=> `<div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0">${t}</h3><span style="margin-left:auto;font-size:13px;opacity:.85">💧 ${fmGet().w} · 🪙 ${fmGet().x}</span><button class="ibtn" data-x style="padding:4px 10px">✕</button></div>${sub ? `<p style="margin:6px 0 10px;font-size:13px;opacity:.85">${sub}</p>` : ''}`;
 const fmRow = (ic, t, s, btn)=> `<div class="fmRow"><div class="ic">${ic}</div><div class="tx"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${btn || ''}</div>`;
 const fmB = (attr, txt, ok = true)=> `<button class="fmBtn" ${attr}${ok ? '' : ' disabled'}>${txt}</button>`;
@@ -6943,7 +7040,7 @@ function snPadClick(x,y){
   snThrow(p.root.position);return true;
 }
 function snPadHit(p){
-  if(!p||p.tm===SN.tm||p.n<=0||SN.end||snPhase()!=='play')return false;
+  if(SN.watching||!p||p.tm===SN.tm||p.n<=0||SN.end||snPhase()!=='play')return false;
   const loss=Math.min(SN_SCULPT.damage,p.n);
   SN.sculptMine.push(-Math.round(snNow()));SN.kDirty=true;snMine();
   floatText(p.root.position.clone().add(new THREE.Vector3(0,snPadHeight(p.n),0)),'☃️ −'+loss,'#ffbb82',true);
@@ -6964,7 +7061,7 @@ async function snSculpt(p){
   if(SN.kBusy||SN.sculptBusy){toast('Đang lưu điểm, chờ một chút nhé!',1100);return;}
   const base=SN.base,stamp=Math.round(snNow()),record=snOwnScore([...SN.sculptMine,stamp]);
   SN.sculptAt=now+SN_SCULPT.delay;SN.sculptBusy=true;SN.kBusy=true;
-  snUnhide();if(!isGameTest()||!snTst())SN.balls--;snHud();faceTo(p.root.position);
+  snUnhide();SN.balls--;snHud();faceTo(p.root.position);
   const pos=p.root.position.clone();pos.y=snPadHeight(p.n)*.84;
   const from=player.position.clone();from.y=1.42;
   snToss(hero,1);sfx('snowThrow');snBall(from,pos,()=>{sfx('snowLand');});
@@ -6992,7 +7089,7 @@ const SN_OB = (()=>{ const H = [
   H.push({t:'sculpt',...SN_PADS[0],R:1.32,h:3});
   return H.concat(H.map(o=> Object.assign({}, o, {x:-o.x, z:-o.z}))).concat([{t:'santa', x:0, z:0, R:1.1, wr:2.6, h:2.6}]); })();
 const SN_TEST = new URLSearchParams(location.search).get('tuyet') === 'thu';
-const SN = {on:false, g:null, k:'', dk:'', base:'', tm:-1, balls:0, cdT:0, q:[], frz:0, off:null, offAt:0, I:{}, P:{}, K:{}, G:new Map(), seen:{}, fz:{}, vel:{},
+const SN = {on:false, watching:false, g:null, k:'', dk:'', base:'', tm:-1, balls:0, cdT:0, q:[], frz:0, off:null, offAt:0, I:{}, P:{}, K:{}, G:new Map(), seen:{}, fz:{}, vel:{},
   timer:null, tst:false, fell:null, lastSend:0, lastPull:0, kt:0, it:0, sending:false, pulling:false, kBusy:false, kDirty:false, busy:false, busyAt:0, gate:null, well:null, forts:[], fx:[], end:null, cis:[], h:0, f:0, st:0, hudT:0, ice:null, setT:0};
 const snNow = ()=> Date.now() + (SN.off != null ? SN.off : PEER.off || 0);
 const snVN = (ms = snNow())=> new Date(ms + 7*3600e3);            // giờ Việt Nam, đọc bằng getUTC…
@@ -7230,12 +7327,12 @@ function buildSnowman(steps=null,tm=0){
   return g;
 }
 
-function snNear(){ const P = player.position;
+function snNear(){ if(SN.watching)return null; const P = player.position;
   if(!SN.on) return SN.gate && SN.gate.G.position.distanceTo(P) < 3.5 ? SN.gate : null;
   const pad=SN.pads?.[SN.tm];
   if(pad&&!SN.end&&snPhase()==='play'&&pad.root.position.distanceTo(P)<=SN_SCULPT.range)return pad;
   return snSafe(P.x, P.z) ? SN.well : null; }
-function snAct(M){ if(M.snK==='sculpt')return snSculpt(M); if(M.snK === 'gate') return snEnterAsk(); if(M.snK === 'well') return snWell(); }
+function snAct(M){ if(SN.watching)return; if(M.snK==='sculpt')return snSculpt(M); if(M.snK === 'gate') return snEnterAsk(); if(M.snK === 'well') return snWell(); }
 
 /* ---------- vào sân ---------- */
 // cửa sân: hai lựa chọn cho học sinh bấm — 🧪 sân chơi thử (lúc nào cũng vào được, không thưởng, không cần khoá máy) và 🏆 ván có thưởng (giờ ván 20:30 hoặc thầy/cô mở ván thật)
@@ -7251,7 +7348,7 @@ async function snEnterAsk(pick){ if(airborne()||SN.on) return;
   if(pick === 'that'){ if(!real) return snChoose({kh, bd, mw, W, rp, real}); if(bd === 'other') return snInfo(SN_LOCK_MSG); if(bd!=='ok')return snInfo(bd==='denied'?DEVICE_RULE:'Chưa xác nhận được thiết bị. Em thử lại nhé.'); SN.win = W; }
   else { SN.tst = true; SN.win = mw && mw.m === 'thu' ? mw : null; }
   SN.busy = true; SN.busyAt = performance.now();
-  try{ await snJoin(); if(SN.on && SN.tst && !(SN.win && SN.win.man)) toast('❄️ Sân chơi thử: vào tự do, vẫn chia hai đội, không tính thưởng', 3600); }
+  try{ await snJoin(); if(SN.on && !SN.watching && SN.tst && !(SN.win && SN.win.man)) toast('❄️ Sân chơi thử: vào tự do, vẫn chia hai đội, không tính thưởng', 3600); }
   catch(e){ console.error(e); toast('❄️ Chưa vào được sân: ' + String(e && e.message || e).slice(0, 80), 4200); }
   finally{ SN.busy = false; if(!SN.on){ SN.tst = false; SN.win = null; } } }
 const snDenyMsg = ()=> snTst() && SN.bd === 'other' ? '❄️ Máy này chưa vào được sân thử vì số báo danh đã dùng đủ 2 thiết bị — nhờ thầy/cô bấm "Mở khoá máy"' : '❄️ Máy chủ chưa mở sân ném tuyết — nhờ thầy/cô bật nhé';
@@ -7265,7 +7362,11 @@ function snChoose(o){ const {kh, bd, mw, W, rp, real} = o;
   else if(real){ thatS = W.man ? `Thầy/cô mở ván thật đến ${snClk(W.e)}: xếp hạng, cộng điểm thường xuyên.` : `Ván ${snClk(W.s)}–${snClk(W.e)} tối nay: xếp hạng, cộng điểm thường xuyên.`; thatB = fmB('data-p="that"', 'Vào ván thật'); }
   else if(rp === 'post' && !(mw && mw.m === 'thu')){ thatS = 'Ván tối nay đã xong. Ván sau: cổng mở 20:25 tối mai, hoặc khi thầy/cô mở.'; thatB = fmB('data-p="kq"', 'Xem kết quả'); }
   else { const w = Math.max(0, Math.round((snReg(snNow()).o - snNow())/1000)); thatS = w > 0 ? `Cổng mở lúc 20:25, còn ${snWaitTxt(w)} nữa (hoặc khi thầy/cô mở ván thật).` : 'Chưa tới giờ ván thật.'; thatB = fmB('data-p="that"', 'Chưa mở', false); }
-  fmOpen(fmHd('❄️ Sân ném tuyết', 'Em muốn vào sân nào?') + `<div class="fmList">${fmRow('🧪', 'Sân chơi thử', thuS, fmB('data-p="thu"', 'Vào chơi thử'))}${fmRow('🏆', 'Ván có thưởng', thatS, thatB)}</div>` + snRules());
+  if(isGameTest()){
+    if(real&&bd!=='other')thatB=fmB('data-p="that"','Quan sát ván thật');
+    fmOpen(fmHd('👻 Khán giả tàng hình','Không vào đội, không chiếm chỗ, không tính điểm.')+
+      `<div class="fmList">${fmRow('🧪','Sân chơi thử','Di chuyển tự do để xem hai đội.',fmB('data-p="thu"','Quan sát sân thử'))}${fmRow('🏆','Ván có thưởng',thatS,thatB)}</div>`);
+  }else fmOpen(fmHd('❄️ Sân ném tuyết', 'Em muốn vào sân nào?') + `<div class="fmList">${fmRow('🧪', 'Sân chơi thử', thuS, fmB('data-p="thu"', 'Vào chơi thử'))}${fmRow('🏆', 'Ván có thưởng', thatS, thatB)}</div>` + snRules());
   $('farmBox').querySelectorAll('[data-p]').forEach(b=> b.onclick = ()=>{ const p = b.dataset.p; fmClose(); if(p === 'kq') return snResultDlg(W.dk, String(kh), W, true); snEnterAsk(p); }); }
 // khối của em: ghi trong lớp; lớp chưa ghi khối thì đọc số đầu tên lớp (10A9 → 10); tài khoản thử lấy vùng đất đang đứng
 function snKhoi(A){ if(snIsTester(A.ma,A.sbd))return +grade; const k = +A.khoi || +((String(A.lop || '').match(/^\s*(\d{1,2})(?!\d)/) || [])[1]) || 0;
@@ -7285,10 +7386,11 @@ function snRules(){ return `<div class="fmList">${fmRow('⏰', 'Cổng mở 20:2
   ${fmRow('🏆', 'Nhất +2, nhì +1, ba +1 điểm thường xuyên', `Xếp theo số lần ném trúng (bạn và pháo đài) của cả sân. Đội thắng: mỗi bạn có ném trúng +${SN_XU} 🪙.`)}</div>`; }
 function snInfo(msg){ const ph = snPhase(), wait = ph === 'pre' ? snLeft('o') : 0;
   fmOpen(fmHd('❄️ Sân ném tuyết', msg || (wait ? `Cổng mở lúc 20:25, còn ${wait >= 3600 ? Math.floor(wait/3600) + ' giờ ' + Math.floor(wait % 3600/60) + ' phút' : mmss(wait)} nữa.` : '')) + snRules()); }
-async function snJoin(){ const A = save.acct, uid = snUid(), k = String(snKhoi(A)), dk = snTst() ? 'thu' : (SN.win || snWin()).dk, base = `game/tuyet/${k}/${dk}`;
-  let I, P, K; try{ [I, P, K] = await Promise.all([snFbT(base + '/i'), snFbT(base + '/p'), snFbT(base + '/k')]); }
-  catch(e){ toast(e.message === 'DENIED' ? snDenyMsg() : '❄️ Chưa kết nối được máy chủ — thử lại sau ít phút', 3200); return; }
-  I = I || {}; P = P || {}; K = K || {}; const now = snNow(), live = Object.keys(P).filter(u=> u !== uid && P[u] && now - (P[u].t || 0) < 20000);
+// Không dùng bản ghi thử từ các phiên cũ để tính quân số, máu, điểm hay thưởng.
+function snRoster(raw){
+  return Object.fromEntries(Object.entries(raw||{}).filter(([,v])=>v&&!snIsTester(v.ma,v.s)));
+}
+async function snRegister(A,uid,base,I,live){
   if(live.length >= SN_CAP){ toast(`❄️ Sân đang đủ ${SN_CAP} bạn — chờ một bạn ra rồi vào nhé`, 3200); return; }
   const old = I[uid]; let tm;
   if(old && (old.tm === 0 || old.tm === 1)) tm = old.tm;
@@ -7297,36 +7399,55 @@ async function snJoin(){ const A = save.acct, uid = snUid(), k = String(snKhoi(A
   if(L.hair != null) rec.h = L.hair; if(L.hairColor != null) rec.k = L.hairColor; if(L.noHat) rec.nh = 1;
   try{ await snFbT(`${base}/i/${uid}`, 10000, 'PUT', rec, '&print=silent'); }
   catch(e){ toast(e.message === 'DENIED' ? snDenyMsg() : '❄️ Chưa vào được sân — thử lại nhé', 3200); return; }
-  I[uid] = rec; const mk = K[uid] || {};
-  Object.assign(SN, {k, dk, base, tm, I, P:{}, K, h:mk.h || 0, f:mk.f || 0, st:+mk.s || 0});
-  if(!snTst()){ save.sn = save.sn || {}; save.sn.pend = save.sn.pend || {}; save.sn.pend[dk] = k; if(SN.win && SN.win.man){ save.sn.pe = save.sn.pe || {}; save.sn.pe[dk] = SN.win.e; } persist(); }
+  I[uid]=rec;
+  return tm;
+}
+async function snJoin(){ const A = save.acct, uid = snUid(), k = String(snKhoi(A)), dk = snTst() ? 'thu' : (SN.win || snWin()).dk, base = `game/tuyet/${k}/${dk}`;
+  let I, P, K; try{ [I, P, K] = await Promise.all([snFbT(base + '/i'), snFbT(base + '/p'), snFbT(base + '/k')]); }
+  catch(e){ toast(e.message === 'DENIED' ? snDenyMsg() : '❄️ Chưa kết nối được máy chủ — thử lại sau ít phút', 3200); return; }
+  if(A!==save.acct||uid!==snUid()||SN.on)return;
+  const watching=isGameTest();
+  I=snRoster(I); K=K||{};
+  let tm=null;
+  if(!watching){
+    const now=snNow(),live=Object.keys(P||{}).filter(u=>u!==uid&&I[u]&&P[u]&&now-(P[u].t||0)<20000);
+    tm=await snRegister(A,uid,base,I,live);
+    if(tm==null)return;
+    if(!snTst()){
+      save.sn=save.sn||{}; save.sn.pend=save.sn.pend||{}; save.sn.pend[dk]=k;
+      if(SN.win?.man){save.sn.pe=save.sn.pe||{};save.sn.pe[dk]=SN.win.e;}
+      persist();
+    }
+  }
+  const mk=watching?{}:K[uid]||{};
+  Object.assign(SN,{k,dk,base,watching,tm,I,P:{},K,h:mk.h||0,f:mk.f||0,st:+mk.s||0,kDirty:false,aim:null});
   SN.fell = [snFort(0, I, K).fell, snFort(1, I, K).fell];
   SN.sculptRound=dk==='thu'?(SN.win?.man?SN.win.o:0)+SN.fell[0]+SN.fell[1]:0;
   SN.sculptMine=(mk.mr||0)!==SN.sculptRound?[]:Array.isArray(mk.m)?mk.m.slice():
     Array.from({length:Number.isInteger(mk.m)?Math.max(0,Math.min(24,mk.m)):0},(_,i)=>i+1);
   SN.sculptAt=0;
   try{ snEnter(); }
-  catch(e){ console.error(e); clearInterval(SN.timer); SN.timer = null; SN.on = false; try{ snHud(false); buildWorld(SN.g != null ? SN.g : grade); snGateBack(); peerStart(); }catch(e2){ console.error(e2); }
+  catch(e){ console.error(e); clearInterval(SN.timer); SN.timer = null; SN.on = false; SN.watching=false; try{ snHud(false); buildWorld(SN.g != null ? SN.g : grade); snGateBack(); peerStart(); }catch(e2){ console.error(e2); }
     toast('❄️ Chưa dựng được sân: ' + String(e && e.message || e).slice(0, 80), 5000); } }
 function snGateBack(){ if(!SN.gate) return; const p = SN.gate.G.position, x = p.x*0.8, z = p.z*0.8; player.position.set(x, height(x, z), z); player.rotation.y = Math.atan2(-x, -z); }
 function snEnter(){ const g = grade; SN.g = g;
   SN.cis = zones.filter(z=> !z.lock && z.ci != null && META[g][z.ci] && META[g][z.ci].n).map(z=> z.ci);
   if(!SN.cis.length) SN.cis = META[g].map((c, ci)=> c.n && !chLock(g, ci) ? ci : null).filter(x=> x != null);
-  posKeep(); snCdSet(g);
-  if(isGameTest()&&snTst())SN.balls=SN_MAX;
+  posKeep(); if(!SN.watching)snCdSet(g);
   SN.on = true; SN.end = null; SN.seen = {}; SN.fz = {}; SN.vel = {}; SN.q = []; SN.frz = 0; SN.fx = []; SN.blT = SN.spT = SN.spEnd = SN.hideT = SN.hideEnd = 0; SN.tn = 0; SN.lastSend = SN.lastPull = SN.kt = 0; SN.it = Date.now();
-  sfx('lvl'); flashScreen('#e8f8ff', 0.7); fmClose(); target = null; inZone = null; peerStop(true); FM.it = []; FM.anim = [];
-  buildArena(); const sp = snSpawn(); player.position.set(sp.x, 0, sp.z); player.rotation.y = SN.tm ? 0 : Math.PI; yaw = SN.tm ? Math.PI : 0;
-  $('zone').textContent = `❄️ Sân ném tuyết · ${SN_TEAM[SN.tm].ic} đội ${SN_TEAM[SN.tm].n}`; snHud(true);
+  sfx('lvl'); flashScreen('#e8f8ff', 0.7); fmClose(); target = null; inZone = null; peerStop(!SN.watching); FM.it = []; FM.anim = [];
+  buildArena(); const sp = SN.watching?{x:8,z:0}:snSpawn(); player.position.set(sp.x, 0, sp.z); player.rotation.y = SN.tm ? 0 : Math.PI; yaw = SN.tm ? Math.PI : 0;
+  $('zone').textContent = SN.watching?'👻 Khán giả tàng hình':`❄️ Sân ném tuyết · ${SN_TEAM[SN.tm].ic} đội ${SN_TEAM[SN.tm].n}`; snHud(true);
   clearInterval(SN.timer); SN.timer = setInterval(snTick, 250); snTick();
+  if(SN.watching)return toast('👻 Tàng hình · Chỉ quan sát, không thuộc đội nào',3000);
   const ph = snPhase(); toast(`❄️ Em ở <b>${SN_TEAM[SN.tm].ic} đội ${SN_TEAM[SN.tm].n}</b>!<br><span style="font-size:.62em">${ph === 'lobby' ? `Còn ${mmss(snLeft('s'))} nữa bắt đầu ném — ra 🎅 ông già Noel giữa sân nhận cầu trước nhé` : 'Ra 🎅 ông già Noel giữa sân giải toán nhận cầu, rồi ném vào đội kia và pháo đài của họ'}</span>`, 4600); }
 const snSpawn = ()=> ({x:(Math.random() - 0.5)*12, z:(SN.tm ? -1 : 1)*(26 + Math.random()*1.5)});
 function snExit(){ if(!SN.on) return; snUnhide(); SN.on = false; SN.spEnd = 0; if(hero.boost) hero.boost(1); SN.tst = false; SN.win = null; clearInterval(SN.timer); SN.timer = null; snDropAll(); fmClose();
-  if(snUid() && SN.base) fb(`${SN.base}/p/${snUid()}`, 'DELETE').catch(()=>{}); if(SN.kDirty) snPutK();
-  snHud(false); sfx('lvl'); flashScreen('#ffc24a', 0.6); buildWorld(SN.g);
+  if(!SN.watching && snUid() && SN.base) fb(`${SN.base}/p/${snUid()}`, 'DELETE').catch(()=>{}); if(SN.kDirty) snPutK();
+  SN.watching=false; snHud(false); sfx('lvl'); flashScreen('#ffc24a', 0.6); buildWorld(SN.g);
   snGateBack();
   peerStart(); toast('🏡 Đã về nhà', 2000); snSettleAll(); }
-addEventListener('pagehide', ()=>{ try{ if(SN.on && fbAuth && fbAuth.id) fetch(`${FB.db}/${SN.base}/p/${fbAuth.uid}.json?auth=${encodeURIComponent(fbAuth.id)}`, {method:'DELETE', keepalive:true}); }catch(e){} });
+addEventListener('pagehide', ()=>{ try{ if(SN.on && !SN.watching && fbAuth && fbAuth.id) fetch(`${FB.db}/${SN.base}/p/${fbAuth.uid}.json?auth=${encodeURIComponent(fbAuth.id)}`, {method:'DELETE', keepalive:true}); }catch(e){} });
 
 /* ---------- dựng sân ---------- */
 // một vật cản trong sân: ghép các khối vào danh sách P (vẽ chung một lần)
@@ -7868,7 +7989,7 @@ function snDropAll(){ SN.pads=null; SN.G.forEach(G=> snDrop(G)); SN.G.clear(); S
 
 /* ---------- gửi, nhận ---------- */
 function snTick(){ if(!SN.on || !running) return; const ph = snPhase(), n = Object.keys(SN.P).length + 1, per = ph === 'play' ? (n > 16 ? 1500 : 1000) : ph === 'lobby' ? 3000 : 6000, t = Date.now();
-  if(t - SN.lastSend >= per) snSend(); if(t - SN.lastPull >= per) snPull();
+  if(!SN.watching && t - SN.lastSend >= per) snSend(); if(t - SN.lastPull >= per) snPull();
   if(t - SN.kt >= (ph === 'play' ? 2500 : 6000)) snPullK(); if(t - SN.it >= 10000) snPullI();
   if(SN.kDirty) snPutK();
   if(SN.win && SN.win.man){ if(t - (SN.mt || 0) >= 20000){ SN.mt = t; snPullMan(); }   // thầy/cô kéo dài hoặc đóng sân sớm
@@ -7879,7 +8000,7 @@ function snTick(){ if(!SN.on || !running) return; const ph = snPhase(), n = Obje
   if(!SN.end && snTst() && SN.fell){ const F = [snFort(0), snFort(1)], d = F.map((f, i)=> f.fell > SN.fell[i]);   // sân thử: pháo đài đổ thì hết ván, vào lại có pháo đài mới
     if(d[0] || d[1]){ SN.end = {at:t, why:'fort', win:d[0] && d[1] ? -1 : d[0] ? 1 : 0}; snEndShow(); } }
   if(!SN.end && (snFort(0).hp<=0 || snFort(1).hp<=0)){ const R = snResult(SN.I, SN.K); if(R.how === 'fort'){ SN.end = {at:t, why:'fort', win:R.win}; snEndShow(); } } }
-async function snSend(){ if(SN.sending || document.hidden || !snUid()) return; SN.sending = true; SN.lastSend = Date.now(); const P = player.position, now = snNow();
+async function snSend(){ if(SN.watching || SN.sending || document.hidden || !snUid()) return; SN.sending = true; SN.lastSend = Date.now(); const P = player.position, now = snNow();
   SN.q = SN.q.filter(q=> now - q.t < 3000); const rec = {x:Math.round(P.x*10)/10, z:Math.round(P.z*10)/10, r:Math.round(player.rotation.y*100)/100, t:{'.sv':'timestamp'}};
   const left=SN.hideEnd-performance.now();
   if(left>0)rec.hideUntil=Math.round(now+left);
@@ -7894,9 +8015,9 @@ async function snPull(){ if(SN.pulling || document.hidden) return; SN.pulling = 
     SN.P = L; if(Object.keys(L).some(u=> !SN.I[u])) SN.it = 0; }
   catch(e){} finally{ SN.pulling = false; } }
 async function snPullK(){ SN.kt = Date.now(); const base = SN.base; try{ const d = await fb(base + '/k') || {}; if(!SN.on || base !== SN.base) return; SN.K = d; snMine(); if(!SN.end)snRefreshPads(); }catch(e){} }
-async function snPullI(){ SN.it = Date.now(); const base = SN.base; try{ const d = await fb(base + '/i') || {}; if(!SN.on || base !== SN.base) return; SN.I = Object.assign(SN.I, d); if(!SN.end)snRefreshPads(); }catch(e){} }
-function snMine(){ const u = snUid(); if(u) SN.K[u] = snOwnScore(); }
-async function snPutK(){ if(SN.kBusy || !snUid()) return; SN.kBusy = true; SN.kDirty = false; snMine();
+async function snPullI(){ SN.it = Date.now(); const base = SN.base; try{ const d = await fb(base + '/i') || {}; if(!SN.on || base !== SN.base) return; SN.I = snRoster(d); if(!SN.end)snRefreshPads(); }catch(e){} }
+function snMine(){ if(SN.watching)return; const u = snUid(); if(u) SN.K[u] = snOwnScore(); }
+async function snPutK(){ if(SN.watching || SN.kBusy || !snUid()) return; SN.kBusy = true; SN.kDirty = false; snMine();
   try{ await fb(`${SN.base}/k/${snUid()}`, 'PUT', snOwnScore(), '&print=silent'); }catch(e){ SN.kDirty = true; } finally{ SN.kBusy = false; } }
 // cú ném của bạn khác: vẽ quả cầu bay; trúng mình thì đóng băng
 function snQ(u, v){ const Q = Array.isArray(v.q) ? v.q : v.q ? Object.values(v.q) : [], s0 = SN.seen[u]; let mx = s0 || 0;
@@ -7907,11 +8028,11 @@ function snBallFrom(u, q){ const G = SN.G.get(u), o = SN.P[u] || SN.P[u], from =
   snBall(from, new THREE.Vector3(q.x, Number.isFinite(q.y) ? q.y : (q.k === 2 ? 1.6 : 1.1), q.z), ()=>{
     if(q.k === 1 && q.v){ if(q.v === snUid()) snHitMe(u); else SN.fz[q.v] = performance.now() + SN_FRZ; }
     if(q.k === 2){ const F = SN.forts[1 - ((SN.I[u] && SN.I[u].tm) || 0)]; if(F) F.shake = 0.4; } }); }
-function snHitMe(u){ snUnhide(); SN.frz = performance.now() + SN_FRZ; keys = {}; joyV = {x:0, y:0}; hero.hurt(); sfx('hurt'); hurtFx(); const I = SN.I[u];
+function snHitMe(u){ if(SN.watching)return; snUnhide(); SN.frz = performance.now() + SN_FRZ; keys = {}; joyV = {x:0, y:0}; hero.hurt(); sfx('hurt'); hurtFx(); const I = SN.I[u];
   toast(`🧊 ${I ? `<b>${I.n}</b> (${SN_TEAM[I.tm].ic} ${I.l})` : 'Một bạn'} ném trúng em — đóng băng 3 giây!`, 2200); }
 
 /* ---------- ném ---------- */
-function snThrow(aim){ if(!SN.on || inQuiz || cine || !$('farm').classList.contains('hidden')) return; const ph = snPhase();
+function snThrow(aim){ if(snBusy()) return; const ph = snPhase();
   if(SN.end || ph === 'post'){ toast('Ván hôm nay đã kết thúc', 1800); return; }
   if(ph !== 'play'){ toast(`⏳ Còn ${mmss(snLeft('s'))} nữa mới được ném — lấy cầu tuyết trước nhé`, 2200); return; }
   if(snFrozenMe()){ sfx('bad'); return; }
@@ -7924,9 +8045,9 @@ function snThrow(aim){ if(!SN.on || inQuiz || cine || !$('farm').classList.conta
   const blk=strikes?null:hit;
   if(strikes){kind=3;vic='';to=new THREE.Vector3(hit.x,snPadHeight(pad.n)*.66,hit.z);}
   if(blk){ to = new THREE.Vector3(blk.x, 1.0, blk.z); kind = 0; vic = ''; }
-  if(!isGameTest()||!snTst())SN.balls--; const rel = snToss(hero, aim ? 3 : (SN.tn = SN.tn === 1 ? 2 : 1));
+  SN.balls--; const rel = snToss(hero, aim ? 3 : (SN.tn = SN.tn === 1 ? 2 : 1));
   Object.assign(SN.pack,{start:tn,ms:rel*1000,until:tn+rel*1000,initial:SN.pack.group.visible?Math.min(1,SN.pack.ball.scale.y):0}); snHud();   // tự nhắm: ném vai, ném ngang xen kẽ; ngắm: bật nhảy ném mạnh
-  setTimeout(()=>{ if(!SN.on) return; sfx(aim ? 'snowPower' : 'snowThrow'); const from = player.position.clone(); from.y = 1.6;
+  setTimeout(()=>{ if(!SN.on||SN.watching) return; sfx(aim ? 'snowPower' : 'snowThrow'); const from = player.position.clone(); from.y = 1.6;
   snBall(from, to, ()=>{ let k = 0, v = '';
     if(blk) floatText(new THREE.Vector3(to.x, 0.4, to.z), '🧱', '#d8f2ff', false);
     if(kind === 1){ const G = SN.G.get(vic); if(G && !snFrozen(vic) && !snSafe(G.root.position.x, G.root.position.z) && !snSafe(to.x, to.z) && Math.hypot(G.root.position.x - to.x, G.root.position.z - to.z) < 1.5){ k = 1; v = vic; SN.h++; SN.fz[vic] = performance.now() + SN_FRZ;
@@ -8017,7 +8138,7 @@ function snTarget(aim){ const P = player.position, EF = SN_FORT[1 - SN.tm], lead
 // ngắm: giữ nút ❄️ rồi kéo (điện thoại), hoặc giữ F / dấu cách và đưa chuột (máy tính)
 const snRay = new THREE.Raycaster(), snNdc = new THREE.Vector2(), snGround = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 addEventListener('pointermove', e=>{ SN.mouse = {x:e.clientX, y:e.clientY, t:performance.now(), c:e.pointerType === 'mouse' && e.target === renderer.domElement}; });
-function snAimStart(src, e){ if(!SN.on || inQuiz || cine) return; SN.aimVic = null; SN.aim = {src, t0:performance.now(), on:src === 'key', x0:e ? e.clientX : 0, y0:e ? e.clientY : 0, dx:0, dy:0, pt:null}; }
+function snAimStart(src, e){ if(snBusy()) return; SN.aimVic = null; SN.aim = {src, t0:performance.now(), on:src === 'key', x0:e ? e.clientX : 0, y0:e ? e.clientY : 0, dx:0, dy:0, pt:null}; }
 function snAimMove(e){ const A = SN.aim; if(!A || A.src !== 'btn') return; A.dx = e.clientX - A.x0; A.dy = e.clientY - A.y0; if(!A.on && Math.hypot(A.dx, A.dy) > 12) A.on = true; }
 function snAimEnd(src, cancel){ const A = SN.aim; if(!A || A.src !== src) return; SN.aim = null; if(SN.aimG) SN.aimG.A.visible = false; if(cancel) return;
   const held = performance.now() - A.t0;
@@ -8070,7 +8191,7 @@ function snBall(a, b, done){ const m = new THREE.Mesh(SN.ballGeo, SN.ballMat), d
 function snPuff(x, z, y = 0.5){ const m = new THREE.Mesh(SN.ballGeo, new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.8, depthWrite:false})); m.position.set(x, y, z); world.add(m); SN.fx.push({m, puff:true, own:true, t:0, T:0.45}); }
 
 /* ---------- kỹ năng: tốc biến, chạy nhanh ---------- */
-const snBusy = ()=> !SN.on || inQuiz || cine || !$('farm').classList.contains('hidden');
+const snBusy = ()=> SN.watching || !SN.on || inQuiz || cine || !$('farm').classList.contains('hidden');
 // hướng đang bấm đi (phím, cần điều khiển); không bấm thì hướng mặt
 function snDir(){ let mx = 0, mz = 0; if(keys['w'] || keys['arrowup']) mz += 1; if(keys['s'] || keys['arrowdown']) mz -= 1; if(keys['a'] || keys['arrowleft']) mx += 1; if(keys['d'] || keys['arrowright']) mx -= 1;
   mx -= joyV.x || 0; mz -= joyV.y || 0; const L = Math.hypot(mx, mz);
@@ -8225,7 +8346,7 @@ function snUpdate(dt, t){
     p.shake=Math.max(0,p.shake-dt);
     p.figure.rotation.z=.4*p.shake*Math.sin(46*p.shake);
   }
-  snSantaAnim(dt, t); if(SN.flags) snFlags(t); snAimUpd(); snLockUpd(dt); snSkUi();
+  snSantaAnim(dt, t); if(SN.flags) snFlags(t); if(!SN.watching){ snAimUpd(); snLockUpd(dt); snSkUi(); }
   const run = snSpd() > 1; if(hero.boost) hero.boost(run ? 1.35 : 1); if(run && moveAmt > 0.3){ SN.dustT = (SN.dustT || 0) - dt; if(SN.dustT <= 0){ SN.dustT = 0.09; snPuff(P.x - Math.sin(player.rotation.y)*0.5, P.z - Math.cos(player.rotation.y)*0.5); } }
   if(SN.ice) SN.ice.visible = snFrozenMe();
   // các bạn: gần nhất vẽ nhân vật, còn lại vẽ hình nhỏ màu đội
@@ -8299,6 +8420,8 @@ function snHud(on){ let el = $('snHud');
     // bảng gọn một dòng sát mép trên, nền mờ, chỉ các nút bấm được (bấm xuyên qua phần chữ); ▾ mở thêm chi tiết, máy nhớ lựa chọn
     el.style.cssText = 'position:fixed;top:calc(6px + env(safe-area-inset-top));left:0;right:0;margin:0 auto;width:fit-content;z-index:30;background:rgba(14,22,44,.5);color:#fff;border-radius:12px;padding:3px 8px;font:600 12px/1.4 system-ui,sans-serif;text-align:center;max-width:94vw;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.5)';
     document.body.appendChild(el);
+  }
+  if(!SN.watching&&!$('snPad')){
     const b = document.createElement('button'); b.id = 'snThrowB'; b.textContent = '❄️'; b.title = 'Bấm: ném vào bạn đang khoá (vòng vàng, dấu +). Chạm vào một bạn để khoá bạn đó (phím F / dấu cách)'; b.style.cssText = 'position:absolute;left:0;top:0;width:76px;height:76px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 35% 30%,#ffffff,#b8e6ff 60%,#5fb0e8);font-size:32px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer';
     b.style.touchAction = 'none'; b.addEventListener('contextmenu', e=> e.preventDefault());
     b.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); try{ b.setPointerCapture(e.pointerId); }catch(er){} snAimStart('btn', e); });
@@ -8323,6 +8446,12 @@ function snHud(on){ let el = $('snHud');
   const R=result.rank, my = R.findIndex(x=> x.u === snUid());
   const top = R.slice(0, 3).map((x, i)=> `<span style="color:${SN_TEAM[x.tm].css}">${['🥇', '🥈', '🥉'][i]} ${escHtml(x.n)} ${x.sc}</span>`).join(' · ');
   const bt = 'pointer-events:auto;font:inherit;padding:0 6px;margin-left:2px;border-radius:7px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;cursor:pointer';
+  if(SN.watching){
+    const html=`<div>👻 Tàng hình · ${clock} <button id="snOut" style="${bt}">Rời sân</button></div>
+      <div style="display:flex;gap:16px;justify-content:center">${F.map((fort,i)=>`<span style="color:${SN_TEAM[i].css}">${SN_TEAM[i].ic} ${pts[i]} điểm · 🏰 ${Math.ceil(fort.hp/fort.max*100)}%<br>${snSculptText(result.sculpt[i])}</span>`).join('')}</div>`;
+    if(el.lastMarkup!==html){el.innerHTML=el.lastMarkup=html;$('snOut').onclick=snExit;}
+    return;
+  }
   const html = `<div style="display:flex;gap:2px 8px;justify-content:center;align-items:center;flex-wrap:wrap;white-space:nowrap"><span style="color:${SN_TEAM[0].css}">🔴 ${pts[0]} · 🏰${Math.ceil(F[0].hp/F[0].max*100)}%</span><b>${clock}</b><span style="color:${SN_TEAM[1].css}">🔵 ${pts[1]} · 🏰${Math.ceil(F[1].hp/F[1].max*100)}%</span><span title="Cầu tuyết của em">${me.ic} ❄️${SN.balls}/${SN_MAX}</span>${snFrozenMe() ? '<span style="color:#9fe6ff">🧊</span>' : ''}<button id="snMore" title="${mo ? 'Thu gọn' : 'Xem thêm: trúng, hạng, bạn dẫn đầu'}" style="${bt}">${mo ? '▴' : '▾'}</button><button id="snOut" title="Rời sân" style="${bt}">🚪</button></div>
     <div style="display:flex;gap:10px;justify-content:center;font-size:12px;align-items:center"><span style="color:${SN_TEAM[0].css}">${snSculptText(result.sculpt[0])}</span><span>Nặn tuyết · +${SN_SCULPT.bonus} điểm</span><span style="color:${SN_TEAM[1].css}">${snSculptText(result.sculpt[1])}</span></div>
     ${mo ? `<div style="font-weight:500;font-size:11.5px">🌨️ C · Đứng yên để ẩn 8 giây, hồi 20 giây. Đến gần 3 m hoặc ngắm ném vào ụ tuyết đang thở.<br>trúng <b>${SN.h + SN.f}</b>${my >= 0 ? ` · hạng <b>${my + 1}</b>` : ''} · ${Object.keys(SN.P).length + 1} bạn trong sân${top ? ' · ' + top : ''}</div>` : ''}`;
@@ -8334,8 +8463,8 @@ function snHud(on){ let el = $('snHud');
   const b = $('snThrowB'); if(b) b.style.opacity = SN.balls > 0 && ph === 'play' && !SN.end && !snFrozenMe() ? 1 : 0.45; }
 function snEndShow(){ const R = snResult(SN.I, SN.K), w = SN.end && SN.end.win != null ? SN.end.win : R.win, fort = (SN.end && SN.end.why === 'fort') || R.how === 'fort'; sfx('lvl');
   const head = w < 0 ? '🤝 Hai đội hoà!' : `${SN_TEAM[w].ic} Đội ${SN_TEAM[w].n} thắng${fort ? ' — phá đổ pháo đài đội kia' : ''}!`;
-  if(w === SN.tm) hero.victory && hero.victory();
-  fmOpen(fmHd('❄️ Hết ván', head) + snBoard(R) + `<p style="font-size:13px;opacity:.85;margin:8px 0 0">${snTst() ? 'Sân thử không có thưởng. Vào lại là có pháo đài mới.' : `Phần thưởng được cộng sau ${SN.win && SN.win.man ? 'khi hết giờ' : '21:00'}, khi bảng điểm cả sân đã chốt.`}</p><div style="margin-top:10px"><button class="ibtn" id="snBack">🏡 Về nhà</button></div>`);
+  if(!SN.watching && w === SN.tm) hero.victory && hero.victory();
+  fmOpen(fmHd('❄️ Hết ván', head) + snBoard(R) + `<p style="font-size:13px;opacity:.85;margin:8px 0 0">${SN.watching?'Bạn đã quan sát ván này.':snTst() ? 'Sân thử không có thưởng. Vào lại là có pháo đài mới.' : `Phần thưởng được cộng sau ${SN.win && SN.win.man ? 'khi hết giờ' : '21:00'}, khi bảng điểm cả sân đã chốt.`}</p><div style="margin-top:10px"><button class="ibtn" id="snBack">🏡 Về nhà</button></div>`);
   const b = $('snBack'); if(b) b.onclick = snExit; }
 function snBoard(R){ const me = snUid();
   return `<p style="text-align:center;font-weight:700">🔴 ${R.pts[0]} điểm · ${snSculptText(R.sculpt[0])} &nbsp; | &nbsp; 🔵 ${R.pts[1]} điểm · ${snSculptText(R.sculpt[1])}</p><div class="fmList">${R.rank.slice(0, 10).map((x, i)=> fmRow(x.t ? '🧪' : i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}.`, `<span style="color:${SN_TEAM[x.tm].css}">${SN_TEAM[x.tm].ic}</span> ${escHtml(x.n)} · ${escHtml(x.l)}${x.t ? ' (thử)' : ''}${x.u === me ? ' (em)' : ''}`, `${x.sc} lần trúng: ${x.h} bạn, ${x.f} pháo đài${i < 3 && !x.t ? ` · +${SN_PRIZE[i]} điểm thường xuyên` : ''}`)).join('') || '<p style="opacity:.75">Chưa có ai ném trúng.</p>'}</div>`; }
@@ -8343,7 +8472,7 @@ function snBoard(R){ const me = snUid();
 /* ---------- chốt thưởng sau 21:00 ---------- */
 async function snSettle(dk, k){ const S = save.sn = save.sn || {}; S.aw = S.aw || {}; if(S.aw[dk] || !snUid()) return null;
   const base = `game/tuyet/${k}/${dk}`; let I, K; try{ [I, K] = await Promise.all([fb(base + '/i'), fb(base + '/k')]); }catch(e){ return null; }
-  I = I || {}; K = K || {}; const R = snResult(I, K), u = snUid(), me = I[u]; if(!me){ delete (S.pend || {})[dk]; if(S.pe) delete S.pe[dk]; persist(); return null; }
+  I = snRoster(I); K = K || {}; const R = snResult(I, K), u = snUid(), me = I[u]; if(!me){ delete (S.pend || {})[dk]; if(S.pe) delete S.pe[dk]; persist(); return null; }
   const i = R.rank.findIndex(x=> x.u === u), b = i >= 0 && i < 3 && !R.rank[i].t ? SN_PRIZE[i] : 0, xu = R.win === me.tm && snSc(K[u]) > 0 ? SN_XU : 0;
   const A = S.aw[dk] = {r:i + 1, b, x:xu, w:R.win, tm:me.tm}; delete (S.pend || {})[dk]; if(S.pe) delete S.pe[dk];
   if(xu) fmGet().x += xu;
@@ -8355,14 +8484,15 @@ function snBonus(){ const S = save.sn; if(!S || !S.du || !save.acct || !txOn() |
   for(const ci of L){ if(!S.du) break; const X = txRec(grade, ci), cur = txSc(X, fmTaskN(X)); if(cur >= 10) continue; const add = Math.min(S.du, 10 - cur);
     X.sn = (X.sn || 0) + add; S.du -= add; used += add; const sc = txSc(X, fmTaskN(X)), t = today(); X.n = Math.max(X.n || 0, 1); X.h.push(sc + '@' + t); X.h = X.h.slice(-8); if(sc > X.b){ X.b = sc; X.d = t; } }
   if(used){ persist(); syncNow(); } return used; }
-async function snSettleAll(){ const S = save.sn; if(!S || !S.pend || SN.on) return; const tdy = snDay();
+async function snSettleAll(){ if(isGameTest())return; const S = save.sn; if(!S || !S.pend || SN.on) return; const tdy = snDay();
   for(const [dk, k] of Object.entries(S.pend)){ const day = dk.slice(0, 10), mw = snManual(); let pe = S.pe && S.pe[dk]; if(pe && mw && mw.dk === dk) pe = Math.min(pe, mw.e); if(day > tdy || (pe ? snNow() < pe + 60000 : day === tdy && snMin() < SN_END + 1)) continue;   /* chờ 1 phút sau 21:00 cho bảng điểm chốt */ const r = await snSettle(dk, k); if(r && (r.A.b || r.A.x)) snPrize(dk, r); }
   if(S.du) snBonus(); }
 function snPrize(dk, {A, R}){ const d = dk.slice(8, 10) + '/' + dk.slice(5, 7), m = dk.match(/-m(\d\d)(\d\d)$/);
   toast(`❄️ Sân ném tuyết ${m ? `ván ${m[1]}:${m[2]} ngày` : 'tối'} ${d}: ${A.b ? `em hạng <b>${A.r}</b> cả sân, <b>+${A.b}</b> điểm thường xuyên` : ''}${A.b && A.x ? ' · ' : ''}${A.x ? `đội em thắng, <b>+${A.x}</b> 🪙` : ''}`, 5200, true); sfx('lvl'); }
 async function snResultDlg(dk, k, W, thu){ const man = W && W.man, again = man ? '' : 'Sân mở lại 20:25 tối mai.'; let I, K; try{ [I, K] = await Promise.all([fb(`game/tuyet/${k}/${dk}/i`), fb(`game/tuyet/${k}/${dk}/k`)]); }catch(e){ return snInfo(); }
   const go = ()=>{ const b = $('snThu'); if(b) b.onclick = ()=>{ fmClose(); snEnterAsk('thu'); }; }, tb = thu ? '<div style="margin-top:10px"><button class="ibtn" id="snThu">❄️ Vào sân chơi thử</button></div>' : '';
-  if(!I){ snInfo((man ? 'Ván thầy/cô mở chưa có bạn nào vào chơi.' : 'Tối nay chưa có ván nào. Sân mở lại từ 20:25 tối mai.') + tb); go(); return; }
+  I=snRoster(I);
+  if(!Object.keys(I).length){ snInfo((man ? 'Ván thầy/cô mở chưa có bạn nào vào chơi.' : 'Tối nay chưa có ván nào. Sân mở lại từ 20:25 tối mai.') + tb); go(); return; }
   const R = snResult(I, K || {}), w = R.win; fmOpen(fmHd(man ? '❄️ Kết quả ván thầy/cô mở' : '❄️ Kết quả tối nay', w < 0 ? '🤝 Hai đội hoà.' : `${SN_TEAM[w].ic} Đội ${SN_TEAM[w].n} thắng ${R.pts[0]}–${R.pts[1]} điểm${R.how === 'fort' ? ', phá đổ pháo đài đội kia' : ''}.`) + snBoard(R) + (again ? `<p style="font-size:13px;opacity:.85">${again}</p>` : '') + tb); go(); snSettleAll(); }
 setInterval(()=>{ if(running && !SN.on && save.sn && save.sn.pend && Object.keys(save.sn.pend).length) snSettleAll(); }, 60000);
 
