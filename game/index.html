@@ -1268,8 +1268,9 @@ function height(x,z){
   const ground=bedHeight(x,z);
   if(!W._campusC||!W._school)return ground;
   const {s,c}=W._school, v=(x*c+z*s+CAMPUS_R)/SCHOOL_SCALE;
-  if(v<SCHOOL_BACK||v>SCHOOL_LANDINGS[0]+SCHOOL_RUN||Math.abs(x*s-z*c)>SCHOOL_HALF*SCHOOL_SCALE)return ground;
-  return ground+schoolLevel(v)*SCHOOL_SCALE;
+  if(v<SCHOOL_BACK||v>SCHOOL_FRONT)return ground;
+  const u=(x*s-z*c)/SCHOOL_SCALE;
+  return Math.abs(u)>SCHOOL_HALF ? ground : ground+schoolLevel(v,u)*SCHOOL_SCALE;
 }
 // Chia đôi các cạnh gần suối. Hai tam giác kề nhau dùng chung đỉnh giữa.
 // Giữ nguyên lưới gốc để tra cao độ hoa dại ở xa bờ.
@@ -1457,25 +1458,33 @@ const CAMPUS_R=28.9, GATE_R=SCHOOL_FRONT*SCHOOL_SCALE-CAMPUS_R, CAMP_OFFSET=3.6;
 // Tọa độ cục bộ từ sân trước lên hiệu bộ rồi tới dãy lớp học.
 const SCHOOL_RISE=3.2, SCHOOL_RUN=5.28, SCHOOL_STEPS=16;
 const SCHOOL_LANDINGS=[1.56,-13.75];
-function schoolLevel(z){
-  // Nội suy qua các bậc để camera và nhân vật lên xuống êm.
+// Từ cổng nhìn vào: thang giữa ở cả hai nền, bên trái dưới là dốc, trên là thang.
+const SCHOOL_MAIN=8, SCHOOL_LEFT=-38.5, SCHOOL_SIDE=3, SCHOOL_DRIVE=17.94;
+const SCHOOL_WALLS=[[-SCHOOL_HALF,SCHOOL_LEFT-SCHOOL_SIDE],[SCHOOL_LEFT+SCHOOL_SIDE,-SCHOOL_MAIN],[SCHOOL_MAIN,SCHOOL_HALF]];
+function schoolLevel(z,x=0){
+  const side=Math.abs(x-SCHOOL_LEFT)<=SCHOOL_SIDE;
   let y=0;
-  for(const edge of SCHOOL_LANDINGS)y+=SCHOOL_RISE*Math.max(0,Math.min(1,1+(edge-z)/SCHOOL_RUN));
+  for(const edge of SCHOOL_LANDINGS){
+    const run=side && edge===SCHOOL_LANDINGS[0]?SCHOOL_DRIVE:SCHOOL_RUN;
+    // Ngoài hai lối, mặt sân cao trải phẳng đến mép tường chắn.
+    if(z<=edge)y+=SCHOOL_RISE;
+    else if(z<edge+run)y+=SCHOOL_RISE*(side||Math.abs(x)<=SCHOOL_MAIN?1-(z-edge)/run:1);
+  }
   return y;
 }
 const SCHOOL_BLOCKS=[
   [72,5.2,3,-3,SCHOOL_BACK+4.35,0,'A3 – A9'],
   [8,4.4,3,-39,SCHOOL_BACK+13.2,Math.PI/2,'A1 – A2'],
-  [29,7,3,-25,-4.65,0,'NHÀ HỌC BỘ MÔN'],
+  [24,7,3,-22.5,-4.65,0,'NHÀ HỌC BỘ MÔN'],
   [24,5,2,26,-5.2,0,'NHÀ HIỆU BỘ']
 ];
-const SCHOOL_PARKING=[[-25,24.3,30,3.5,0],[24,24.3,28,3.5,0],[-23,8.4,24,3,0],[-41,16,11,3,Math.PI/2]];
-const SCHOOL_BEDS=[[2,-4.2,6,2],[-7.5,14.5,1.6,10],[7.5,14.5,1.6,10],
-  [-32,13,5,3],[-32,18.5,5,3],[-16,13,5,3],[-16,18.5,5,3]];
+const SCHOOL_PARKING=[[-25,25,30,3,0],[24,24.3,28,3.5,0],[-23,8.4,24,3,0],[-43,14,10,2.4,Math.PI/2]];
+const SCHOOL_BEDS=[[2,-4.2,6,2],[-7.5,14,1.6,9],[7.5,14.5,1.6,10],
+  [-32,13,5,3],[-32,17.3,5,3],[-16,13,5,3],[-16,17.3,5,3]];
 // Nền 3: chừa trục giữa từ bậc thang tới hành lang, xen chuông vàng giữa tán xanh.
 const SCHOOL_TREES=[
   ...[-18,-26.5,-35].flatMap((z,row)=>[-30,-20,-10,10,20,30].map(x=>[x,z,Math.abs(x)===(row===1?10:20)])),
-  [-36,16,true],[23,8.25,true],[32,20,false]
+  [-28,11.9,true],[23,8.25,true],[32,20,false]
 ];
 function inCampusBounds(x,z,pad){
   if(!W._campusC)return false;
@@ -1499,6 +1508,14 @@ function schoolLayout(a){
   }
   const H=SCHOOL_HALF,B=SCHOOL_BACK,F=SCHOOL_FRONT;
   block(0,B,H*2,.45);
+  for(const edge of SCHOOL_LANDINGS){
+    for(const [a,b] of SCHOOL_WALLS)block((a+b)/2,edge+SCHOOL_RUN,b-a,.34);
+    const run=edge===SCHOOL_LANDINGS[0]?SCHOOL_DRIVE:SCHOOL_RUN;
+    for(const k of [-1,1]){
+      block(k*SCHOOL_MAIN,edge+SCHOOL_RUN/2,.28,SCHOOL_RUN);
+      block(SCHOOL_LEFT+k*SCHOOL_SIDE,edge+run/2,.28,run);
+    }
+  }
   for(const k of [-1,1]){
     block(k*H,(B+F)/2,.45,F-B);
     block(k*(H+2.61)/2,F,H-2.61,1.02);
@@ -1655,17 +1672,47 @@ function buildCampus(gA){
     for(let x=-44;x<=44;x+=2)box(0xc88a64,x,y+.045,mid,.035,.012,depth);
     for(let z=2*Math.ceil(back/2);z<front;z+=2)box(0xc88a64,0,y+.045,z,90,.012,.036);
   }
-  // Bậc đá mài chạy ngang sân, xen dải đỏ và kem như cầu thang trường Võ Nhai.
-  const tread=SCHOOL_RUN/SCHOOL_STEPS;
-  for(const edge of SCHOOL_LANDINGS)for(let i=0;i<SCHOOL_STEPS;i++){
-    const z=edge+tread*(i+.5),y=schoolLevel(z);
-    box(0x997965,0,(y-.24)/2,z,2*SCHOOL_HALF,y+.32,tread);
-    box(i%2?0xd1bfa7:0xd8c6ad,0,y+.026,z,2*SCHOOL_HALF,.085,tread+.025);
-    for(const x of [-36,-18,0,18,36]){
-      box(i%2?0xbe786b:0xc98272,x,y+.035,z,10,.092,tread+.033);
-      box(0x97594e,x,y-.062,z+tread/2,10,.13,.016);
+  // Tường chắn có gờ đá kem và trụ gạch, chỉ chừa hai lối lên.
+  for(const edge of SCHOOL_LANDINGS){
+    const top=schoolLevel(edge),front=edge+SCHOOL_RUN;
+    for(const [a,b] of SCHOOL_WALLS){
+      const x=(a+b)/2,w=b-a;
+      box(0xda9e73,x,(top-.24)/2,edge+SCHOOL_RUN/2,w,top+.32,SCHOOL_RUN);
+      box(0xc68362,x,top-SCHOOL_RISE/2,front,w,SCHOOL_RISE,.24);
+      box(milk,x,top+.14,front,w,.24,.4);
+      const n=Math.ceil(w/5);
+      for(let i=0;i<=n;i++)box(0xeeb88d,a+w*i/n,top-SCHOOL_RISE/2,front,.32,SCHOOL_RISE,.34);
+    }
+    const tread=SCHOOL_RUN/SCHOOL_STEPS;
+    function stairs(x,half){
+      for(let i=0;i<SCHOOL_STEPS;i++){
+        const z=edge+tread*(i+.5),y=schoolLevel(z,x);
+        box(0x997965,x,(y-.24)/2,z,2*half,y+.32,tread);
+        box(i%2?0xd1bfa7:0xd8c6ad,x,y+.026,z,2*half,.085,tread+.025);
+        box(i%2?0xbe786b:0xc98272,x,y+.035,z,1.36*half,.092,tread+.033);
+        box(0x97594e,x,y-.062,z+tread/2,1.36*half,.13,.016);
+      }
+    }
+    stairs(0,SCHOOL_MAIN);
+    if(edge===upper)stairs(SCHOOL_LEFT,SCHOOL_SIDE);
+    // Mặt dốc liền mạch và gờ hai bên dùng cùng độ nghiêng với cao độ di chuyển.
+    for(const [x,half] of [[0,SCHOOL_MAIN],[SCHOOL_LEFT,SCHOOL_SIDE]]){
+      const drive=edge===lower && x===SCHOOL_LEFT,run=drive?SCHOOL_DRIVE:SCHOOL_RUN;
+      const slope=M4(x,top-SCHOOL_RISE/2,edge+run/2);
+      slope.multiply(new THREE.Matrix4().makeShear(0,0,0,0,0,-SCHOOL_RISE/run));
+      local(slope,()=>{
+        if(drive)box(0x8a9299,0,-1.94,0,half*2,4,run);
+        for(const k of [-1,1]){
+          box(milk,k*half,.17,0,.28,.28,run);
+          if(drive)box(0xffe5a0,k*(half-.4),.07,0,.105,.015,run);
+        }
+      });
     }
   }
+  // Lối xe từ cổng rẽ trái qua phía trước nhà xe đến chân dốc.
+  const foot=lower+SCHOOL_DRIVE, left=SCHOOL_LEFT-SCHOOL_SIDE;
+  box(0xaaa69c,(left-6)/2,.06,foot+1.95,-6-left,.03,3.9);
+  box(0xffe5a0,(left-6)/2,.083,foot+3.65,-6-left,.012,.09);
   const start=lower+SCHOOL_RUN,len=SCHOOL_FRONT-start;
   box(0xe8cfa7,0,.056,start+len/2,12,.026,len);
   for(const k of [-1,1])box(brick,k*5.7,.078,start+len/2,.21,.024,len);
@@ -1737,7 +1784,7 @@ function buildCampus(gA){
       shrub(u,.66+schoolLevel(z),v,1.06,i+j+Math.round(Math.abs(x)));
     }
   });
-  const fenceLevel=schoolLevel;
+  const fenceLevel=z=>schoolLevel(z,SCHOOL_HALF);
   // Trồng trong phần chân tường, chừa trống khoảng giữa hai trụ cổng.
   for(const side of [-1,1]){
     for(let i=0;i<24;i++)shrub(side*(11.4+1.4*i),.82,SCHOOL_FRONT+.16,1.05,i);
@@ -1816,11 +1863,6 @@ function buildCampus(gA){
   // Trụ xây, chân tường và song sắt bốn phía, nối vào hai cánh cổng.
   function fence(x,z,l,ry){
     const base=M4(x,fenceLevel(z),z,1,1,1,0,ry,0);
-    if(ry){
-      // Theo dốc bậc, giữ các thanh đứng thẳng.
-      const slope=(schoolLevel(z-l/2)-schoolLevel(z+l/2))/l;
-      base.multiply(new THREE.Matrix4().makeShear(slope,0,0,0,0,0));
-    }
     local(base,()=>{
       const n=Math.ceil(l/4.3);
       box(0xe8be82,0,.385,0,l,.796,.39);box(milk,0,.791,0,l,.145,.472);
@@ -1834,7 +1876,7 @@ function buildCampus(gA){
   }
   fence(0,SCHOOL_BACK,2*SCHOOL_HALF,0);
   for(const k of [-1,1]){
-    for(const [a,b] of [...decks,[lower,lower+SCHOOL_RUN],[upper,upper+SCHOOL_RUN]])
+    for(const [a,b] of [[SCHOOL_BACK,upper+SCHOOL_RUN],[upper+SCHOOL_RUN,lower+SCHOOL_RUN],[lower+SCHOOL_RUN,SCHOOL_FRONT]])
       fence(k*SCHOOL_HALF,(a+b)/2,b-a,Math.PI/2);
     fence(k*(SCHOOL_HALF+10.5)/2,SCHOOL_FRONT,SCHOOL_HALF-10.5,0);
   }
