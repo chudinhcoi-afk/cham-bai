@@ -472,6 +472,7 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
+const {floweringTree}=await import('./campus-bloom.js').catch(()=>({}));
 import {createHero as create3DHero} from './hero.js';
 import {drawnHero, DRAWN_STYLES} from './drawn.js';
 import {loadRig, createGirl3D} from './hero3d.js';
@@ -558,6 +559,31 @@ async function fb(path, method = 'GET', body, q = ''){
 const norm = s=> String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
 const nameOk = (inp, real)=>{ const a = norm(inp), b = norm(real); return !!a && (a === b || (a.split(' ').length >= 2 && b.endsWith(' ' + a))); };
 const qsLop = (new URLSearchParams(location.search).get('lop') || '').trim().toUpperCase();
+const DEVICE_FULL='Số báo danh đã dùng đủ 2 thiết bị. Muốn đổi máy, em nhờ thầy/cô mở khoá máy trong bảng điểm.';
+const DEVICE_RULE='Máy chủ chưa cho phép thêm thiết bị. Em báo thầy/cô cập nhật quy tắc Firebase.';
+async function deviceClaim(ma,sbd,join){
+  await fbToken();
+  const uid=fbAuth.uid,path=`game/claim/${ma}/${sbd}`;
+  const read=()=>snFbT(path,8000);
+  let value=await read();
+  // Một UID cũ vẫn giữ nguyên. Máy thứ hai chuyển sang cặp cố định ngay tại cùng đường dẫn.
+  for(let attempt=0;attempt<=2;attempt++){
+    if(value===uid || value?.first===uid || value?.second===uid)return 'ok';
+    if(value!=null && typeof value!=='string')return 'other';
+    if(!join)return value?'available':'free';
+    if(attempt===2)return 'denied';
+    try{
+      await snFbT(path,8000,'PUT',value?{first:value,second:uid}:uid);
+      return 'ok';
+    }catch(e){
+      if(e.message!=='DENIED')throw e;
+      // Máy khác có thể vừa nhận chỗ. Chỉ thử lại khi dữ liệu đã thay đổi.
+      const current=await read();
+      if(current===value)return 'denied';
+      value=current;
+    }
+  }
+}
 async function login(ma, sbd, ten){
   ma = ma.trim().toUpperCase(); sbd = String(sbd).replace(/\D/g, '');
   if(!ma || !sbd || !ten.trim()) throw new Error('Nhập đủ mã lớp, số báo danh và họ tên.');
@@ -565,9 +591,9 @@ async function login(ma, sbd, ten){
   if(!lop) throw new Error('Không tìm thấy lớp có mã ' + ma + '.');
   const hs = lop.hs && lop.hs[sbd]; if(!hs) throw new Error('Số báo danh ' + sbd + ' không có trong danh sách lớp ' + (lop.ten || '') + '.');
   if(!nameOk(ten, hs.ten)) throw new Error('Họ tên không khớp với số báo danh này.');
-  const cl = await fb(`game/claim/${ma}/${sbd}`);
-  if(cl && cl !== fbAuth.uid) throw new Error('Số báo danh này đã đăng nhập trên một máy khác. Nhờ thầy/cô bấm "Mở khoá máy" trong MathBankPro.');
-  if(!cl) await fb(`game/claim/${ma}/${sbd}`, 'PUT', fbAuth.uid);
+  const status=await deviceClaim(ma,sbd,true);
+  if(status!=='ok')throw new Error(status==='other'?DEVICE_FULL:DEVICE_RULE);
+  whoOk=false;
   const kq = snIsTester(ma,sbd)?{}:await fb(`game/kq/${ma}/${sbd}`) || {};
   switchSave(`${SAVE_KEY}:${ma}:${sbd}`+(snIsTester(ma,sbd)?":test":""));
   save.name = hs.ten; save.acct = {ma, sbd, ten:hs.ten, lop:lop.ten || ma, khoi:+lop.khoi || null, lich:lop.lich || null, txk:lop.txk || null, labg:(lop.labg && lop.labg[sbd]) || null};
@@ -607,7 +633,7 @@ async function syncNow(){ if(isGameTest()){clearTimeout(syncT);cloudTxt("🧪 10
     if(save!==owner)return;
     if(FARM && save.fm) try{ await fb(`game/kq/${ma}/${sbd}/fm`, 'PUT', save.fm); }catch(e){}
     cloudTxt('☁ đã lưu lên lớp'); }
-  catch(e){ cloudTxt(e.message === 'DENIED' ? '⚠ máy này bị khoá — nhờ thầy/cô mở khoá' : '⚠ chưa gửi được, sẽ thử lại'); if(e.message !== 'DENIED') syncT = setTimeout(syncNow, 20000); } }
+  catch(e){ cloudTxt(e.message === 'DENIED' ? '⚠ Chưa lưu được — đăng nhập lại để kiểm tra thiết bị' : '⚠ chưa gửi được, sẽ thử lại'); if(e.message !== 'DENIED') syncT = setTimeout(syncNow, 20000); } }
 addEventListener('online', ()=> syncSoon(500));
 
 // ----- điểm chuyên cần từng chương -----
@@ -1481,9 +1507,9 @@ const SCHOOL_BLOCKS=[
 const SCHOOL_PARKING=[[-25,25,30,3,0],[24,24.3,28,3.5,0],[-23,8.4,24,3,0],[-43,14,10,2.4,Math.PI/2]];
 const SCHOOL_BEDS=[[2,-4.2,6,2],[-7.5,14,1.6,9],[7.5,14.5,1.6,10],
   [-32,13,5,3],[-32,17.3,5,3],[-16,13,5,3],[-16,17.3,5,3]];
-// Nền 3: chừa trục giữa từ bậc thang tới hành lang, xen chuông vàng giữa tán xanh.
+// Nền 3: chừa trục giữa từ bậc thang tới hành lang, lộc vừng, phượng, bằng lăng tính từ cầu thang.
 const SCHOOL_TREES=[
-  ...[-18,-26.5,-35].flatMap((z,row)=>[-30,-20,-10,10,20,30].map(x=>[x,z,Math.abs(x)===(row===1?10:20)])),
+  ...[-18,-26.5,-35].flatMap((z,row)=>[-30,-20,-10,10,20,30].map(x=>[x,z,false,row])),
   [-28,11.9,true],[23,8.25,true],[32,20,false]
 ];
 function inCampusBounds(x,z,pad){
@@ -1794,8 +1820,14 @@ function buildCampus(gA){
     }
     for(let i=0;i<26;i+=detail===2?1:2)shrub(side*(.85+1.7*i),.82+fenceLevel(SCHOOL_BACK),SCHOOL_BACK-.12,.9,i+2);
   }
-  for(const [x,z,yellow] of SCHOOL_TREES)local(M4(0,schoolLevel(z),0),()=>{
+  const rows=[[],[],[]];
+  for(const [x,z,yellow,row] of SCHOOL_TREES)local(M4(0,schoolLevel(z),0),()=>{
     cyl(brick,x,.29,z,1.16,.52);cyl(milk,x,.55,z,1.19,.1);cyl(leaf,x,.62,z,1.04,.08);
+    if(row!=null && floweringTree){
+      const phase=x*1.37+row*2.1;
+      rows[row].push(M4(x,schoolLevel(z),z,.95+.035*Math.sin(phase),1+.055*Math.cos(phase),.95,0,phase));
+      return;
+    }
     cyl(wood,x,2.2,z,.23,4);
     for(let j=0;j<7;j++){
       const a=j*2.4,u=x+1.22*Math.sin(a),v=z+1.1*Math.cos(a),h=4.1+j*.3;
@@ -1812,7 +1844,14 @@ function buildCampus(gA){
   });
   function plant(key,poses,make){
     const shape=geo('campus_'+key+detail,()=>merge(make()));
+    plantMesh(shape,poses);
+  }
+  rows.forEach((poses,row)=>{
+    if(poses.length)plantMesh(geo('schoolBloom_'+row+'_'+(detail===2),()=>floweringTree(THREE,row,detail)),poses,true);
+  });
+  function plantMesh(shape,poses,tree=false){
     const group=new THREE.InstancedMesh(shape,toon({vertexColors:true}),poses.length);
+    group.castShadow=tree && !!tier.shadow;
     poses.forEach((pose,i)=>group.setMatrixAt(i,pose));
     group.receiveShadow=!!tier.shadow;
     C.add(group);
@@ -4763,7 +4802,13 @@ async function fmPlotPut(ci, i, v){
   if(!fmOnline()){ const L = fmLocal(grade), r = L[ci] = L[ci] && typeof L[ci] === 'object' ? L[ci] : {}; if(v) r[i] = v; else delete r[i]; fmSave(); return true; }
   try{ await fb(`game/vuon/${grade}/${ci}/${i}`, v ? 'PUT' : 'DELETE', v || undefined); if(VU.g === grade){ if(v) VU.d[ci + '/' + i] = v; else delete VU.d[ci + '/' + i]; } return true; }
   catch(e){ if(e.message === 'DENIED'){ await fmPull(true); const p = fmPlot(ci, i); if(p && !fmMine(p)) toast(`🔒 <b>${fmOwner(p)}</b> vừa gieo vào luống này rồi.<br><span style="font-size:.62em">Em tìm luống trống khác nhé.</span>`, 2800);
-      else { VU.noRule = true; toast('⚠ Máy chủ chưa mở luống chung.<br><span style="font-size:.62em">Em báo thầy/cô nhé.</span>', 3200); } }
+      else {
+        const state=await acctBind(false);
+        if(state==='other')toast(DEVICE_FULL,4000);
+        else if(state==='free'||state==='available')toast('Em đăng nhập lại để dùng thiết bị này.',3200);
+        else if(state==='ok'){ VU.noRule=true; toast('⚠ Chưa ghi được luống này. Em báo thầy/cô kiểm tra quyền vườn chung.',3600); }
+        else toast('Chưa xác nhận được thiết bị. Em thử lại nhé.',3200);
+      } }
     else toast('⚠ Chưa lưu được luống — kiểm tra mạng rồi thử lại.', 2600);
     return false; } }
 const fmTree = (g, ci)=>{ const G = fmGet().tr[g]; return Math.min(3, Math.max(0, +(G && G[ci]) || 0)); };
@@ -7176,20 +7221,20 @@ async function snEnterAsk(pick){ if(airborne()||SN.on) return;
   SN.bd = bd; SN.tst = false; SN.win = null; const mw = snManual(), W = snWin(), now = snNow(), rp = now < W.o ? 'pre' : now < W.s ? 'lobby' : now < W.e ? 'play' : 'post';
   const real = !(mw && mw.m === 'thu') && (rp === 'lobby' || rp === 'play');   // đang có ván có thưởng để vào
   if(!pick) return snChoose({kh, bd, mw, W, rp, real});
-  if(pick === 'that'){ if(!real) return snChoose({kh, bd, mw, W, rp, real}); if(bd === 'other') return snInfo(SN_LOCK_MSG); SN.win = W; }
+  if(pick === 'that'){ if(!real) return snChoose({kh, bd, mw, W, rp, real}); if(bd === 'other') return snInfo(SN_LOCK_MSG); if(bd!=='ok')return snInfo(bd==='denied'?DEVICE_RULE:'Chưa xác nhận được thiết bị. Em thử lại nhé.'); SN.win = W; }
   else { SN.tst = true; SN.win = mw && mw.m === 'thu' ? mw : null; }
   SN.busy = true; SN.busyAt = performance.now();
   try{ await snJoin(); if(SN.on && SN.tst && !(SN.win && SN.win.man)) toast('❄️ Sân chơi thử: vào tự do, vẫn chia hai đội, không tính thưởng', 3600); }
   catch(e){ console.error(e); toast('❄️ Chưa vào được sân: ' + String(e && e.message || e).slice(0, 80), 4200); }
   finally{ SN.busy = false; if(!SN.on){ SN.tst = false; SN.win = null; } } }
-const snDenyMsg = ()=> snTst() && SN.bd === 'other' ? '❄️ Máy này chưa vào được sân thử vì số báo danh đang gắn với máy khác — nhờ thầy/cô bấm "Mở khoá máy"' : '❄️ Máy chủ chưa mở sân ném tuyết — nhờ thầy/cô bật nhé';
-const SN_LOCK_MSG = 'Số báo danh của em đang gắn với một máy khác nên máy này chưa vào ván có thưởng được. Nhờ thầy/cô bấm "Mở khoá máy" ở bảng điểm lớp trong MathBank, rồi em mở cửa lại. Sân chơi thử thì em vẫn vào được.';
+const snDenyMsg = ()=> snTst() && SN.bd === 'other' ? '❄️ Máy này chưa vào được sân thử vì số báo danh đã dùng đủ 2 thiết bị — nhờ thầy/cô bấm "Mở khoá máy"' : '❄️ Máy chủ chưa mở sân ném tuyết — nhờ thầy/cô bật nhé';
+const SN_LOCK_MSG = 'Số báo danh của em đã dùng đủ 2 thiết bị nên máy này chưa vào ván có thưởng được. Nhờ thầy/cô bấm "Mở khoá máy" ở bảng điểm lớp trong MathBank, rồi em mở cửa lại. Sân chơi thử thì em vẫn vào được.';
 const snClk = ms=> new Date(ms + 7*3600e3).toISOString().slice(11, 16);   // giờ Việt Nam
 function snWaitTxt(sec){ return sec >= 3600 ? Math.floor(sec/3600) + ' giờ ' + Math.floor(sec % 3600/60) + ' phút' : mmss(sec); }
 function snChoose(o){ const {kh, bd, mw, W, rp, real} = o;
   const thuS = mw && mw.m === 'thu' ? `Thầy/cô mở chơi thử cho lớp đến ${snClk(mw.e)}. Vẫn chia hai đội, không tính thưởng.` : 'Lúc nào cũng vào được: vẫn chia hai đội, vẫn ném, nhưng không tính thưởng.';
   let thatS, thatB;
-  if(real && bd === 'other'){ thatS = 'Số báo danh của em đang gắn với máy khác. Nhờ thầy/cô bấm "Mở khoá máy" trong MathBank rồi em mở cửa lại.'; thatB = fmB('data-p="that"', 'Vào ván thật', false); }
+  if(real && bd === 'other'){ thatS = 'Số báo danh của em đã dùng đủ 2 thiết bị. Nhờ thầy/cô bấm "Mở khoá máy" trong MathBank rồi em mở cửa lại.'; thatB = fmB('data-p="that"', 'Vào ván thật', false); }
   else if(real){ thatS = W.man ? `Thầy/cô mở ván thật đến ${snClk(W.e)}: xếp hạng, cộng điểm thường xuyên.` : `Ván ${snClk(W.s)}–${snClk(W.e)} tối nay: xếp hạng, cộng điểm thường xuyên.`; thatB = fmB('data-p="that"', 'Vào ván thật'); }
   else if(rp === 'post' && !(mw && mw.m === 'thu')){ thatS = 'Ván tối nay đã xong. Ván sau: cổng mở 20:25 tối mai, hoặc khi thầy/cô mở.'; thatB = fmB('data-p="kq"', 'Xem kết quả'); }
   else { const w = Math.max(0, Math.round((snReg(snNow()).o - snNow())/1000)); thatS = w > 0 ? `Cổng mở lúc 20:25, còn ${snWaitTxt(w)} nữa (hoặc khi thầy/cô mở ván thật).` : 'Chưa tới giờ ván thật.'; thatB = fmB('data-p="that"', 'Chưa mở', false); }
@@ -8546,10 +8591,18 @@ let whoOk = false;
 // máy này còn giữ số báo danh không: phiên đăng nhập ẩn danh của trình duyệt có thể đổi, khi đó máy chủ không nhận em nữa (vào sân báo "chưa mở", điểm không gửi được)
 // giu = true (em bấm vào sân): chỗ giữ trống thì giữ lại cho máy này; chạy nền thì không giữ, để thầy/cô "Mở khoá máy" chuyển sang máy mới được
 async function acctBind(giu){ const A = save.acct; if(!A) return 'ok';
-  try{ await fbToken(); const uid = fbAuth.uid, p = `game/claim/${A.ma}/${A.sbd}`; let cl = await snFbT(p, 8000);
-    if(!cl && giu){ await snFbT(p, 8000, 'PUT', uid); cl = uid; }
-    if(cl !== uid){ A.lockOther = cl ? 1 : 0; return cl ? 'other' : 'free'; } A.lockOther = 0;
-    await snFbT('game/who/' + uid, 8000, 'PUT', {ma:A.ma, s:A.sbd}); whoOk = true; return 'ok'; }
+  try{
+    const state=await deviceClaim(A.ma,A.sbd,giu);
+    if(save.acct!==A)return 'err';
+    A.lockOther=state==='other'?1:0;
+    if(state!=='ok'){
+      whoOk=false;
+      if(state==='available'||state==='free')cloudTxt('Đăng nhập lại để dùng thiết bị này');
+      if(state==='other')cloudTxt('Đã đủ 2 thiết bị — nhờ thầy/cô mở khoá');
+      return state;
+    }
+    await snFbT('game/who/'+fbAuth.uid,8000,'PUT',{ma:A.ma,s:A.sbd});
+    whoOk=save.acct===A;return 'ok'; }
   catch(e){ return e && e.message === 'NET' ? 'net' : 'err'; } }
 async function ensureWho(){ if(whoOk || !save.acct) return; try{ await fbToken(); await fb('game/who/' + fbAuth.uid, 'PUT', {ma:save.acct.ma, s:save.acct.sbd}); whoOk = true; }catch(e){} }
 // giữ nguyên chỗ đang đọc: chỉ tự cuộn xuống khi đang ở cuối (hoặc vừa mở/vừa gửi); có tin mới khi đang xem lại thì hiện nút "⬇ Tin nhắn mới"
