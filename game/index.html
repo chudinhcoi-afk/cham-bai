@@ -1181,7 +1181,9 @@ const PLOTS=Array.from({length:9},(_,i)=>{
   return [Math.cos(a)*r,Math.sin(a)*r];
 }).concat([[-34,-31],[-46,-1],[74,1]]);
 // Nới vòng cung phía sau trường, giữ nguyên chỉ số chương và lối từ cổng.
-PLOTS[3]=[51,26]; PLOTS[4]=[18,64]; PLOTS[5]=[-21,64];
+PLOTS[3]=[51,26]; PLOTS[4]=[18,83]; PLOTS[5]=[-21,83];
+// Hai khúc rẽ tránh góc tường sau, dùng chung cho đường mòn và hướng đứng của hiệp sĩ.
+const REAR_TURNS={4:[47,69],6:[-47,69]};
 let valleyMesh=null,riverPlan=null;
 function valleyWorld(g){return {...VALLEY,name:WORLDS[g].name,mood:WORLDS[g].mood};}
 const SIDE_PATHS=[
@@ -1194,7 +1196,7 @@ const deckRise=t=>.56*Math.cos(t*Math.PI/(2*BRIDGE_HALF));
 function bridgeRail(x,z){return Math.abs(Math.abs(x)-1.44)<.34 && Math.abs(z-BRIDGE_Z)<BRIDGE_HALF+.19;}
 function onBridge(x,z){return Math.abs(x)<=BRIDGE_W && Math.abs(z-BRIDGE_Z)<=BRIDGE_HALF;}
 // Hồ đầu nguồn sau trường. Bờ hồ, mặt nước và bản đồ nhỏ dùng chung đường viền.
-const SPRING_Z=105, SPRING_X=31, SPRING_R=21;
+const SPRING_Z=124, SPRING_X=31, SPRING_R=21;
 function springRadius(a){
   return SPRING_R+(Math.sin(3*a)*1.5+Math.sin(5*a)*1.1+Math.sin(9*a)*.48)*THREE.MathUtils.smoothstep(1-Math.cos(a),.01,.1);
 }
@@ -1206,7 +1208,7 @@ function makeBrook(){
   }
   // Dòng chảy mở, từ cửa hồ qua cầu rồi khuất sau hai khúc ngoặt ngoài vùng đi bộ.
   const curve=new THREE.CatmullRomCurve3([
-    [SPRING_X,SPRING_Z],[40,SPRING_Z],[62,87],[81,63],
+    [SPRING_X,SPRING_Z],[40,SPRING_Z],[62,102],[81,69],
     [96,41],[101,15],[95,-16],[101,-48],[95,-78],[73,-92],[48,-83],
     [35,-65],[18,-57],[6,BRIDGE_Z],[-6,BRIDGE_Z],[-23,-65],[-39,-86],
     [-69,-88],[-90,-68],[-101,-38],[-96,-8],[-101,23],[-122,41],
@@ -1254,7 +1256,7 @@ function bedHeight(x,z){
   if(x< -110 && d<25){
     const k=THREE.MathUtils.smoothstep(-x,110,142)*(1-THREE.MathUtils.smoothstep(d,3,25));
     h=THREE.MathUtils.lerp(h,brook.level+.45+.014*d*d,k);
-  }else if(d<10 && z>76 && Math.abs(x)<45){
+  }else if(d<10 && z>SPRING_Z-SPRING_R-8 && Math.abs(x)<45){
     h=THREE.MathUtils.lerp(brook.level+.25,h,THREE.MathUtils.smoothstep(d,3,10));
   }
   if(d>=5.8)return h;
@@ -1449,7 +1451,7 @@ let zones = [], monsters = [], grade = 6, campPos = new THREE.Vector3(0, 0, 0), 
 // cổng trường THPT Võ Nhai (theo ảnh thật): 2 trụ đá xám, biển đỏ tên trường, mái hình quyển sách mở
 // (bìa trắng, gáy xanh), 2 vòm nâu trên biển, 2 cổng phụ thấp có cửa xếp, tường rào trắng hai bên.
 // Hệ trục của trường: +Z đi từ dãy lớp chính ra cổng, +X sang phải.
-const SCHOOL_SCALE=.7, SCHOOL_FRONT=27, SCHOOL_BACK=-31.4, SCHOOL_HALF=45;
+const SCHOOL_SCALE=.7, SCHOOL_FRONT=27, SCHOOL_BACK=-51.4, SCHOOL_HALF=45;
 const CAMPUS_R=28.9, GATE_R=SCHOOL_FRONT*SCHOOL_SCALE-CAMPUS_R, CAMP_OFFSET=3.6;
 // Nhìn từ cổng, x tăng sang phải, z giảm về phía dãy A.
 // Tọa độ cục bộ từ sân trước lên hiệu bộ rồi tới dãy lớp học.
@@ -1462,15 +1464,19 @@ function schoolLevel(z){
   return y;
 }
 const SCHOOL_BLOCKS=[
-  [72,5.2,3,-3,-27.05,0,'A3 – A9'],
-  [8,4.4,3,-39,-18.2,Math.PI/2,'A1 – A2'],
+  [72,5.2,3,-3,SCHOOL_BACK+4.35,0,'A3 – A9'],
+  [8,4.4,3,-39,SCHOOL_BACK+13.2,Math.PI/2,'A1 – A2'],
   [29,7,3,-25,-4.65,0,'NHÀ HỌC BỘ MÔN'],
   [24,5,2,26,-5.2,0,'NHÀ HIỆU BỘ']
 ];
 const SCHOOL_PARKING=[[-25,24.3,30,3.5,0],[24,24.3,28,3.5,0],[-23,8.4,24,3,0],[-41,16,11,3,Math.PI/2]];
 const SCHOOL_BEDS=[[2,-4.2,6,2],[-7.5,14.5,1.6,10],[7.5,14.5,1.6,10],
   [-32,13,5,3],[-32,18.5,5,3],[-16,13,5,3],[-16,18.5,5,3]];
-const SCHOOL_TREES=[[-30,-16.4],[-15,-16.4],[14,-16.4],[30,-16.4],[40,-20.4],[-36,16],[23,8.25],[32,20]];
+// Nền 3: chừa trục giữa từ bậc thang tới hành lang, xen chuông vàng giữa tán xanh.
+const SCHOOL_TREES=[
+  ...[-18,-26.5,-35].flatMap((z,row)=>[-30,-20,-10,10,20,30].map(x=>[x,z,Math.abs(x)===(row===1?10:20)])),
+  [-36,16,true],[23,8.25,true],[32,20,false]
+];
 function inCampusBounds(x,z,pad){
   if(!W._campusC)return false;
   const {s,c}=W._school,v=x*c+z*s+CAMPUS_R;
@@ -1735,13 +1741,15 @@ function buildCampus(gA){
   // Trồng trong phần chân tường, chừa trống khoảng giữa hai trụ cổng.
   for(const side of [-1,1]){
     for(let i=0;i<24;i++)shrub(side*(11.4+1.4*i),.82,SCHOOL_FRONT+.16,1.05,i);
-    for(let i=0;i<38;i+=detail===2?1:2)shrub(side*(SCHOOL_HALF+.12),.82+fenceLevel(-30.6+i*1.53),-30.6+i*1.53,.94,i+1);
+    for(let i=0; i*1.53<SCHOOL_FRONT-SCHOOL_BACK-.8; i+=detail===2?1:2){
+      const z=SCHOOL_BACK+.8+i*1.53;
+      shrub(side*(SCHOOL_HALF+.12),.82+fenceLevel(z),z,.94,i+1);
+    }
     for(let i=0;i<26;i+=detail===2?1:2)shrub(side*(.85+1.7*i),.82+fenceLevel(SCHOOL_BACK),SCHOOL_BACK-.12,.9,i+2);
   }
-  for(const [x,z] of SCHOOL_TREES)local(M4(0,schoolLevel(z),0),()=>{
+  for(const [x,z,yellow] of SCHOOL_TREES)local(M4(0,schoolLevel(z),0),()=>{
     cyl(brick,x,.29,z,1.16,.52);cyl(milk,x,.55,z,1.19,.1);cyl(leaf,x,.62,z,1.04,.08);
     cyl(wood,x,2.2,z,.23,4);
-    const yellow=x===-15||x===14||x===23||x===-36;
     for(let j=0;j<7;j++){
       const a=j*2.4,u=x+1.22*Math.sin(a),v=z+1.1*Math.cos(a),h=4.1+j*.3;
       put(Ic(1,1),yellow?[0xaf8422,0xe6a51b,0xffc333,0xffdd54][j>>1]:[0x427653,0x59944b,0x85ae54,0xa4c565][j>>1],
@@ -2739,7 +2747,7 @@ function buildWorld(g){
     ? {x,z,r:GARDEN_FLAT+GARDEN_BLEND,garden:true}
     : {x,z,r:19,y:lift(x,z)}));
   { const a0 = zc.length ? Math.atan2(zc[0][1], zc[0][0]) : 0; W._school=schoolLayout(a0); W._campusC = [-Math.cos(a0)*CAMPUS_R, -Math.sin(a0)*CAMPUS_R]; FLAT.push({x:W._campusC[0], z:W._campusC[1], r:34, y:lift(0, 0)}); }
-  PATH=[[0,0],...PLOTS.slice(0,9)];
+  PATH=[[0,0],...PLOTS.slice(0,4),REAR_TURNS[4],PLOTS[4],PLOTS[5],REAR_TURNS[6],...PLOTS.slice(6,9)];
   W._lake={x:16,z:-90.6,r:22};
   W._tgr={x:-104,z:104};
   FLAT.push({...W._tgr,r:26,y:Math.max(baseH(-104,104),10)});
@@ -2812,7 +2820,7 @@ function buildWorld(g){
     const lab = textSprite(`Khu ${i + 1}: ${c.ten.replace(/^Chương [IVXL]+\. /, '')}\n${FARM ? 'Khu vườn' : `Quái cấp ${Z.lvl}–${Z.lvl + 2}`}`, {screen:0.03, color:'#ffe6a3'}); lab.position.set(x, y + 6, z); world.add(lab); Z.lab = lab;
     zones.push(Z); Z.lock = chLock(g, c.ci);
     if(+g === 10 && /Hệ thức lượng/i.test(c.ten)){ W._gk = buildGiacKe(Z); if(W._gk) labPortalIn(W._gk); }
-    if(Z.lock){ const [px, pz] = i===11 ? PLOTS[2] : i ? zc[i - 1] : [0, 0]; buildKeeper(Z, px, pz); return; }
+    if(Z.lock){ const [px, pz] = REAR_TURNS[i] || (i===11 ? PLOTS[2] : i ? zc[i - 1] : [0, 0]); buildKeeper(Z, px, pz); return; }
     if(FARM) return;
     const n = tier.mons; for(let k = 0; k < n; k++) spawnMonster(Z, k === 0 ? 'elite' : 'normal');
     if(i < chs.length - 1) spawnMonster(Z, 'guard');
