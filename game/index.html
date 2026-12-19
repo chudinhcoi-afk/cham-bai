@@ -472,6 +472,7 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
+const {floweringTree}=await import('./campus-bloom.js').catch(()=>({}));
 import {createHero as create3DHero} from './hero.js';
 import {drawnHero, DRAWN_STYLES} from './drawn.js';
 import {loadRig, createGirl3D} from './hero3d.js';
@@ -558,6 +559,31 @@ async function fb(path, method = 'GET', body, q = ''){
 const norm = s=> String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
 const nameOk = (inp, real)=>{ const a = norm(inp), b = norm(real); return !!a && (a === b || (a.split(' ').length >= 2 && b.endsWith(' ' + a))); };
 const qsLop = (new URLSearchParams(location.search).get('lop') || '').trim().toUpperCase();
+const DEVICE_FULL='Số báo danh đã dùng đủ 2 thiết bị. Muốn đổi máy, em nhờ thầy/cô mở khoá máy trong bảng điểm.';
+const DEVICE_RULE='Máy chủ chưa cho phép thêm thiết bị. Em báo thầy/cô cập nhật quy tắc Firebase.';
+async function deviceClaim(ma,sbd,join){
+  await fbToken();
+  const uid=fbAuth.uid,path=`game/claim/${ma}/${sbd}`;
+  const read=()=>snFbT(path,8000);
+  let value=await read();
+  // Một UID cũ vẫn giữ nguyên. Máy thứ hai chuyển sang cặp cố định ngay tại cùng đường dẫn.
+  for(let attempt=0;attempt<=2;attempt++){
+    if(value===uid || value?.first===uid || value?.second===uid)return 'ok';
+    if(value!=null && typeof value!=='string')return 'other';
+    if(!join)return value?'available':'free';
+    if(attempt===2)return 'denied';
+    try{
+      await snFbT(path,8000,'PUT',value?{first:value,second:uid}:uid);
+      return 'ok';
+    }catch(e){
+      if(e.message!=='DENIED')throw e;
+      // Máy khác có thể vừa nhận chỗ. Chỉ thử lại khi dữ liệu đã thay đổi.
+      const current=await read();
+      if(current===value)return 'denied';
+      value=current;
+    }
+  }
+}
 async function login(ma, sbd, ten){
   ma = ma.trim().toUpperCase(); sbd = String(sbd).replace(/\D/g, '');
   if(!ma || !sbd || !ten.trim()) throw new Error('Nhập đủ mã lớp, số báo danh và họ tên.');
@@ -565,9 +591,9 @@ async function login(ma, sbd, ten){
   if(!lop) throw new Error('Không tìm thấy lớp có mã ' + ma + '.');
   const hs = lop.hs && lop.hs[sbd]; if(!hs) throw new Error('Số báo danh ' + sbd + ' không có trong danh sách lớp ' + (lop.ten || '') + '.');
   if(!nameOk(ten, hs.ten)) throw new Error('Họ tên không khớp với số báo danh này.');
-  const cl = await fb(`game/claim/${ma}/${sbd}`);
-  if(cl && cl !== fbAuth.uid) throw new Error('Số báo danh này đã đăng nhập trên một máy khác. Nhờ thầy/cô bấm "Mở khoá máy" trong MathBankPro.');
-  if(!cl) await fb(`game/claim/${ma}/${sbd}`, 'PUT', fbAuth.uid);
+  const status=await deviceClaim(ma,sbd,true);
+  if(status!=='ok')throw new Error(status==='other'?DEVICE_FULL:DEVICE_RULE);
+  whoOk=false;
   const kq = snIsTester(ma,sbd)?{}:await fb(`game/kq/${ma}/${sbd}`) || {};
   switchSave(`${SAVE_KEY}:${ma}:${sbd}`+(snIsTester(ma,sbd)?":test":""));
   save.name = hs.ten; save.acct = {ma, sbd, ten:hs.ten, lop:lop.ten || ma, khoi:+lop.khoi || null, lich:lop.lich || null, txk:lop.txk || null, labg:(lop.labg && lop.labg[sbd]) || null};
@@ -607,7 +633,7 @@ async function syncNow(){ if(isGameTest()){clearTimeout(syncT);cloudTxt("🧪 10
     if(save!==owner)return;
     if(FARM && save.fm) try{ await fb(`game/kq/${ma}/${sbd}/fm`, 'PUT', save.fm); }catch(e){}
     cloudTxt('☁ đã lưu lên lớp'); }
-  catch(e){ cloudTxt(e.message === 'DENIED' ? '⚠ máy này bị khoá — nhờ thầy/cô mở khoá' : '⚠ chưa gửi được, sẽ thử lại'); if(e.message !== 'DENIED') syncT = setTimeout(syncNow, 20000); } }
+  catch(e){ cloudTxt(e.message === 'DENIED' ? '⚠ Chưa lưu được — đăng nhập lại để kiểm tra thiết bị' : '⚠ chưa gửi được, sẽ thử lại'); if(e.message !== 'DENIED') syncT = setTimeout(syncNow, 20000); } }
 addEventListener('online', ()=> syncSoon(500));
 
 // ----- điểm chuyên cần từng chương -----
@@ -1181,7 +1207,9 @@ const PLOTS=Array.from({length:9},(_,i)=>{
   return [Math.cos(a)*r,Math.sin(a)*r];
 }).concat([[-34,-31],[-46,-1],[74,1]]);
 // Nới vòng cung phía sau trường, giữ nguyên chỉ số chương và lối từ cổng.
-PLOTS[3]=[51,26]; PLOTS[4]=[18,64]; PLOTS[5]=[-21,64];
+PLOTS[3]=[51,26]; PLOTS[4]=[18,83]; PLOTS[5]=[-21,83];
+// Hai khúc rẽ tránh góc tường sau, dùng chung cho đường mòn và hướng đứng của hiệp sĩ.
+const REAR_TURNS={4:[47,69],6:[-47,69]};
 let valleyMesh=null,riverPlan=null;
 function valleyWorld(g){return {...VALLEY,name:WORLDS[g].name,mood:WORLDS[g].mood};}
 const SIDE_PATHS=[
@@ -1194,7 +1222,7 @@ const deckRise=t=>.56*Math.cos(t*Math.PI/(2*BRIDGE_HALF));
 function bridgeRail(x,z){return Math.abs(Math.abs(x)-1.44)<.34 && Math.abs(z-BRIDGE_Z)<BRIDGE_HALF+.19;}
 function onBridge(x,z){return Math.abs(x)<=BRIDGE_W && Math.abs(z-BRIDGE_Z)<=BRIDGE_HALF;}
 // Hồ đầu nguồn sau trường. Bờ hồ, mặt nước và bản đồ nhỏ dùng chung đường viền.
-const SPRING_Z=105, SPRING_X=31, SPRING_R=21;
+const SPRING_Z=124, SPRING_X=31, SPRING_R=21;
 function springRadius(a){
   return SPRING_R+(Math.sin(3*a)*1.5+Math.sin(5*a)*1.1+Math.sin(9*a)*.48)*THREE.MathUtils.smoothstep(1-Math.cos(a),.01,.1);
 }
@@ -1206,7 +1234,7 @@ function makeBrook(){
   }
   // Dòng chảy mở, từ cửa hồ qua cầu rồi khuất sau hai khúc ngoặt ngoài vùng đi bộ.
   const curve=new THREE.CatmullRomCurve3([
-    [SPRING_X,SPRING_Z],[40,SPRING_Z],[62,87],[81,63],
+    [SPRING_X,SPRING_Z],[40,SPRING_Z],[62,102],[81,69],
     [96,41],[101,15],[95,-16],[101,-48],[95,-78],[73,-92],[48,-83],
     [35,-65],[18,-57],[6,BRIDGE_Z],[-6,BRIDGE_Z],[-23,-65],[-39,-86],
     [-69,-88],[-90,-68],[-101,-38],[-96,-8],[-101,23],[-122,41],
@@ -1254,7 +1282,7 @@ function bedHeight(x,z){
   if(x< -110 && d<25){
     const k=THREE.MathUtils.smoothstep(-x,110,142)*(1-THREE.MathUtils.smoothstep(d,3,25));
     h=THREE.MathUtils.lerp(h,brook.level+.45+.014*d*d,k);
-  }else if(d<10 && z>76 && Math.abs(x)<45){
+  }else if(d<10 && z>SPRING_Z-SPRING_R-8 && Math.abs(x)<45){
     h=THREE.MathUtils.lerp(brook.level+.25,h,THREE.MathUtils.smoothstep(d,3,10));
   }
   if(d>=5.8)return h;
@@ -1266,8 +1294,9 @@ function height(x,z){
   const ground=bedHeight(x,z);
   if(!W._campusC||!W._school)return ground;
   const {s,c}=W._school, v=(x*c+z*s+CAMPUS_R)/SCHOOL_SCALE;
-  if(v<SCHOOL_BACK||v>SCHOOL_LANDINGS[0]+SCHOOL_RUN||Math.abs(x*s-z*c)>SCHOOL_HALF*SCHOOL_SCALE)return ground;
-  return ground+schoolLevel(v)*SCHOOL_SCALE;
+  if(v<SCHOOL_BACK||v>SCHOOL_FRONT)return ground;
+  const u=(x*s-z*c)/SCHOOL_SCALE;
+  return Math.abs(u)>SCHOOL_HALF ? ground : ground+schoolLevel(v,u)*SCHOOL_SCALE;
 }
 // Chia đôi các cạnh gần suối. Hai tam giác kề nhau dùng chung đỉnh giữa.
 // Giữ nguyên lưới gốc để tra cao độ hoa dại ở xa bờ.
@@ -1449,28 +1478,40 @@ let zones = [], monsters = [], grade = 6, campPos = new THREE.Vector3(0, 0, 0), 
 // cổng trường THPT Võ Nhai (theo ảnh thật): 2 trụ đá xám, biển đỏ tên trường, mái hình quyển sách mở
 // (bìa trắng, gáy xanh), 2 vòm nâu trên biển, 2 cổng phụ thấp có cửa xếp, tường rào trắng hai bên.
 // Hệ trục của trường: +Z đi từ dãy lớp chính ra cổng, +X sang phải.
-const SCHOOL_SCALE=.7, SCHOOL_FRONT=27, SCHOOL_BACK=-31.4, SCHOOL_HALF=45;
+const SCHOOL_SCALE=.7, SCHOOL_FRONT=27, SCHOOL_BACK=-51.4, SCHOOL_HALF=45;
 const CAMPUS_R=28.9, GATE_R=SCHOOL_FRONT*SCHOOL_SCALE-CAMPUS_R, CAMP_OFFSET=3.6;
 // Nhìn từ cổng, x tăng sang phải, z giảm về phía dãy A.
 // Tọa độ cục bộ từ sân trước lên hiệu bộ rồi tới dãy lớp học.
 const SCHOOL_RISE=3.2, SCHOOL_RUN=5.28, SCHOOL_STEPS=16;
 const SCHOOL_LANDINGS=[1.56,-13.75];
-function schoolLevel(z){
-  // Nội suy qua các bậc để camera và nhân vật lên xuống êm.
+// Từ cổng nhìn vào: thang giữa ở cả hai nền, bên trái dưới là dốc, trên là thang.
+const SCHOOL_MAIN=8, SCHOOL_LEFT=-38.5, SCHOOL_SIDE=3, SCHOOL_DRIVE=17.94;
+const SCHOOL_WALLS=[[-SCHOOL_HALF,SCHOOL_LEFT-SCHOOL_SIDE],[SCHOOL_LEFT+SCHOOL_SIDE,-SCHOOL_MAIN],[SCHOOL_MAIN,SCHOOL_HALF]];
+function schoolLevel(z,x=0){
+  const side=Math.abs(x-SCHOOL_LEFT)<=SCHOOL_SIDE;
   let y=0;
-  for(const edge of SCHOOL_LANDINGS)y+=SCHOOL_RISE*Math.max(0,Math.min(1,1+(edge-z)/SCHOOL_RUN));
+  for(const edge of SCHOOL_LANDINGS){
+    const run=side && edge===SCHOOL_LANDINGS[0]?SCHOOL_DRIVE:SCHOOL_RUN;
+    // Ngoài hai lối, mặt sân cao trải phẳng đến mép tường chắn.
+    if(z<=edge)y+=SCHOOL_RISE;
+    else if(z<edge+run)y+=SCHOOL_RISE*(side||Math.abs(x)<=SCHOOL_MAIN?1-(z-edge)/run:1);
+  }
   return y;
 }
 const SCHOOL_BLOCKS=[
-  [72,5.2,3,-3,-27.05,0,'A3 – A9'],
-  [8,4.4,3,-39,-18.2,Math.PI/2,'A1 – A2'],
-  [29,7,3,-25,-4.65,0,'NHÀ HỌC BỘ MÔN'],
+  [72,5.2,3,-3,SCHOOL_BACK+4.35,0,'A3 – A9'],
+  [8,4.4,3,-39,SCHOOL_BACK+13.2,Math.PI/2,'A1 – A2'],
+  [24,7,3,-22.5,-4.65,0,'NHÀ HỌC BỘ MÔN'],
   [24,5,2,26,-5.2,0,'NHÀ HIỆU BỘ']
 ];
-const SCHOOL_PARKING=[[-25,24.3,30,3.5,0],[24,24.3,28,3.5,0],[-23,8.4,24,3,0],[-41,16,11,3,Math.PI/2]];
-const SCHOOL_BEDS=[[2,-4.2,6,2],[-7.5,14.5,1.6,10],[7.5,14.5,1.6,10],
-  [-32,13,5,3],[-32,18.5,5,3],[-16,13,5,3],[-16,18.5,5,3]];
-const SCHOOL_TREES=[[-30,-16.4],[-15,-16.4],[14,-16.4],[30,-16.4],[40,-20.4],[-36,16],[23,8.25],[32,20]];
+const SCHOOL_PARKING=[[-25,25,30,3,0],[24,24.3,28,3.5,0],[-23,8.4,24,3,0],[-43,14,10,2.4,Math.PI/2]];
+const SCHOOL_BEDS=[[2,-4.2,6,2],[-7.5,14,1.6,9],[7.5,14.5,1.6,10],
+  [-32,13,5,3],[-32,17.3,5,3],[-16,13,5,3],[-16,17.3,5,3]];
+// Nền 3: chừa trục giữa từ bậc thang tới hành lang, lộc vừng, phượng, bằng lăng tính từ cầu thang.
+const SCHOOL_TREES=[
+  ...[-18,-26.5,-35].flatMap((z,row)=>[-30,-20,-10,10,20,30].map(x=>[x,z,false,row])),
+  [-28,11.9,true],[23,8.25,true],[32,20,false]
+];
 function inCampusBounds(x,z,pad){
   if(!W._campusC)return false;
   const {s,c}=W._school,v=x*c+z*s+CAMPUS_R;
@@ -1493,6 +1534,14 @@ function schoolLayout(a){
   }
   const H=SCHOOL_HALF,B=SCHOOL_BACK,F=SCHOOL_FRONT;
   block(0,B,H*2,.45);
+  for(const edge of SCHOOL_LANDINGS){
+    for(const [a,b] of SCHOOL_WALLS)block((a+b)/2,edge+SCHOOL_RUN,b-a,.34);
+    const run=edge===SCHOOL_LANDINGS[0]?SCHOOL_DRIVE:SCHOOL_RUN;
+    for(const k of [-1,1]){
+      block(k*SCHOOL_MAIN,edge+SCHOOL_RUN/2,.28,SCHOOL_RUN);
+      block(SCHOOL_LEFT+k*SCHOOL_SIDE,edge+run/2,.28,run);
+    }
+  }
   for(const k of [-1,1]){
     block(k*H,(B+F)/2,.45,F-B);
     block(k*(H+2.61)/2,F,H-2.61,1.02);
@@ -1649,17 +1698,47 @@ function buildCampus(gA){
     for(let x=-44;x<=44;x+=2)box(0xc88a64,x,y+.045,mid,.035,.012,depth);
     for(let z=2*Math.ceil(back/2);z<front;z+=2)box(0xc88a64,0,y+.045,z,90,.012,.036);
   }
-  // Bậc đá mài chạy ngang sân, xen dải đỏ và kem như cầu thang trường Võ Nhai.
-  const tread=SCHOOL_RUN/SCHOOL_STEPS;
-  for(const edge of SCHOOL_LANDINGS)for(let i=0;i<SCHOOL_STEPS;i++){
-    const z=edge+tread*(i+.5),y=schoolLevel(z);
-    box(0x997965,0,(y-.24)/2,z,2*SCHOOL_HALF,y+.32,tread);
-    box(i%2?0xd1bfa7:0xd8c6ad,0,y+.026,z,2*SCHOOL_HALF,.085,tread+.025);
-    for(const x of [-36,-18,0,18,36]){
-      box(i%2?0xbe786b:0xc98272,x,y+.035,z,10,.092,tread+.033);
-      box(0x97594e,x,y-.062,z+tread/2,10,.13,.016);
+  // Tường chắn có gờ đá kem và trụ gạch, chỉ chừa hai lối lên.
+  for(const edge of SCHOOL_LANDINGS){
+    const top=schoolLevel(edge),front=edge+SCHOOL_RUN;
+    for(const [a,b] of SCHOOL_WALLS){
+      const x=(a+b)/2,w=b-a;
+      box(0xda9e73,x,(top-.24)/2,edge+SCHOOL_RUN/2,w,top+.32,SCHOOL_RUN);
+      box(0xc68362,x,top-SCHOOL_RISE/2,front,w,SCHOOL_RISE,.24);
+      box(milk,x,top+.14,front,w,.24,.4);
+      const n=Math.ceil(w/5);
+      for(let i=0;i<=n;i++)box(0xeeb88d,a+w*i/n,top-SCHOOL_RISE/2,front,.32,SCHOOL_RISE,.34);
+    }
+    const tread=SCHOOL_RUN/SCHOOL_STEPS;
+    function stairs(x,half){
+      for(let i=0;i<SCHOOL_STEPS;i++){
+        const z=edge+tread*(i+.5),y=schoolLevel(z,x);
+        box(0x997965,x,(y-.24)/2,z,2*half,y+.32,tread);
+        box(i%2?0xd1bfa7:0xd8c6ad,x,y+.026,z,2*half,.085,tread+.025);
+        box(i%2?0xbe786b:0xc98272,x,y+.035,z,1.36*half,.092,tread+.033);
+        box(0x97594e,x,y-.062,z+tread/2,1.36*half,.13,.016);
+      }
+    }
+    stairs(0,SCHOOL_MAIN);
+    if(edge===upper)stairs(SCHOOL_LEFT,SCHOOL_SIDE);
+    // Mặt dốc liền mạch và gờ hai bên dùng cùng độ nghiêng với cao độ di chuyển.
+    for(const [x,half] of [[0,SCHOOL_MAIN],[SCHOOL_LEFT,SCHOOL_SIDE]]){
+      const drive=edge===lower && x===SCHOOL_LEFT,run=drive?SCHOOL_DRIVE:SCHOOL_RUN;
+      const slope=M4(x,top-SCHOOL_RISE/2,edge+run/2);
+      slope.multiply(new THREE.Matrix4().makeShear(0,0,0,0,0,-SCHOOL_RISE/run));
+      local(slope,()=>{
+        if(drive)box(0x8a9299,0,-1.94,0,half*2,4,run);
+        for(const k of [-1,1]){
+          box(milk,k*half,.17,0,.28,.28,run);
+          if(drive)box(0xffe5a0,k*(half-.4),.07,0,.105,.015,run);
+        }
+      });
     }
   }
+  // Lối xe từ cổng rẽ trái qua phía trước nhà xe đến chân dốc.
+  const foot=lower+SCHOOL_DRIVE, left=SCHOOL_LEFT-SCHOOL_SIDE;
+  box(0xaaa69c,(left-6)/2,.06,foot+1.95,-6-left,.03,3.9);
+  box(0xffe5a0,(left-6)/2,.083,foot+3.65,-6-left,.012,.09);
   const start=lower+SCHOOL_RUN,len=SCHOOL_FRONT-start;
   box(0xe8cfa7,0,.056,start+len/2,12,.026,len);
   for(const k of [-1,1])box(brick,k*5.7,.078,start+len/2,.21,.024,len);
@@ -1731,17 +1810,25 @@ function buildCampus(gA){
       shrub(u,.66+schoolLevel(z),v,1.06,i+j+Math.round(Math.abs(x)));
     }
   });
-  const fenceLevel=schoolLevel;
+  const fenceLevel=z=>schoolLevel(z,SCHOOL_HALF);
   // Trồng trong phần chân tường, chừa trống khoảng giữa hai trụ cổng.
   for(const side of [-1,1]){
     for(let i=0;i<24;i++)shrub(side*(11.4+1.4*i),.82,SCHOOL_FRONT+.16,1.05,i);
-    for(let i=0;i<38;i+=detail===2?1:2)shrub(side*(SCHOOL_HALF+.12),.82+fenceLevel(-30.6+i*1.53),-30.6+i*1.53,.94,i+1);
+    for(let i=0; i*1.53<SCHOOL_FRONT-SCHOOL_BACK-.8; i+=detail===2?1:2){
+      const z=SCHOOL_BACK+.8+i*1.53;
+      shrub(side*(SCHOOL_HALF+.12),.82+fenceLevel(z),z,.94,i+1);
+    }
     for(let i=0;i<26;i+=detail===2?1:2)shrub(side*(.85+1.7*i),.82+fenceLevel(SCHOOL_BACK),SCHOOL_BACK-.12,.9,i+2);
   }
-  for(const [x,z] of SCHOOL_TREES)local(M4(0,schoolLevel(z),0),()=>{
+  const rows=[[],[],[]];
+  for(const [x,z,yellow,row] of SCHOOL_TREES)local(M4(0,schoolLevel(z),0),()=>{
     cyl(brick,x,.29,z,1.16,.52);cyl(milk,x,.55,z,1.19,.1);cyl(leaf,x,.62,z,1.04,.08);
+    if(row!=null && floweringTree){
+      const phase=x*1.37+row*2.1;
+      rows[row].push(M4(x,schoolLevel(z),z,.95+.035*Math.sin(phase),1+.055*Math.cos(phase),.95,0,phase));
+      return;
+    }
     cyl(wood,x,2.2,z,.23,4);
-    const yellow=x===-15||x===14||x===23||x===-36;
     for(let j=0;j<7;j++){
       const a=j*2.4,u=x+1.22*Math.sin(a),v=z+1.1*Math.cos(a),h=4.1+j*.3;
       put(Ic(1,1),yellow?[0xaf8422,0xe6a51b,0xffc333,0xffdd54][j>>1]:[0x427653,0x59944b,0x85ae54,0xa4c565][j>>1],
@@ -1757,7 +1844,14 @@ function buildCampus(gA){
   });
   function plant(key,poses,make){
     const shape=geo('campus_'+key+detail,()=>merge(make()));
+    plantMesh(shape,poses);
+  }
+  rows.forEach((poses,row)=>{
+    if(poses.length)plantMesh(geo('schoolBloom_'+row+'_'+(detail===2),()=>floweringTree(THREE,row,detail)),poses,true);
+  });
+  function plantMesh(shape,poses,tree=false){
     const group=new THREE.InstancedMesh(shape,toon({vertexColors:true}),poses.length);
+    group.castShadow=tree && !!tier.shadow;
     poses.forEach((pose,i)=>group.setMatrixAt(i,pose));
     group.receiveShadow=!!tier.shadow;
     C.add(group);
@@ -1808,11 +1902,6 @@ function buildCampus(gA){
   // Trụ xây, chân tường và song sắt bốn phía, nối vào hai cánh cổng.
   function fence(x,z,l,ry){
     const base=M4(x,fenceLevel(z),z,1,1,1,0,ry,0);
-    if(ry){
-      // Theo dốc bậc, giữ các thanh đứng thẳng.
-      const slope=(schoolLevel(z-l/2)-schoolLevel(z+l/2))/l;
-      base.multiply(new THREE.Matrix4().makeShear(slope,0,0,0,0,0));
-    }
     local(base,()=>{
       const n=Math.ceil(l/4.3);
       box(0xe8be82,0,.385,0,l,.796,.39);box(milk,0,.791,0,l,.145,.472);
@@ -1826,7 +1915,7 @@ function buildCampus(gA){
   }
   fence(0,SCHOOL_BACK,2*SCHOOL_HALF,0);
   for(const k of [-1,1]){
-    for(const [a,b] of [...decks,[lower,lower+SCHOOL_RUN],[upper,upper+SCHOOL_RUN]])
+    for(const [a,b] of [[SCHOOL_BACK,upper+SCHOOL_RUN],[upper+SCHOOL_RUN,lower+SCHOOL_RUN],[lower+SCHOOL_RUN,SCHOOL_FRONT]])
       fence(k*SCHOOL_HALF,(a+b)/2,b-a,Math.PI/2);
     fence(k*(SCHOOL_HALF+10.5)/2,SCHOOL_FRONT,SCHOOL_HALF-10.5,0);
   }
@@ -2739,7 +2828,7 @@ function buildWorld(g){
     ? {x,z,r:GARDEN_FLAT+GARDEN_BLEND,garden:true}
     : {x,z,r:19,y:lift(x,z)}));
   { const a0 = zc.length ? Math.atan2(zc[0][1], zc[0][0]) : 0; W._school=schoolLayout(a0); W._campusC = [-Math.cos(a0)*CAMPUS_R, -Math.sin(a0)*CAMPUS_R]; FLAT.push({x:W._campusC[0], z:W._campusC[1], r:34, y:lift(0, 0)}); }
-  PATH=[[0,0],...PLOTS.slice(0,9)];
+  PATH=[[0,0],...PLOTS.slice(0,4),REAR_TURNS[4],PLOTS[4],PLOTS[5],REAR_TURNS[6],...PLOTS.slice(6,9)];
   W._lake={x:16,z:-90.6,r:22};
   W._tgr={x:-104,z:104};
   FLAT.push({...W._tgr,r:26,y:Math.max(baseH(-104,104),10)});
@@ -2812,7 +2901,7 @@ function buildWorld(g){
     const lab = textSprite(`Khu ${i + 1}: ${c.ten.replace(/^Chương [IVXL]+\. /, '')}\n${FARM ? 'Khu vườn' : `Quái cấp ${Z.lvl}–${Z.lvl + 2}`}`, {screen:0.03, color:'#ffe6a3'}); lab.position.set(x, y + 6, z); world.add(lab); Z.lab = lab;
     zones.push(Z); Z.lock = chLock(g, c.ci);
     if(+g === 10 && /Hệ thức lượng/i.test(c.ten)){ W._gk = buildGiacKe(Z); if(W._gk) labPortalIn(W._gk); }
-    if(Z.lock){ const [px, pz] = i===11 ? PLOTS[2] : i ? zc[i - 1] : [0, 0]; buildKeeper(Z, px, pz); return; }
+    if(Z.lock){ const [px, pz] = REAR_TURNS[i] || (i===11 ? PLOTS[2] : i ? zc[i - 1] : [0, 0]); buildKeeper(Z, px, pz); return; }
     if(FARM) return;
     const n = tier.mons; for(let k = 0; k < n; k++) spawnMonster(Z, k === 0 ? 'elite' : 'normal');
     if(i < chs.length - 1) spawnMonster(Z, 'guard');
@@ -4713,7 +4802,13 @@ async function fmPlotPut(ci, i, v){
   if(!fmOnline()){ const L = fmLocal(grade), r = L[ci] = L[ci] && typeof L[ci] === 'object' ? L[ci] : {}; if(v) r[i] = v; else delete r[i]; fmSave(); return true; }
   try{ await fb(`game/vuon/${grade}/${ci}/${i}`, v ? 'PUT' : 'DELETE', v || undefined); if(VU.g === grade){ if(v) VU.d[ci + '/' + i] = v; else delete VU.d[ci + '/' + i]; } return true; }
   catch(e){ if(e.message === 'DENIED'){ await fmPull(true); const p = fmPlot(ci, i); if(p && !fmMine(p)) toast(`🔒 <b>${fmOwner(p)}</b> vừa gieo vào luống này rồi.<br><span style="font-size:.62em">Em tìm luống trống khác nhé.</span>`, 2800);
-      else { VU.noRule = true; toast('⚠ Máy chủ chưa mở luống chung.<br><span style="font-size:.62em">Em báo thầy/cô nhé.</span>', 3200); } }
+      else {
+        const state=await acctBind(false);
+        if(state==='other')toast(DEVICE_FULL,4000);
+        else if(state==='free'||state==='available')toast('Em đăng nhập lại để dùng thiết bị này.',3200);
+        else if(state==='ok'){ VU.noRule=true; toast('⚠ Chưa ghi được luống này. Em báo thầy/cô kiểm tra quyền vườn chung.',3600); }
+        else toast('Chưa xác nhận được thiết bị. Em thử lại nhé.',3200);
+      } }
     else toast('⚠ Chưa lưu được luống — kiểm tra mạng rồi thử lại.', 2600);
     return false; } }
 const fmTree = (g, ci)=>{ const G = fmGet().tr[g]; return Math.min(3, Math.max(0, +(G && G[ci]) || 0)); };
@@ -7126,20 +7221,20 @@ async function snEnterAsk(pick){ if(airborne()||SN.on) return;
   SN.bd = bd; SN.tst = false; SN.win = null; const mw = snManual(), W = snWin(), now = snNow(), rp = now < W.o ? 'pre' : now < W.s ? 'lobby' : now < W.e ? 'play' : 'post';
   const real = !(mw && mw.m === 'thu') && (rp === 'lobby' || rp === 'play');   // đang có ván có thưởng để vào
   if(!pick) return snChoose({kh, bd, mw, W, rp, real});
-  if(pick === 'that'){ if(!real) return snChoose({kh, bd, mw, W, rp, real}); if(bd === 'other') return snInfo(SN_LOCK_MSG); SN.win = W; }
+  if(pick === 'that'){ if(!real) return snChoose({kh, bd, mw, W, rp, real}); if(bd === 'other') return snInfo(SN_LOCK_MSG); if(bd!=='ok')return snInfo(bd==='denied'?DEVICE_RULE:'Chưa xác nhận được thiết bị. Em thử lại nhé.'); SN.win = W; }
   else { SN.tst = true; SN.win = mw && mw.m === 'thu' ? mw : null; }
   SN.busy = true; SN.busyAt = performance.now();
   try{ await snJoin(); if(SN.on && SN.tst && !(SN.win && SN.win.man)) toast('❄️ Sân chơi thử: vào tự do, vẫn chia hai đội, không tính thưởng', 3600); }
   catch(e){ console.error(e); toast('❄️ Chưa vào được sân: ' + String(e && e.message || e).slice(0, 80), 4200); }
   finally{ SN.busy = false; if(!SN.on){ SN.tst = false; SN.win = null; } } }
-const snDenyMsg = ()=> snTst() && SN.bd === 'other' ? '❄️ Máy này chưa vào được sân thử vì số báo danh đang gắn với máy khác — nhờ thầy/cô bấm "Mở khoá máy"' : '❄️ Máy chủ chưa mở sân ném tuyết — nhờ thầy/cô bật nhé';
-const SN_LOCK_MSG = 'Số báo danh của em đang gắn với một máy khác nên máy này chưa vào ván có thưởng được. Nhờ thầy/cô bấm "Mở khoá máy" ở bảng điểm lớp trong MathBank, rồi em mở cửa lại. Sân chơi thử thì em vẫn vào được.';
+const snDenyMsg = ()=> snTst() && SN.bd === 'other' ? '❄️ Máy này chưa vào được sân thử vì số báo danh đã dùng đủ 2 thiết bị — nhờ thầy/cô bấm "Mở khoá máy"' : '❄️ Máy chủ chưa mở sân ném tuyết — nhờ thầy/cô bật nhé';
+const SN_LOCK_MSG = 'Số báo danh của em đã dùng đủ 2 thiết bị nên máy này chưa vào ván có thưởng được. Nhờ thầy/cô bấm "Mở khoá máy" ở bảng điểm lớp trong MathBank, rồi em mở cửa lại. Sân chơi thử thì em vẫn vào được.';
 const snClk = ms=> new Date(ms + 7*3600e3).toISOString().slice(11, 16);   // giờ Việt Nam
 function snWaitTxt(sec){ return sec >= 3600 ? Math.floor(sec/3600) + ' giờ ' + Math.floor(sec % 3600/60) + ' phút' : mmss(sec); }
 function snChoose(o){ const {kh, bd, mw, W, rp, real} = o;
   const thuS = mw && mw.m === 'thu' ? `Thầy/cô mở chơi thử cho lớp đến ${snClk(mw.e)}. Vẫn chia hai đội, không tính thưởng.` : 'Lúc nào cũng vào được: vẫn chia hai đội, vẫn ném, nhưng không tính thưởng.';
   let thatS, thatB;
-  if(real && bd === 'other'){ thatS = 'Số báo danh của em đang gắn với máy khác. Nhờ thầy/cô bấm "Mở khoá máy" trong MathBank rồi em mở cửa lại.'; thatB = fmB('data-p="that"', 'Vào ván thật', false); }
+  if(real && bd === 'other'){ thatS = 'Số báo danh của em đã dùng đủ 2 thiết bị. Nhờ thầy/cô bấm "Mở khoá máy" trong MathBank rồi em mở cửa lại.'; thatB = fmB('data-p="that"', 'Vào ván thật', false); }
   else if(real){ thatS = W.man ? `Thầy/cô mở ván thật đến ${snClk(W.e)}: xếp hạng, cộng điểm thường xuyên.` : `Ván ${snClk(W.s)}–${snClk(W.e)} tối nay: xếp hạng, cộng điểm thường xuyên.`; thatB = fmB('data-p="that"', 'Vào ván thật'); }
   else if(rp === 'post' && !(mw && mw.m === 'thu')){ thatS = 'Ván tối nay đã xong. Ván sau: cổng mở 20:25 tối mai, hoặc khi thầy/cô mở.'; thatB = fmB('data-p="kq"', 'Xem kết quả'); }
   else { const w = Math.max(0, Math.round((snReg(snNow()).o - snNow())/1000)); thatS = w > 0 ? `Cổng mở lúc 20:25, còn ${snWaitTxt(w)} nữa (hoặc khi thầy/cô mở ván thật).` : 'Chưa tới giờ ván thật.'; thatB = fmB('data-p="that"', 'Chưa mở', false); }
@@ -8496,10 +8591,18 @@ let whoOk = false;
 // máy này còn giữ số báo danh không: phiên đăng nhập ẩn danh của trình duyệt có thể đổi, khi đó máy chủ không nhận em nữa (vào sân báo "chưa mở", điểm không gửi được)
 // giu = true (em bấm vào sân): chỗ giữ trống thì giữ lại cho máy này; chạy nền thì không giữ, để thầy/cô "Mở khoá máy" chuyển sang máy mới được
 async function acctBind(giu){ const A = save.acct; if(!A) return 'ok';
-  try{ await fbToken(); const uid = fbAuth.uid, p = `game/claim/${A.ma}/${A.sbd}`; let cl = await snFbT(p, 8000);
-    if(!cl && giu){ await snFbT(p, 8000, 'PUT', uid); cl = uid; }
-    if(cl !== uid){ A.lockOther = cl ? 1 : 0; return cl ? 'other' : 'free'; } A.lockOther = 0;
-    await snFbT('game/who/' + uid, 8000, 'PUT', {ma:A.ma, s:A.sbd}); whoOk = true; return 'ok'; }
+  try{
+    const state=await deviceClaim(A.ma,A.sbd,giu);
+    if(save.acct!==A)return 'err';
+    A.lockOther=state==='other'?1:0;
+    if(state!=='ok'){
+      whoOk=false;
+      if(state==='available'||state==='free')cloudTxt('Đăng nhập lại để dùng thiết bị này');
+      if(state==='other')cloudTxt('Đã đủ 2 thiết bị — nhờ thầy/cô mở khoá');
+      return state;
+    }
+    await snFbT('game/who/'+fbAuth.uid,8000,'PUT',{ma:A.ma,s:A.sbd});
+    whoOk=save.acct===A;return 'ok'; }
   catch(e){ return e && e.message === 'NET' ? 'net' : 'err'; } }
 async function ensureWho(){ if(whoOk || !save.acct) return; try{ await fbToken(); await fb('game/who/' + fbAuth.uid, 'PUT', {ma:save.acct.ma, s:save.acct.sbd}); whoOk = true; }catch(e){} }
 // giữ nguyên chỗ đang đọc: chỉ tự cuộn xuống khi đang ở cuối (hoặc vừa mở/vừa gửi); có tin mới khi đang xem lại thì hiện nút "⬇ Tin nhắn mới"
