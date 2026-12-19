@@ -474,7 +474,8 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-const [{floweringTree},{makeSnowFox}]=await Promise.all([
+const [{floweringTree},{makeSnowFox},{valleyTree}]=await Promise.all([
+  import('./valley-trees.js').catch(()=>({})),
   import('./campus-bloom.js').catch(()=>({})),
   import('./snow-fox.js').catch(()=>({}))
 ]);
@@ -2130,8 +2131,8 @@ function groveParts(kind,stage=0){
 
 const groveFine=new Set(['roundTree','bush','pine','swampTree','cactus','deadTree']);
 const FLORA = {
-  roundTree:()=> merge(groveParts('roundTree')),
-  bush:()=> merge(groveParts('bush')),
+  roundTree:()=> valleyTree ? valleyTree(THREE,'roundTree') : merge(groveParts('roundTree')),
+  bush:()=> valleyTree ? valleyTree(THREE,'bush') : merge(groveParts('bush')),
   grass:()=> merge([{g:Co(0.07, 0.65, 3), m:M4(0, 0.3, 0, 1, 1, 1, 0.15, 0, 0.1)}, {g:Co(0.07, 0.5, 3), m:M4(0.15, 0.24, 0.05, 1, 1, 1, 0, 0, -0.35)}, {g:Co(0.07, 0.55, 3), m:M4(-0.12, 0.26, -0.06, 1, 1, 1, -0.2, 0, 0.3)}]),
   flower:()=> merge([{g:Cy(0.02, 0.02, 0.4, 3), m:M4(0, 0.2, 0), c:0x3f8f3a}, {g:Ic(0.13), m:M4(0, 0.42, 0), c:0xffffff}]),
   cactus:()=> merge(groveParts('cactus')),
@@ -2139,7 +2140,7 @@ const FLORA = {
   swampTree:()=> merge(groveParts('swampTree')),
   reed:()=> merge([{g:Cy(0.03, 0.04, 1.6, 4), m:M4(0, 0.8, 0), c:0x6f8f3a}, {g:Cy(0.07, 0.07, 0.35, 5), m:M4(0, 1.6, 0), c:0x6b4a2b}, {g:Cy(0.03, 0.04, 1.3, 4), m:M4(0.15, 0.65, 0.05, 1, 1, 1, 0, 0, -0.15), c:0x7a9a40}, {g:Cy(0.03, 0.04, 1.1, 4), m:M4(-0.12, 0.55, -0.05, 1, 1, 1, 0, 0, 0.2), c:0x7a9a40}]),
   mushroom:()=> merge([{g:Cy(0.12, 0.16, 0.5, 6), m:M4(0, 0.25, 0), c:0xf2ead8}, {g:new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI*2, 0, Math.PI/2), m:M4(0, 0.48, 0), c:0xffffff}]),
-  pine:()=> merge(grovePine()),
+  pine:()=> valleyTree ? valleyTree(THREE,'pine') : merge(grovePine()),
   iceCrystal:()=> merge([{g:Oc(0.6), m:M4(0, 0.9, 0, 0.7, 2, 0.7), c:0xbfeaff}, {g:Oc(0.4), m:M4(0.5, 0.5, 0.1, 0.6, 1.5, 0.6, 0, 0, -0.5), c:0xd8f4ff}]),
   deadTree:()=> merge(groveParts('deadTree')),
   spike:()=> merge([{g:Co(0.5, 2.6, 5), m:M4(0, 1.2, 0), c:0x6a3a4a}, {g:Co(0.3, 1.5, 5), m:M4(0.5, 0.7, 0.2, 1, 1, 1, 0, 0, -0.3), c:0x7a4458}]),
@@ -3176,19 +3177,32 @@ function buildLookout(H){
   for(const [t,r,c] of [[-.78,.095,ink],[-.49,.16,cedar],[.13,.21,jade],[.73,.258,ink],[.82,.265,gold],[.9,.222,0x64bad1]])
     rod(lens(t),lens(t+.087),r,c,r,14);
   // Phong đỏ, cụm thông xen đá rêu, cỏ hoa rải men theo sàn.
-  rod([6.1,0,-3.2],[5.59,3.51,-3],.62,cedar,.31,9);
-  for(let i=0;i<10;i++){
-    const a=i*2.4,r=i<7?2.29:.95,x=5.59+Math.cos(a)*r,z=-3+Math.sin(a)*r,y=4.36+i*.245;
-    rod([5.82,2.03,-3.1],[x,y,z],.23,cedar,.08);
-    for(let j=0;j<5;j++){
-      const b=j*1.257;
-      ball([0xab3927,0xdf4925,0xf57425,0xffb438,0xffce53][Math.min(4,Math.floor(i/3)+(j===4?1:0))],
-        x+Math.cos(b)*.82,y+(j===4?.52:0),z+Math.sin(b)*.82,1.31,.81,1.22,1);
+  const pines=[[-9.63,1,1.24],[-8,4,.9],[-3.8,-7,1.18],[2.8,-8.5,1.4],[8.6,2,1.07],[10,0,1.56]];
+  if(valleyTree){
+    const foliage=toon({vertexColors:true});
+    const trees=new THREE.InstancedMesh(geo('pine',FLORA.pine),foliage,pines.length);
+    pines.forEach(([x,z,k],i)=>trees.setMatrixAt(i,M4(x,0,z,k,k,k,0,2.4*i)));
+    const maple=new THREE.InstancedMesh(geo('roundTree',FLORA.roundTree),foliage,1);
+    maple.setMatrixAt(0,M4(5.95,0,-3.1,1.94,1.84,1.94,0,.7));
+    maple.setColorAt(0,new THREE.Color(0xff643c));
+    for(const tree of [trees,maple]){
+      tree.castShadow=!!tier.shadow;tree.receiveShadow=true;root.add(tree);
     }
-  }
-  for(const [x,z,k] of [[-9.63,1,1.24],[-8,4,.9],[-3.8,-7,1.18],[2.8,-8.5,1.4],[8.6,2,1.07],[10,0,1.56]]){
-    const m=M4(x,0,z,k);
-    for(const p of grovePine(true,true))parts.push({...p,m:p.m.premultiply(m)});
+  }else{
+    rod([6.1,0,-3.2],[5.59,3.51,-3],.62,cedar,.31,9);
+    for(let i=0;i<10;i++){
+      const a=i*2.4,r=i<7?2.29:.95,x=5.59+Math.cos(a)*r,z=-3+Math.sin(a)*r,y=4.36+i*.245;
+      rod([5.82,2.03,-3.1],[x,y,z],.23,cedar,.08);
+      for(let j=0;j<5;j++){
+        const b=j*1.257;
+        ball([0xab3927,0xdf4925,0xf57425,0xffb438,0xffce53][Math.min(4,Math.floor(i/3)+(j===4?1:0))],
+          x+Math.cos(b)*.82,y+(j===4?.52:0),z+Math.sin(b)*.82,1.31,.81,1.22,1);
+      }
+    }
+    for(const [x,z,k] of pines){
+      const m=M4(x,0,z,k);
+      for(const p of grovePine(true,true))parts.push({...p,m:p.m.premultiply(m)});
+    }
   }
   for(let i=0;i<100;i++){
     const a=rng()*Math.PI*2,r=5+rng()*6.8,x=r*Math.sin(a),z=r*Math.cos(a);
@@ -5717,7 +5731,8 @@ function cropParts(t,s){
   return P;
 }
 const cropGeo = (t, s)=> fmGeo('crop_' + t + s, ()=> cropParts(t, s));
-const treeGeo = s=> fmGeo('tree' + s, ()=> treeParts(s));
+// Giữ mã giai đoạn 0–3 trong bản lưu. Mỗi giai đoạn dùng chung một lưới cho mọi vườn.
+const treeGeo = s=> valleyTree ? geo('fm_tree'+s,()=>valleyTree(THREE,'orange',s)) : fmGeo('tree' + s, ()=> treeParts(s));
 function decorParts(k){ const P = [];
   if(k === 'hoa'){ P.push({g:Cy(0.75, 0.8, 0.35, 10), m:M4(0, 0.17, 0), c:0xb8b4a6}, {g:Cy(0.68, 0.68, 0.06, 10), m:M4(0, 0.34, 0), c:0x6e4a2e}); for(let i = 0; i < 9; i++){ const a = i*2.4, r = i ? 0.45 : 0; P.push({g:Cy(0.02, 0.02, 0.3, 3), m:M4(Math.cos(a)*r, 0.5, Math.sin(a)*r), c:0x3f8a3a}, {g:Do(0.11), m:M4(Math.cos(a)*r, 0.68, Math.sin(a)*r), c:[0xf06a8a, 0xffd23a, 0xffffff, 0xc77dff][i % 4]}); } }
   else if(k === 'rao'){ for(let i = 0; i < 4; i++){ const x = -0.9 + i*0.6; P.push({g:BX(0.1, 0.7, 0.1), m:M4(x, 0.35, 0), c:0xfaf2e0}, {g:Do(0.12), m:M4(x, 0.78, 0), c:i % 2 ? 0xffd23a : 0xf6a0c0}); } P.push({g:BX(2.0, 0.08, 0.06), m:M4(0, 0.5, 0), c:0xfaf2e0}, {g:BX(2.0, 0.08, 0.06), m:M4(0, 0.25, 0), c:0xfaf2e0}); }
@@ -6038,7 +6053,7 @@ function fmRefresh(it){
       key = `Luống ${C.n.toLowerCase()} ${fmMine(p) ? 'của em' : 'của ' + fmOwner(p)}\n${S.st === 'dead' ? '🥀 cây đã chết' : S.st === 'wilt' ? '🥀 đang héo, cần tưới' : S.st === 'ripe' ? C.ic + ' chín rồi' : C.ic + ' lớn ' + Math.floor(S.prog*10)*10 + '%'}`; }
     if(key !== it.labKey){ it.labKey = key; if(it.lab){ world.remove(it.lab); disposeObj(it.lab); it.lab = null; }
       if(key){ it.lab = textSprite(key, {scale:0.4, bg:fmMine(p) ? 'rgba(40,90,40,.85)' : 'rgba(70,46,24,.85)', color:'#ffe6a3'}); it.lab.position.set(it.x, height(it.x, it.z) + 2.3, it.z); it.lab.visible = false; world.add(it.lab); } } }
-  if(it.kind === 'tree'){ const g = treeGeo(fmTree(grade, it.Z.ci)); if(it.mesh.geometry !== g){ it.mesh.geometry = g; if(it.mesh.children.length){ const o = it.mesh.children[0]; it.mesh.remove(o); outline(it.mesh, 0.04, true); } } } }
+  if(it.kind === 'tree'){ const g = treeGeo(fmTree(grade, it.Z.ci)); if(it.mesh.geometry !== g){ it.mesh.geometry = g; if(it.mesh.children.length){ const o = it.mesh.children[0]; it.mesh.remove(o); outline(it.mesh, valleyTree ? .014 : .04, true); } } } }
 function fmDecor(){ const S = W._fm, F = fmGet(); if(!S) return; if(FM.dec){ world.remove(FM.dec); disposeObj(FM.dec); FM.dec = null; } if(FM.mill){ world.remove(FM.mill.g); disposeObj(FM.mill.g); FM.mill = null; }
   const gA = S.gA, slots = [], dA = (a, b)=> Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   [9.6, 11.2].forEach((r, ri)=>{ for(let k = 0; k < 30; k++){ const a = gA + (k + ri*0.5)/30*Math.PI*2;
