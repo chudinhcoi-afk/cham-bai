@@ -371,7 +371,7 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
   <div class="howto">
     <div>🎮 <b>Di chuyển:</b> phím W A S D hoặc mũi tên · kéo chuột để xoay góc nhìn · lăn chuột để phóng to. Điện thoại: cần điều khiển bên trái, vuốt màn hình để xoay. Đến gần một chỗ rồi bấm nút giữa màn hình (phím E).</div>
     <div>🪣 <b>Giếng toán</b> ở mỗi khu vườn: chọn cỡ gầu rồi giải một câu toán. Đúng thì giếng cho nước: câu Nhận biết <b>+1 💧</b>, Thông hiểu <b>+2 💧</b>, Vận dụng <b>+3 💧</b>. Sai thì lần đó chưa có nước, dạng bài đó sẽ quay lại để em làm lại.</div>
-    <div>🌱 <b>Trồng cây:</b> gieo hạt vào luống đất trống, luống sẽ ghi tên em và bạn khác không gieo được. Cây lớn theo giờ thật: mỗi lần tưới đất ẩm 1 ngày, quá 1 ngày không tưới cây héo, quá 2 ngày cây chết. Chín thì thu hoạch mang về kho. Mỗi bạn chăm tối đa 2 luống cùng lúc. Cây cam lớn dần sau mỗi lần tưới, chín thì hái được cam.</div>
+    <div>🌱 <b>Trồng cây:</b> gieo hạt vào luống đất trống, luống sẽ ghi tên em và bạn khác không gieo được. Cây lớn theo giờ thật: mỗi lần tưới đất ẩm 1 ngày, quá 1 ngày không tưới cây héo, quá 2 ngày cây chết. Chín thì thu hoạch mang về kho. Mỗi vườn có 18 luống. Mỗi bạn chăm tối đa 4 luống cùng lúc trên toàn bản đồ. Cây cam lớn dần sau mỗi lần tưới, chín thì hái được cam.</div>
     <div>🛒 <b>Chợ</b> ở nhà: bán rau, cam, trứng, sữa lấy xu 🪙; mua hạt giống, gà, bò và đồ trang trí. 🐔 <b>Chuồng:</b> cho gà, bò ăn rau, một lúc sau nhặt trứng, lấy sữa.</div>
     <div>🌅 <b>Ngắm cảnh</b> ở cánh đồng hoa và đỉnh đồi: bảng điều khiển ẩn đi, có thể đổi giờ trong ngày và 📷 chụp ảnh nông trại.</div>
     <div>📜 <b>Nhiệm vụ và điểm thường xuyên:</b> mỗi chương có 5 nhiệm vụ, mỗi nhiệm vụ <b>2 điểm</b> (đủ 5 = 10 điểm): 💧 đúng 15 câu · 🧩 đúng ít nhất 70% số dạng · 🌾 đúng 5 câu Vận dụng (chương không có Vận dụng: 8 câu Thông hiểu) · 📅 làm bài 2 ngày, mỗi ngày từ 5 câu · 🏪 đạt <b>Phiên chợ cuối chương</b> (5 câu, đúng từ 4, tối đa 3 lượt/ngày). Xong nhiệm vụ nào là điểm tự gửi cho thầy/cô.</div>
@@ -4638,7 +4638,7 @@ function tutEvent(ev){ if(tut && TUT[tut.i].ev === ev) tutNext(); }
 function tutUpd(dt){ if(!tut) return; tut.tt += dt; const s = TUT[tut.i]; if(s.ok()) tutNext(); }
 
 /* ======================= NÔNG TRẠI =======================
-   Bản nông trại: không quái vật, không đánh nhau. Mỗi chương là một khu vườn (6 luống, cây cam, 🪣 Giếng toán, 🏪 Phiên chợ cuối chương).
+   Bản nông trại: không quái vật, không đánh nhau. Mỗi chương là một khu vườn (18 luống, cây cam, 🪣 Giếng toán, 🏪 Phiên chợ cuối chương).
    Giải toán ở giếng → giọt nước 💧 → tưới cây → thu hoạch → bán ở 🛒 Chợ (nhà) lấy xu 🪙 → mua hạt, gà, bò, đồ trang trí.
    Điểm thường xuyên: 5 nhiệm vụ mỗi chương, mỗi nhiệm vụ 2 điểm (save.tx[g][ci].k = {t1..t5: ngày xong}, X.b = 2 × số nhiệm vụ).
    Dữ liệu nông trại: save.fm (gửi lên game/kq/{mã}/{sbd}/fm). */
@@ -4683,7 +4683,7 @@ function fmInfo(){ const F = fmGet(), nTitle = Object.values(save.tx || {}).redu
    p: lúc gieo · w: lần tưới gần nhất · g: thời gian đã lớn (ms) tính tới lúc w · f: sau mốc này luống trống cho người khác.
    Tưới xong đất ẩm WET_H giờ (cây lớn); khô thì cây héo, héo quá WILT_H giờ thì chết; chín mà để quá RIPE_H giờ thì hỏng.
    Máy chưa vào lớp (máy thử, thực hành): luống riêng trên máy (save.fm.lp), không thấy luống của bạn. */
-const HR = 3600e3, WET_H = 24, WILT_H = 24, RIPE_H = 48, FREE_H = 24, MY_MAX = 2;
+const HR = 3600e3, WET_H = 24, WILT_H = 24, RIPE_H = 48, FREE_H = 24, MY_MAX = 4;
 const VU = {g:null, d:{}, at:0, rt:0, busy:false, pulling:false, noRule:false};
 const fmNow = ()=> Date.now();
 const fmOnline = ()=> !isGameTest() && !!(save.acct && !GUEST);
@@ -5104,7 +5104,20 @@ function fmSpots(gA){ const S = W._fm = {gA}, av = W._fmAv = [];
 const fmAvoid = (x, z)=> !!(W._fmAv && W._fmAv.some(([a, b, r])=> Math.hypot(x - a, z - b) < r));
 // điểm trong khu vườn: a theo hướng từ trại ra khu, b sang ngang
 function fmZP(Z, a, b){ const L = Math.hypot(Z.x, Z.z) || 1, fx = Z.x/L, fz = Z.z/L; return [Z.x + fx*a - fz*b, Z.z + fz*a + fx*b]; }
-const FM_PLOT = [[-3.4, 2.6], [0, 2.6], [3.4, 2.6], [-3.4, 6.1], [0, 6.1], [3.4, 6.1], [-3.4, 9.6], [0, 9.6], [3.4, 9.6]], FM_WELL = [0, -4.2], FM_TREE = [-5.6, -6.2], FM_STALL = [5.8, -5.4];
+// Chỉ số là mã luống trong cả save.fm.lp và game/vuon. Giữ nguyên 0–8.
+const FM_PLOT = [
+  [-3.4, 2.6], [0, 2.6], [3.4, 2.6],
+  [-3.4, 6.1], [0, 6.1], [3.4, 6.1],
+  [-3.4, 9.6], [0, 9.6], [3.4, 9.6],
+  [-10.2, 2.6], [-6.8, 2.6], [6.8, 2.6], [10.2, 2.6],
+  [-6.8, 6.1], [6.8, 6.1],
+  [-3.4, -.9], [0, -.9], [3.4, -.9]
+];
+function fmPlotOffset(Z, ab){
+  // Đưa hàng ngoài của vườn đầu sang phía đối diện để tránh vùng khóa chương 2.
+  return Z.idx===0 && ab[1]===9.6 ? [ab[0], -ab[1]] : ab;
+}
+const FM_WELL = [0, -4.2], FM_TREE = [-5.6, -6.2], FM_STALL = [5.8, -5.4];
 
 /* ---------- hình khối ---------- */
 const BX = (x, y, z)=> new THREE.BoxGeometry(x, y, z);
@@ -5882,10 +5895,16 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
   zones.forEach(Z=>{ if(Z.lock) return; const gy = height(Z.x, Z.z), P = [], at = ([a, b])=>{ const [x, z] = fmZP(Z, a, b); return [x, height(x, z), z]; }, face = (x, z)=> Math.atan2(Z.x - x, Z.z - z);
     const earth=new THREE.InstancedMesh(fmGeo('earth',fmEarthParts),FM.mat,FM_PLOT.length);
     earth.receiveShadow=true;world.add(earth);
-    FM_PLOT.forEach((ab, i)=>{ const [x, y, z] = at(ab), ry = Math.atan2(Z.x, Z.z); fmPut(P, soilParts(), x - Z.x, y - gy, z - Z.z, ry);
-      earth.setMatrixAt(i,M4(x,y,z,1,1,1,0,ry,0));
+    // Dùng chung lưới viền gỗ giữa các vườn, màu đất vẫn riêng từng luống.
+    const frames=new THREE.InstancedMesh(fmGeo('plotFrame',soilParts),FM.mat,FM_PLOT.length);
+    frames.castShadow=!!tier.shadow;world.add(frames);
+    const ry=Math.atan2(Z.x,Z.z);
+    FM_PLOT.forEach((ab, i)=>{ const [x, y, z] = at(fmPlotOffset(Z,ab));
+      const pose=M4(x,y,z,1,1,1,0,ry,0);
+      earth.setMatrixAt(i,pose);frames.setMatrixAt(i,pose);
       const cm = new THREE.Mesh(cropGeo('cai', 0), FM.mat); cm.position.set(x, y, z); cm.rotation.y = ry; cm.visible = false; world.add(cm);
       const it = {farm:true, kind:'plot', Z, i, x, z, r:1.9, mesh:cm, earth, ground:y}; FM.it.push(it); fmRefresh(it); });
+    if(tier.outline)outline(frames,.035,true);
     { const [x, y, z] = at(FM_WELL); const W = wellObj(); W.position.set(x, y, z); W.rotation.y = face(x, z); world.add(W); fmLabel('🪣 Giếng toán', x, y + 3.75, z, 0.62, 'rgba(20,70,110,.85)'); FM.it.push({farm:true, kind:'well', Z, x, z, r:2.5}); }
     { const [x, y, z] = at(FM_STALL); const market=makeMarket(true);
       market.group.position.set(x,y,z); market.group.rotation.y=face(x,z); world.add(market.group);
