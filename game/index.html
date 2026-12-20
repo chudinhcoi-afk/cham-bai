@@ -1255,6 +1255,114 @@ const SPRING_Z=124, SPRING_X=31, SPRING_R=21;
 function springRadius(a){
   return SPRING_R+(Math.sin(3*a)*1.5+Math.sin(5*a)*1.1+Math.sin(9*a)*.48)*THREE.MathUtils.smoothstep(1-Math.cos(a),.01,.1);
 }
+// Trục X dọc dòng chảy, gốc ở mép tràn, Y=0 là mặt nước hạ lưu.
+const WEIR_X=43,WEIR_Z=112,HEAD=1.55;
+function lakeLift(x,z,d){
+  if(x>WEIR_X+1.6||z<SPRING_Z-SPRING_R-8||d>=9)return 0;
+  return HEAD*(1-THREE.MathUtils.smoothstep(x,WEIR_X,WEIR_X+1.6))*
+    (1-THREE.MathUtils.smoothstep(d,3,9));
+}
+function brookSolid(x,z){
+  if(bridgeRail(x,z))return true;
+  const u=x-WEIR_X,v=z-WEIR_Z;
+  return (u>-1.55&&u<1.95&&Math.abs(v)<4.28)||
+    (Math.abs(u-5.1)<2.94&&Math.abs(v+1.03)<1.68);
+}
+function buildWeir(){
+  const site=new THREE.Group(),stone=[],wheel=[],foam=[],rand=fmRng(4529);
+  site.position.set(WEIR_X,brook.level-.34,WEIR_Z);world.add(site);
+  const oak=0x85442a,cedar=0xc77c40,band=0x354c52,brass=0xffbd55;
+  const block=(list,c,x,y,z,w,h,d,a=0)=>list.push({g:BX(w,h,d),c,m:M4(x,y,z,1,1,1,0,0,a)});
+  const shaft=(list,c,z,r,length)=>list.push({g:Cy(r,r,length,12),c,m:M4(0,0,z,1,1,1,Math.PI/2)});
+  const rock=()=>[0x758181,0x899795,0x616e72,0x98a399][Math.floor(rand()*4)];
+  block(stone,0x495962,-.22,.31,0,1.95,2.03,5.7);
+  for(let i=-5;i<=5;i++)block(stone,0xbac4b0,-.36,1.39,i*.46,1.65,.19,.45);
+  for(const side of [-1,1]){
+    // Hai mố xây đá, phần đế chìm vào bờ, đỉnh có rêu và đèn gỗ.
+    for(let row=0;row<6;row++){
+      for(let i=-1;i<=1;i++){
+        block(stone,rock(),i*.91+.12,row*.44-.42,side*3.14,.904,.432,1.52-row*.045);
+      }
+    }
+    block(stone,0xbcc5af,.12,2.09,side*3.14,2.86,.19,1.55);
+    for(let i=0;i<9;i++){
+      const x=rand()*2.44-1.12,z=side*(3.68+rand()*.24);
+      stone.push({g:Ic(1),c:i%2?0x6d954a:0x98bb53,m:M4(x,2.17,z,.25,.08+rand()*.16,.24)});
+    }
+    const z=side*3.1;
+    block(stone,oak,.85,2.57,z,.2,.89,.2);
+    block(stone,brass,.85,2.87,z,.38,.44,.38);
+    block(stone,band,.85,2.62,z,.49,.09,.49);
+    stone.push({g:Co(.49,.37,4),c:band,m:M4(.85,3.26,z,1,1,1,0,Math.PI/4)});
+    for(const q of [-1,1])for(const r of [-1,1])block(stone,oak,.85+q*.19,2.87,z+r*.19,.048,.48,.048);
+  }
+  const R=2.35,Y=2.05,X=5.1,Z=-1.03,N=16;
+  for(const s of [-1,1]){
+    const z=Z+s*1.12;
+    block(stone,rock(),X,-.27,z,3.48,1.22,.63);
+    for(const k of [-1,1]){
+      block(stone,oak,X+k*.67,1.24,z,.23,2.39,.26,k*.57);
+      block(stone,band,X+k*1.27,.36,z,.38,.22,.39);
+    }
+    block(stone,cedar,X,1.16,z,2,.16,.29);
+    block(stone,oak,X,Y-.22,z,1.23,.28,.39);
+    const h=s*.59;
+    for(let i=0;i<N;i++){
+      const a=i*Math.PI*2/N,b=a+Math.PI/N;
+      block(wheel,i%2?cedar:oak,1.13*Math.cos(a),1.13*Math.sin(a),h,2.15,.105,.13,a);
+      for(const r of [1.68,2.12]){
+        block(wheel,r<2?oak:cedar,r*Math.cos(b),r*Math.sin(b),h,2*r*Math.tan(Math.PI/N)+.02,.15,.16,b+Math.PI/2);
+      }
+      wheel.push({g:Oc(.085),c:brass,m:M4(2.12*Math.cos(a),2.12*Math.sin(a),h+s*.096)});
+      if(s===1){
+        block(wheel,0xa35b32,2.18*Math.cos(a),2.18*Math.sin(a),0,.36,.12,1.46,a);
+        block(wheel,0xf4b562,R*Math.cos(a),R*Math.sin(a),0,.066,.14,1.5,a);
+      }
+    }
+    shaft(wheel,band,s*.66,.43,.18);shaft(wheel,brass,s*.79,.31,.12);
+    shaft(wheel,brass,s*1.39,.2,.12);
+  }
+  shaft(wheel,oak,0,.4,1.19);shaft(wheel,band,0,.17,2.77);
+  function mesh(parts,material){
+    const m=new THREE.Mesh(sceneGeometry(parts),material);site.add(m);return m;
+  }
+  const frame=mesh(stone,toon({vertexColors:true})),rotor=mesh(wheel,toon({vertexColors:true}));
+  rotor.position.set(X,Y,Z);rotor.castShadow=frame.castShadow=tier.shadow;
+  for(let i=0;i<62;i++){
+    const lip=i<46,r=.085+rand()*.2;
+    foam.push({g:Ic(1),c:i%3?0xf2ffff:0x93ecea,m:M4(lip?1.62+rand()*.85:X+.66+rand()*.9,.05,
+      lip?rand()*4.54-2.27:Z+rand()*1.45-.725,r*1.42,r*.72,r)});
+  }
+  // Các dải nước trắng theo cùng mặt cong với dải suối.
+  for(let i=0;i<15;i++){
+    const z=-2.19+i*.31+rand()*.09,w=.04+rand()*.092;
+    for(let j=i%3;j<6;j++){
+      const a=HEAD*(1-(j/6)**2),b=HEAD*(1-((j+1)/6)**2);
+      block(foam,i%3?0x9ae4ed:0xe5ffff,.42+.22*(j+.5),(a+b)/2+.036,z,
+        Math.hypot(.22,b-a)+.018,.022,w*(1+j*.11),Math.atan2(b-a,.22));
+    }
+  }
+  const froth=mesh(foam,new THREE.MeshBasicMaterial({vertexColors:true}));
+  const drops=new THREE.InstancedMesh(Ic(1),new THREE.MeshBasicMaterial({color:0xd4ffff}),32);
+  drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);drops.frustumCulled=false;site.add(drops);
+  const seeds=Array.from({length:drops.count},(_,i)=>[i<23?1.78:X+1,i<23?rand()*4.4-2.2:Z+rand()*1.34-.67,rand(),.28+rand()*.56]);
+  const matrix=new THREE.Matrix4();
+  brook.mill=t=>{
+    const dx=player.position.x-WEIR_X,dz=player.position.z-WEIR_Z;
+    site.visible=dx*dx+dz*dz<130*130;
+    if(!site.visible)return;
+    rotor.rotation.z=t*.00085;
+    froth.position.y=.014*Math.sin(t*.006);
+    drops.visible=dx*dx+dz*dz<48*48;
+    if(!drops.visible)return;
+    for(let i=0;i<seeds.length;i++){
+      const [x,z,p,h]=seeds[i],u=(t*.00165+p)%1,r=.055*(1-u*u);
+      matrix.makeScale(r,r*1.7,r).setPosition(x+.86*u,4*h*u*(1-u),z);
+      drops.setMatrixAt(i,matrix);
+    }
+    drops.instanceMatrix.needsUpdate=true;
+  };
+}
 function makeBrook(){
   const rim=[],mouth=Math.asin(2.52/SPRING_R);
   for(let i=0;i<=112;i++){
@@ -1263,7 +1371,7 @@ function makeBrook(){
   }
   // Dòng chảy mở, từ cửa hồ qua cầu rồi khuất sau hai khúc ngoặt ngoài vùng đi bộ.
   const curve=new THREE.CatmullRomCurve3([
-    [SPRING_X,SPRING_Z],[40,SPRING_Z],[62,102],[81,69],
+    [SPRING_X,SPRING_Z],[35,122],[39,113],[WEIR_X,WEIR_Z],[54,WEIR_Z],[62,102],[81,69],
     [96,41],[101,15],[95,-16],[101,-48],[95,-78],[73,-92],[48,-83],
     [35,-65],[18,-57],[6,BRIDGE_Z],[-6,BRIDGE_Z],[-23,-65],[-39,-86],
     [-69,-88],[-90,-68],[-101,-38],[-96,-8],[-101,23],[-122,41],
@@ -1271,6 +1379,10 @@ function makeBrook(){
   ].map(([x,z])=>new THREE.Vector3(x,0,z)),false);
   curve.arcLengthDivisions=1024;
   const path=curve.getSpacedPoints(Math.ceil(curve.getLength()/1.7));
+  // Đoạn thẳng qua guồng. Chèn thêm lát cắt để nước tràn theo cung cong.
+  const start=path.findIndex(p=>p.x>WEIR_X-2),end=path.findIndex(p=>p.x>WEIR_X+9);
+  const slices=[-2,-1,0,.42,.64,.86,1.08,1.3,1.52,1.74,2,3.5,5,7,9];
+  path.splice(start,end-start,...slices.map(u=>new THREE.Vector3(WEIR_X+u,0,WEIR_Z)));
   const first=path[0],dir=path[1].clone().sub(first).normalize();
   rim[0]=[first.x-dir.z*2.52,first.z+dir.x*2.52];
   rim[rim.length-1]=[first.x+dir.z*2.52,first.z-dir.x*2.52];
@@ -1301,7 +1413,7 @@ function makeBrook(){
     }
     return Math.min(shore,Math.sqrt(best));
   }
-  return {path,rim,distance,level:FLAT[0].y};
+  return {path,rim,distance,crest:start,tail:start+slices.length,level:FLAT[0].y};
 }
 function bedHeight(x,z){
   let h=landHeight(x,z);
@@ -1311,12 +1423,13 @@ function bedHeight(x,z){
   if(x< -110 && d<25){
     const k=THREE.MathUtils.smoothstep(-x,110,142)*(1-THREE.MathUtils.smoothstep(d,3,25));
     h=THREE.MathUtils.lerp(h,brook.level+.45+.014*d*d,k);
-  }else if(d<10 && z>SPRING_Z-SPRING_R-8 && Math.abs(x)<45){
+  }else if(d<10 && z>SPRING_Z-SPRING_R-8 && Math.abs(x)<WEIR_X+13){
     h=THREE.MathUtils.lerp(brook.level+.25,h,THREE.MathUtils.smoothstep(d,3,10));
   }
-  if(d>=5.8)return h;
+  const rise=lakeLift(x,z,d);
+  if(d>=5.8)return h+rise;
   const depth=d<0?.76+Math.min(.62,-d*.1):.76*(1-THREE.MathUtils.smoothstep(d,1.1,2.85));
-  return THREE.MathUtils.lerp(brook.level-depth,h,THREE.MathUtils.smoothstep(d,3,5.8));
+  return rise+THREE.MathUtils.lerp(brook.level-depth,h,THREE.MathUtils.smoothstep(d,3,5.8));
 }
 function height(x,z){
   if(brook && onBridge(x,z))return brook.level+deckRise(z-BRIDGE_Z);
@@ -1368,19 +1481,23 @@ function carveBrook(geo){
 function buildBrook(){
   const {path,rim,level}=brook, rng=fmRng(876), P=[],lights=[];
   const xyz=[],uv=[],idx=[],colors=[];
-  const repeats=Math.round(path.length*1.7/7);
+  let flow=0,previousY=0;
   const last=path.length-1;
   for(let i=0;i<=last;i++){
     const {x,z}=path[i],width=2.52;
+    const fall=THREE.MathUtils.clamp((x-WEIR_X-.42)/1.32,0,1);
+    const y=level-.34+(i<brook.tail?HEAD*(1-fall*fall):0);
+    if(i)flow+=Math.hypot(path[i].distanceTo(path[i-1]),y-previousY);
+    previousY=y;
     const dir=path[Math.min(i+1,last)].clone().sub(path[Math.max(0,i-1)]).normalize();
     const k=xyz.length/3;
     for(const side of [-1,1]){
-      xyz.push(x+side*dir.z*width,level-.34,z-side*dir.x*width);
-      uv.push((side+1)/2,i*repeats/last);
+      xyz.push(x+side*dir.z*width,y,z-side*dir.x*width);
+      uv.push((side+1)/2,flow/7);
       colors.push(1,1,1,1-THREE.MathUtils.smoothstep(-x,158,204));
     }
     if(k)idx.push(k-2,k-1,k,k,k-1,k+1);
-    if(x< -130 || i===last || (Math.abs(x)<2.7 && Math.abs(z-BRIDGE_Z)<6) || (i%3 && Math.abs(z-BRIDGE_Z)>9))continue;
+    if((i>=brook.crest&&i<brook.tail) || x< -130 || i===last || (Math.abs(x)<2.7 && Math.abs(z-BRIDGE_Z)<6) || (i%3 && Math.abs(z-BRIDGE_Z)>9))continue;
     for(const side of [-1,1]){
       if(rng()>.64)continue;
       const r=side*(1.68+rng()*.78),u=x+r*dir.z,v=z-r*dir.x,y=bedHeight(u,v);
@@ -1399,21 +1516,22 @@ function buildBrook(){
       }
     }
   }
-  // Cùng cao độ và hai đỉnh cửa hồ với dải suối, không chồng hai lớp nước.
+  // Hồ liền mặt nước thượng lưu, kể cả các đài sen.
+  const lakeY=level-.34+HEAD;
   const center=xyz.length/3;
-  xyz.push(0,level-.34,SPRING_Z);uv.push(.5,-5);colors.push(.74,.92,1,1);
+  xyz.push(0,lakeY,SPRING_Z);uv.push(.5,-5);colors.push(.74,.92,1,1);
   for(let i=0;i<rim.length;i++){
     const [x,z]=rim[i];
-    xyz.push(x,level-.34,z);
+    xyz.push(x,lakeY,z);
     uv.push(.5-(z-SPRING_Z)/50,(x-SPRING_X)/7);
     colors.push(1,1,1,1);
     if(i)idx.push(center,center+i,center+i+1);
     if(i%3===0 && i>4 && i<rim.length-5){
       const u=x*.925,v=SPRING_Z+(z-SPRING_Z)*.925;
-      P.push({g:Cy(.43,.39,.045,8),c:0x689953,m:M4(u,level-.31,v)});
+      P.push({g:Cy(.43,.39,.045,8),c:0x689953,m:M4(u,lakeY+.03,v)});
       if(i%2)for(let j=0;j<6;j++){
         const a=j*Math.PI/3;
-        P.push({g:Ic(1,0),c:j%2?0xffb3bf:0xfff1cf,m:M4(u+.11*Math.cos(a),level-.22,v+.11*Math.sin(a),.16,.12,.075,0,-a)});
+        P.push({g:Ic(1,0),c:j%2?0xffb3bf:0xfff1cf,m:M4(u+.11*Math.cos(a),lakeY+.12,v+.11*Math.sin(a),.16,.12,.075,0,-a)});
       }
     }
   }
@@ -1468,6 +1586,7 @@ function buildBrook(){
   const bridge=new THREE.Mesh(sceneGeometry(P),toon({vertexColors:true}));
   bridge.castShadow=tier.shadow;bridge.receiveShadow=true;
   world.add(bridge,new THREE.Mesh(sceneGeometry(lights),new THREE.MeshBasicMaterial({vertexColors:true})));
+  buildWeir();
 }
 
 function landHeight(x,z){
@@ -1614,9 +1733,9 @@ function schoolMove(p,ox,oz){
     else if(!meadowBlocked(p.x,oz))p.z=oz;
     else {p.x=ox;p.z=oz;}
   }
-  if(brook && bridgeRail(p.x,p.z)){
-    if(!bridgeRail(ox,p.z))p.x=ox;
-    else if(!bridgeRail(p.x,oz))p.z=oz;
+  if(brook && brookSolid(p.x,p.z)){
+    if(!brookSolid(ox,p.z))p.x=ox;
+    else if(!brookSolid(p.x,oz))p.z=oz;
     else {p.x=ox;p.z=oz;}
   }
 }
@@ -3450,7 +3569,7 @@ function toast(t, ms = 1800, big){ const el = $('toast'); el.innerHTML = t; el.c
 // Mỗi tài khoản lưu riêng từng vùng. Giữ bốn phần tử đầu tương thích với bản cũ.
 function validSpot(x,z){
   if(!Number.isFinite(x)||!Number.isFinite(z)||Math.max(Math.abs(x),Math.abs(z))>PLAY+1e-6)return false;
-  if(schoolBlocked(x,z)||(brook && bridgeRail(x,z)))return false;
+  if(schoolBlocked(x,z)||(brook && brookSolid(x,z)))return false;
   // Cùng bán kính với va chạm trong loop, cho phép sai số tại mép.
   return !zones.some(Z=>Z.lock && Math.hypot(x-Z.x,z-Z.z)<Z.r+.6-1e-6);
 }
@@ -8523,7 +8642,7 @@ function loop(t){
   else if(!inQuiz && !cine && !LAB.sight && !VIEW.on && !snFrozenMe()){
     let mx = 0, mz = 0; if(keys['w'] || keys['arrowup']) mz += 1; if(keys['s'] || keys['arrowdown']) mz -= 1; if(keys['a'] || keys['arrowleft']) mx += 1; if(keys['d'] || keys['arrowright']) mx -= 1;
     mx -= joyV.x; mz -= joyV.y;
-    const L = Math.hypot(mx, mz), wet = player.position.y < W.wl - 0.2 || (brook && player.position.y<brook.level-.34 && brook.distance(player.position.x,player.position.z)<2.1), act = hero.action, slow = act && /attack|skill|victory|revive/.test(act) ? 0.25 : act && /toss/.test(act) ? 0.55 : 1; moveAmt = L > 0.05 ? Math.min(1, L) : 0;
+    const L = Math.hypot(mx, mz), wet = player.position.y < W.wl - 0.2 || (brook && brook.distance(player.position.x,player.position.z)<2.1 && player.position.y<brook.level-.34+lakeLift(player.position.x,player.position.z,0)), act = hero.action, slow = act && /attack|skill|victory|revive/.test(act) ? 0.25 : act && /toss/.test(act) ? 0.55 : 1; moveAmt = L > 0.05 ? Math.min(1, L) : 0;
     if(L > 0.05 && (!airborne()||flight.phase==="cruise")){ const sp = mountSpeed(activeMount())*(wet ? 0.6 : 1)*slow*snSpd()*Math.min(1, L)*dt, sx = Math.sin(yaw), cz = Math.cos(yaw); const vx = (mx*cz + mz*sx)/Math.max(1, L), vz = (-mx*sx + mz*cz)/Math.max(1, L);
       const ox = player.position.x, oz = player.position.z;
       player.position.x = Math.max(-PLAY, Math.min(PLAY, player.position.x + vx*sp)); player.position.z = Math.max(-PLAY, Math.min(PLAY, player.position.z + vz*sp));
@@ -8624,7 +8743,7 @@ function loop(t){
   for(let i = fx.length - 1; i >= 0; i--){ const f = fx[i]; f.life -= dt; if(f.upd) f.upd(f, dt); if(f.life <= 0){ f.parent.remove(f.obj); disposeFx(f.obj); fx.splice(i, 1); } }
   // cảnh vật chuyển động: cờ, nước, mây, hạt
   zones.forEach(Z=>{ if(Z.flag){ const a = Z.flag.geometry.attributes.position.array, b = Z.flagBase; for(let i = 0; i < a.length; i += 3){ const u = b[i]/1.8; a[i + 2] = b[i + 2] + Math.sin(t*0.006 - b[i]*3)*0.18*u; } Z.flag.geometry.attributes.position.needsUpdate = true; } Z.mark.material.opacity = 0.16 + Math.sin(t*0.002 + Z.idx)*0.08; const zd = Math.hypot(player.position.x - Z.x, player.position.z - Z.z); Z.lab.visible = !cine && zd > 8 && zd < 45; });
-  if(brook?.tex)brook.tex.offset.y=-(t*.00014%1);
+  if(brook?.tex){brook.tex.offset.y=-(t*.00024%1);brook.mill(t);}
   if(water && water.material.map){ water.material.map.offset.x = (t*(0.00002)) % 1; water.material.map.offset.y = (t*0.000013) % 1; }
   clouds.forEach(c=>{ c.position.x += dt*1.5; if(c.position.x - player.position.x > 160) c.position.x -= 320; if(c.position.x - player.position.x < -160) c.position.x += 320; if(c.position.z - player.position.z > 160) c.position.z -= 320; if(c.position.z - player.position.z < -160) c.position.z += 320; });
   updAmbient(dt, t);
@@ -8687,6 +8806,7 @@ function drawMini(){
     mx.strokeStyle='#65d8ec';mx.lineWidth=3.9*k;mx.beginPath();
     for(let i=0;i<brook.path.length;i+=3){const {x,z}=brook.path[i];mx.lineTo(...P(x,z));}mx.stroke();
     mx.beginPath();for(const [x,z] of brook.rim)mx.lineTo(...P(x,z));mx.closePath();mx.fillStyle=mx.strokeStyle;mx.fill();
+    const [wx,wz]=P(WEIR_X+5,WEIR_Z-1);mx.beginPath();mx.arc(wx,wz,3.2,0,Math.PI*2);mx.strokeStyle="#ffce78";mx.lineWidth=1.7;mx.stroke();
     mx.strokeStyle='#f7b460';mx.lineWidth=3.2*k;mx.beginPath();
     mx.moveTo(...P(0,BRIDGE_Z-BRIDGE_HALF));mx.lineTo(...P(0,BRIDGE_Z+BRIDGE_HALF));mx.stroke();
   }
