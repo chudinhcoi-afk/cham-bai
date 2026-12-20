@@ -79,6 +79,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-
 #flightBar button{min-width:33px}
 #mountActions #phoenixAction,#flightBar #flyToggle{background:linear-gradient(145deg,#973044,#b85822)}
 #mountActions button{padding:7px 9px;border:1px solid #ffda80;border-radius:16px;background:linear-gradient(135deg,#103c44,#196760);color:#ffedbe;font:700 13px/1.35 system-ui;box-shadow:0 2px 6px #132d343b;white-space:nowrap;cursor:pointer}
+#mountActions #nimbusAction{background:linear-gradient(135deg,#96501e,#7a3a23);color:#fff4c2}
 #mountActions #foxAction{background:linear-gradient(140deg,#295180,#574388)}
 #turtleAction{background:#154a3b!important}
 @media(max-width:600px){#mountActions button{font-size:11px;padding:7px 5px}}
@@ -401,6 +402,7 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
   <div id="hud"><div id="mountActions"><button type="button" id="cubAction" title="Hổ Con Ham Học" hidden>🐯 Thuần hóa</button><button type="button" id="turtleAction" title="Rùa Con Chăm Chỉ" hidden>🐢 Rùa</button>
     <button type="button" id="phoenixAction" title="Phượng Hoàng Bình Minh" hidden>🔥 Phượng</button>
     <button type="button" id="foxAction" title="Hồ Ly Tuyết Chín Đuôi" hidden>🦊 Hồ ly</button>
+    <button type="button" id="nimbusAction" title="Cân Đẩu Vân" hidden>☁️ Mây</button>
     <div id="flightBar" hidden><button id="flyToggle" title="Cất hoặc hạ cánh (G)">Cất cánh</button>
       <button id="flyDown" aria-label="Hạ thấp (V)" hidden>−</button><span id="flyLevel" hidden></span><button id="flyUp" aria-label="Bay cao (B)" hidden>+</button></div></div><div class="av" id="avTxt">?</div><div class="bars"><div class="nm" id="hudName"></div>
     <div class="pbar"><div id="hpBar" style="background:linear-gradient(90deg,#e5484d,#ff7a59)"></div><span id="hpTxt"></span></div>
@@ -481,10 +483,11 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-const [{floweringTree},{makeSnowFox},{valleyTree}]=await Promise.all([
+const [{valleyTree},{floweringTree},{makeSnowFox},{makeNimbus}]=await Promise.all([
   import('./valley-trees.js').catch(()=>({})),
   import('./campus-bloom.js').catch(()=>({})),
-  import('./snow-fox.js').catch(()=>({}))
+  import('./snow-fox.js').catch(()=>({})),
+  import('./nimbus.js').catch(()=>({}))
 ]);
 import {createHero as create3DHero} from './hero.js';
 import {drawnHero, DRAWN_STYLES} from './drawn.js';
@@ -3582,7 +3585,7 @@ function askQuiz(M){
     let step = 0, right = 0, rvOk = 0, offN = 0, wrong = 0, stopped = false; const tms = [], det = [], WBK = M.kind === 'wb'; const RDO = M.kind === 'redo', MKT = M.kind === 'market', CUB = M.kind === 'cub', big = CUB || M.kind === 'boss' || M.kind === 'guard' || RDO || MKT, total = CUB ? M.deck.length : WBK ? Infinity : M.kind === 'guard' || RDO || MKT ? 5 : big ? 3 : 1;
     const one = ()=>{
       M._qi = step; const q = shuffleQ(pickQuestion(M)); curQ = q; const tq = Date.now(); QZ.kind = M.kind; const fig = /class="fig"/.test(q.q), secs = qSecs(q, fig); let left = secs, done = false;
-      $('quiz').classList.remove('hidden'); $('qFace').textContent = CUB ? (M.pet==='fox'?'🦊':M.pet==='phoenix'?'🔥':M.pet==='turtle'?'🐢':'🐯') : M.kind === 'snow' ? '❄️' : M.kind === 'well' ? '🪣' : MKT ? '🏪' : RDO ? '📝' : WBK ? '👨‍🏫' : M.kind === 'boss' ? '👹' : M.kind === 'guard' ? '🛡' : {slime:'🟢', golem:'🗿', bat:'🦇', spirit:'👻', spider:'🕷'}[M.type];
+      $('quiz').classList.remove('hidden'); $('qFace').textContent = CUB ? (M.pet==='nimbus'?'☁️':M.pet==='fox'?'🦊':M.pet==='phoenix'?'🔥':M.pet==='turtle'?'🐢':'🐯') : M.kind === 'snow' ? '❄️' : M.kind === 'well' ? '🪣' : MKT ? '🏪' : RDO ? '📝' : WBK ? '👨‍🏫' : M.kind === 'boss' ? '👹' : M.kind === 'guard' ? '🛡' : {slime:'🟢', golem:'🗿', bat:'🦇', spirit:'👻', spider:'🕷'}[M.type];
       $('qSay').innerHTML = (CUB ? `Chặng ${M.stage+1}/${mountSteps(M.pet).length} · Câu ${step+1}/5 · Đã đúng ${right}/${M.need}` : WBK ? `Thầy Định hỏi em! Câu ${step + 1} <span style="font-size:15px;letter-spacing:2px">${'❤️'.repeat(WB_LIVES - wrong)}${'🤍'.repeat(wrong)}</span>` : big ? `${RDO ? '🔁 Bài làm lại gỡ điểm trừ' : MKT ? '🏪 Phiên chợ cuối chương' : M.kind === 'guard' ? 'Hộ vệ chương' : 'Trùm'}${RDO || MKT ? '' : ' đố bạn!'} (câu ${step + 1}/${total})` : M.kind === 'snow' ? 'Ông già Noel đố em! Đúng thì được cầu tuyết ❄️' : M.kind === 'well' ? 'Giếng toán đố em! Đúng thì được nước tưới cây 💧' : 'Quái vật đố bạn!') + (q.rv ? `<span class="tag">${FARM ? '🔁 Dạng từng sai' : '🔁 Câu báo thù'}</span>` : '') + (isWordQ(q) ? `<span class="tag" style="background:#7fd1ff">📝 Lời văn · ${mmss(secs)}</span>` : q.m === 'VD' ? `<span class="tag" style="background:#c9b8ff">⏳ Vận dụng · ${mmss(secs)}</span>` : '') + (eqStat('time') ? `<span class="tag" style="background:#ffe08a">⌛ +${eqStat('time')}% thời gian</span>` : '') + ((save.streak || 0) >= 2 ? `<span class="tag" style="background:#ffd23a">🔥 ${save.streak}</span>` : '');
       $('qMeta').innerHTML = `${M.name}${WBK || RDO || M.lvl === '' ? '' : ' · Lv' + M.lvl} · ${META[grade][q.c].ten} · ${({NB:'Nhận biết', TH:'Thông hiểu', VD:'Vận dụng'})[q.m] || ''}<br><span style="color:#ffb0a0">🔒 Rời màn hình / chuyển tab khi đang trả lời = câu sai + trừ điểm chương (tăng dần)</span>${M.kind === 'guard' && !FARM ? `<span id="qCap" style="color:#ffd76a">${QZ.cap ? '<br>' + QZ.cap : ''}</span>` : ''}`;
       let lock = fastQ() ? 0 : LOCK_S[q.m] + (fig ? 3 : 0) || 0; const lock0 = lock;
@@ -3665,7 +3668,7 @@ function dim(k){ skyMat.uniforms.dim.value = k; hemi.intensity = W._hemi*(1 - 0.
 /* ======================= ĐIỀU KHIỂN ======================= */
 let keys = {}, joyV = {x:0, y:0}, rotAcc = 0, moveAcc = 0;
 addEventListener('keydown', e=>{ if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return; if(inQuiz || !running) return; keys[e.key.toLowerCase()] = true;
-  if(!e.repeat&&activeMount()==='phoenix'&&['g','b','v'].includes(e.key.toLowerCase()))flyCommand(({g:0,b:4,v:-4})[e.key.toLowerCase()]);
+  if(!e.repeat&&flyingMount(activeMount())&&['g','b','v'].includes(e.key.toLowerCase()))flyCommand(({g:0,b:4,v:-4})[e.key.toLowerCase()]);
   if(SN.on && (e.key === ' ' || e.key.toLowerCase() === 'f')){ e.preventDefault(); if(!e.repeat) snAimStart('key'); } if(e.key === ' ' && !FARM){ e.preventDefault(); attack(); } if(e.key.toLowerCase() === 'q'){ if(SN.on){ if(!e.repeat) snBlink(); } else skill(); } if(SN.on && e.key.toLowerCase()==='c' && !e.repeat) snHide(); if(SN.on && e.key === 'Shift' && !e.repeat) snSprint(); if(SN.on && (e.key.toLowerCase() === 'r' || e.key === 'Tab') && !e.repeat){ e.preventDefault(); snNextLock(); } if(e.key.toLowerCase() === 'e') challenge(near); if(e.key.toLowerCase() === 'i') openEquip(); });
 addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; if(SN.aim && (e.key === ' ' || e.key.toLowerCase() === 'f')) snAimEnd('key'); });
 let drag = null;
@@ -4364,6 +4367,8 @@ function makeDawnPhoenix(){
   }
   return {root,tick};
 }
+const nimbusSteps=['Gom sương','Dệt mây','Đón gió','Kết ngọc','Lướt núi','Vượt thác','Rẽ mây','Đuổi trăng','Chạm sao','Cân Đẩu Vân'];
+const flyingMount=kind=>kind==='phoenix'||kind==='nimbus';
 const phoenixSteps=['Nhặt lông lửa','Ủ trứng','Gọi bình minh','Tập vỗ cánh','Đọc hướng gió','Lượn qua đồi','Vượt tầng mây','Đón nắng','Chạm chân trời','Sải cánh'];
 const flight={phase:'ground',alt:18,above:0,check:0,clear:false};
 const airborne=()=>flight.phase!=='ground';
@@ -4379,14 +4384,14 @@ function safeLanding(x,z){
     const a=x+dx,b=z+dz;
     if(schoolBlocked(a,b)||W._trees?.has(Math.floor(a)*512+Math.floor(b))||Math.abs(height(a,b)-y)>1.08)return false;
   }
-  return !FM.it.some(it=>!['view','cub','turtle','phoenix','fox'].includes(it.kind)&&Math.hypot(x-it.x,z-it.z)<1.85);
+  return !FM.it.some(it=>!['view','cub','turtle','phoenix','fox','nimbus'].includes(it.kind)&&Math.hypot(x-it.x,z-it.z)<1.85);
 }
 function resetFlight(){
   flight.phase='ground';flight.above=flight.check=0;flight.alt=18;
   if(flight.ring)flight.ring.visible=false;
 }
 function flyCommand(delta){
-  if(!cubReady()||activeMount()!=='phoenix'||!$('quest').classList.contains('hidden'))return;
+  if(!cubReady()||!flyingMount(activeMount())||!$('quest').classList.contains('hidden'))return;
   if(delta){
     if(flight.phase==='cruise')flight.alt=THREE.MathUtils.clamp(flight.alt+delta,14,34);
     return;
@@ -4418,7 +4423,7 @@ function flyHeight(dt){
   return base+f.above;
 }
 function flightHud(mounted){
-  const bar=$('flightBar'),off=mounted!=='phoenix';
+  const bar=$('flightBar'),off=!flyingMount(mounted);
   if(bar.hidden!==off)bar.hidden=off;
   if(off)return;
   const f=flight,btn=$('flyToggle');
@@ -4437,7 +4442,7 @@ const cubSteps=['Làm quen','Chia sẻ cuốn sách','Tìm dấu chân','Vượt
 const turtleSteps=['Hạt sen','Vượt bãi đá','Đếm vòng mai','Đọc dòng nước','Giải mật thư','Ngược dòng','Đỉnh thác','Hoa sen nở'];
 const TURTLE_COST=30,TURTLE_MS=15*60*1000;
 const foxSteps=['Dấu chân tuyết','Ánh trăng non','Rừng sương','Hồ băng','Chuông ngọc','Đường sao','Đỉnh mây','Trăng tròn','Chín đuôi kết duyên'];
-const mountSteps=kind=>kind==='fox'?foxSteps:kind==='phoenix'?phoenixSteps:kind==='turtle'?turtleSteps:cubSteps;
+const mountSteps=kind=>kind==='nimbus'?nimbusSteps:kind==='fox'?foxSteps:kind==='phoenix'?phoenixSteps:kind==='turtle'?turtleSteps:cubSteps;
 const mountKey=(kind,g,i)=>kind+'_'+g+'_'+i;
 function mountLevel(kind,g){
   const steps=mountSteps(kind),i=steps.findIndex((_,j)=>!save.qd?.[mountKey(kind,g,j)]);
@@ -4449,6 +4454,7 @@ const turtleLeft=g=>Math.max(0,Math.ceil(((save.fm?.turtleUntil?.[g]||0)-Date.no
 function activeMount(){
   if(!cubReady())return null;
   const choice=save.cubRide?.[grade];
+  if(choice==='nimbus')return makeNimbus&&mountOwned(choice,grade)?choice:null;
   if(choice==='fox')return makeSnowFox && mountOwned(choice,grade)?choice:null;
   if(choice==='phoenix')return mountOwned(choice,grade)?choice:null;
   if(choice==='turtle'){
@@ -4479,6 +4485,7 @@ function rentTurtle(g){
   fmSave();syncSoon(300);toggleMount('turtle');
   toast('🐢 Đã thuê rùa 15 phút · −30 xu',2100);
 }
+$('nimbusAction').onclick=()=>toggleMount('nimbus');
 $('foxAction').onclick=()=>toggleMount('fox');
 $('phoenixAction').onclick=()=>toggleMount('phoenix');
 $('cubAction').onclick=()=>toggleMount('cub');
@@ -4514,23 +4521,24 @@ function cubDeck(stage){
 }
 function cubPanel(box,msg='',kind='cub'){
   const g=running?grade:save.acct?.khoi||grade,i=mountLevel(kind,g),steps=mountSteps(kind),done=i===steps.length;
-  const isF=kind==='fox',isP=kind==='phoenix',isT=kind==='turtle',name=isF?'Hồ Ly Tuyết Chín Đuôi':isP?'Phượng Hoàng Bình Minh':isT?'Rùa Con Chăm Chỉ':'Hổ Con Ham Học';
-  const active=cubReady()&&!airborne(),need=i>=(isP||isF?4:5)?5:4,owned=mountOwned(kind,g),left=isT&&!owned?turtleLeft(g):0;
+  const isN=kind==='nimbus',isF=kind==='fox',isP=kind==='phoenix',isT=kind==='turtle',name=isN?'Cân Đẩu Vân':isF?'Hồ Ly Tuyết Chín Đuôi':isP?'Phượng Hoàng Bình Minh':isT?'Rùa Con Chăm Chỉ':'Hổ Con Ham Học';
+  const active=cubReady()&&!airborne(),need=i>=(isN||isP||isF?4:5)?5:4,owned=mountOwned(kind,g),left=isT&&!owned?turtleLeft(g):0;
   const panel=document.createElement('section');
   panel.style.cssText='background:linear-gradient(120deg,#173e40,#193044);border:1px solid #dca955;border-radius:16px;padding:14px;margin:12px 0;color:#fff3d2;font-size:14px;line-height:1.5';
   panel.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px">
-    <button class="ibtn" data-tab="cub" aria-pressed="${!isT&&!isP&&!isF}">🐯 Hổ con</button>
+    <button class="ibtn" data-tab="cub" aria-pressed="${!isN&&!isT&&!isP&&!isF}">🐯 Hổ con</button>
     <button class="ibtn" data-tab="turtle" aria-pressed="${isT}">🐢 Rùa con</button>
     <button class="ibtn" data-tab="phoenix" aria-pressed="${isP}">🔥 Phượng hoàng</button>
+    ${makeNimbus?'<button class="ibtn" data-tab="nimbus" aria-pressed="'+isN+'">☁️ Cân Đẩu Vân</button>':''}
     ${makeSnowFox?'<button class="ibtn" data-tab="fox" aria-pressed="'+isF+'">🦊 Hồ ly</button>':''}</div>
     <b style="color:#ffda88;font-size:17px">${name}</b> · Lớp ${g}
-    <div>${isF?'Chạy nhanh hơn đi bộ 50%. Chín đuôi hạ xuống khi chạy.':isP?'Nhấn Cất cánh (G), dùng + (B) hoặc − (V) để đổi độ cao. Vòng xanh báo có thể đáp.':isT?'Đi chậm hơn đi bộ 35%. Chậm mà chắc!':'Đi nhanh hơn đi bộ 35%.'}</div>
+    <div>${isF?'Chạy nhanh hơn đi bộ 50%. Chín đuôi hạ xuống khi chạy.':isP||isN?'Nhấn Cất cánh (G), dùng + (B) hoặc − (V) để đổi độ cao. Vòng xanh báo có thể đáp.':isT?'Đi chậm hơn đi bộ 35%. Chậm mà chắc!':'Đi nhanh hơn đi bộ 35%.'}</div>
     ${msg?'<div style="color:#ffe29b;font-weight:bold">'+msg+'</div>':''}
     ${left?'<div>Đang thuê · Còn <b id="turtleClock">'+mmss(left)+'</b></div>':''}
-    ${active&&(owned||left)?'<button class="ibtn" data-ride>'+(activeMount()===kind?'Xuống ':'Cưỡi ')+(isF?'hồ ly':isP?'phượng hoàng':isT?'rùa':'hổ')+'</button>':''}
+    ${active&&(owned||left)?'<button class="ibtn" data-ride>'+(activeMount()===kind?'Xuống ':'Cưỡi ')+(isN?'Cân Đẩu Vân':isF?'hồ ly':isP?'phượng hoàng':isT?'rùa':'hổ')+'</button>':''}
     ${done?'<b>Đã thuần hóa vĩnh viễn!</b>':`
       <div style="display:flex;gap:5px;margin:9px 0">${steps.map((title,n)=>`<span title="${title}" style="flex:1;text-align:center;border-radius:8px;background:${n<i?'#21755e':n===i?'#ffcf75':'#112633'};color:${n===i?'#352411':'white'}">${n<i?'✓':n+1}</span>`).join('')}</div>
-      <b>Chặng ${i+1}/${steps.length} · ${steps[i]}</b><br>Đúng ${need}/5 câu để qua chặng. ${isP||isF?'Ưu tiên câu vận dụng. Từ chặng 5 cần đúng cả 5 câu. ':isT?'Ưu tiên câu vận dụng. Ba chặng cuối phải đúng hết. ':''}Rời màn hình phải làm lại chặng này. Hoàn thành để sở hữu vĩnh viễn.
+      <b>Chặng ${i+1}/${steps.length} · ${steps[i]}</b><br>Đúng ${need}/5 câu để qua chặng. ${isN||isP||isF?'Ưu tiên câu vận dụng. Từ chặng 5 cần đúng cả 5 câu. ':isT?'Ưu tiên câu vận dụng. Ba chặng cuối phải đúng hết. ':''}Rời màn hình phải làm lại chặng này. Hoàn thành để sở hữu vĩnh viễn.
       <div style="margin-top:8px">${active?'<button data-stage class="ibtn" style="background:#ffd279;color:#392814">'+(i?'Tiếp tục thử thách':'Bắt đầu thuần hóa')+'</button>':airborne()?'Hạ cánh để thử thách.':'Vào nông trại để thử thách.'}</div>
     `}
     ${active&&isT&&!owned&&!left?`<div style="border-top:1px solid #ffffff44;padding-top:10px;margin-top:10px">
@@ -4549,7 +4557,7 @@ function cubPanel(box,msg='',kind='cub'){
   if(done)return;
   panel.querySelector('[data-stage]').onclick=async()=>{
     if(!cubReady()||grade!==g||i!==mountLevel(kind,g))return;
-    const deck=cubDeck(i+(isP||isF?4:isT?3:0));
+    const deck=cubDeck(i+(isN||isP||isF?4:isT?3:0));
     if(!deck)return openQuest('Chưa đủ 5 câu khác nhau. Hãy thử lại khi có thêm chương mở.',kind);
     $('quest').classList.add('hidden');
     const owner=save,qr=await fmQuiz({kind:'cub',name,lvl:'',deck,stage:i,need,pet:kind});
@@ -4563,15 +4571,16 @@ function cubPanel(box,msg='',kind='cub'){
     if(running)openQuest(qr.right+'/5 · '+(pass?i===steps.length-1?name+' đã chọn em làm bạn!':'Đã vượt chặng '+(i+1)+'!':qr.off?'Em đã rời màn hình. Hãy làm lại chặng này.':'Cần đúng '+need+' câu. Cùng thử lại nhé!'),kind);
   };
 }
-let cub=null,turtle=null,phoenix=null,fox=null;
+let cub=null,turtle=null,phoenix=null,fox=null,nimbus=null;
 const pets=[];
 function placeCub(){
   if(!cub){
     cub=makeScholarCub();turtle=makeDiligentTurtle();phoenix=makeDawnPhoenix();
+    if(makeNimbus)nimbus=makeNimbus(THREE);
     if(makeSnowFox)fox=makeSnowFox(THREE);
     flight.ring=new THREE.Mesh(new THREE.RingGeometry(1.23,1.38,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x75ffe3,side:THREE.DoubleSide}));
     flight.ring.visible=false;scene.add(flight.ring);
-    for(const [pet,kind,id,title] of [[cub,'cub','cubAction','🐯 Hổ Con Ham Học'],[turtle,'turtle','turtleAction','🐢 Rùa Con Chăm Chỉ'],[phoenix,'phoenix','phoenixAction','🔥 Phượng Hoàng Bình Minh'],[fox,'fox','foxAction','🦊 Hồ Ly Tuyết Chín Đuôi']]){
+    for(const [pet,kind,id,title] of [[cub,'cub','cubAction','🐯 Hổ Con Ham Học'],[turtle,'turtle','turtleAction','🐢 Rùa Con Chăm Chỉ'],[phoenix,'phoenix','phoenixAction','🔥 Phượng Hoàng Bình Minh'],[nimbus,'nimbus','nimbusAction','☁️ Cân Đẩu Vân'],[fox,'fox','foxAction','🦊 Hồ Ly Tuyết Chín Đuôi']]){
       if(!pet)continue;
       pet.kind=kind;pet.btn=$(id);
       pet.label=textSprite(title,{scale:.62,bg:'rgba(25,58,52,.94)',color:'#ffdf90'});
@@ -4579,10 +4588,10 @@ function placeCub(){
     }
   }
   for(const pet of pets){
-    const a=W._gA+(pet===fox?-.45:pet===phoenix ? .45:pet===cub?1.09:-1.09),r=pet===phoenix||pet===fox?8:4.65,x=campPos.x+r*Math.cos(a),z=campPos.z+r*Math.sin(a);
+    const a=W._gA+(pet===nimbus?1.08:pet===fox?-.45:pet===phoenix ? .45:pet===cub?1.09:-1.09),r=pet===nimbus?9.5:pet===phoenix||pet===fox?8:4.65,x=campPos.x+r*Math.cos(a),z=campPos.z+r*Math.sin(a);
     pet.home=new THREE.Vector3(x,height(x,z),z);
     pet.angle=Math.atan2(campPos.x-x,campPos.z-z);
-    pet.label.position.copy(pet.home);pet.label.position.y+=pet===fox?5.38:pet===phoenix?4.28:pet===cub?3.84:3.28;
+    pet.label.position.copy(pet.home);pet.label.position.y+=pet===nimbus?2.5:pet===fox?5.38:pet===phoenix?4.28:pet===cub?3.84:3.28;
     FM.it.push({kind:pet.kind,farm:true,x,z,r:3.5});
   }
 }
@@ -4632,8 +4641,8 @@ function updateMounts(dt,mounted){
     if(btn.hidden===show)btn.hidden=!show;
     if(show){
       const left=isT?turtleLeft(grade):0;
-      const mode=on?'Xuống':kind==='fox'?'Hồ ly':kind==='phoenix'?'Phượng':left||mountOwned(kind,grade)?'Cưỡi':isT?'Rùa':'Thuần hóa';
-      const label=(kind==='fox'?'🦊 ':kind==='phoenix'?'🔥 ':isT?'🐢 ':'🐯 ')+mode+(left?' '+mmss(left):'');
+      const mode=on?'Xuống':kind==='nimbus'?'Mây':kind==='fox'?'Hồ ly':kind==='phoenix'?'Phượng':left||mountOwned(kind,grade)?'Cưỡi':isT?'Rùa':'Thuần hóa';
+      const label=(kind==='nimbus'?'☁️ ':kind==='fox'?'🦊 ':kind==='phoenix'?'🔥 ':isT?'🐢 ':'🐯 ')+mode+(left?' '+mmss(left):'');
       if(btn.dataset.mode!==label){btn.dataset.mode=label;btn.textContent=label;}
     }
     const d=player.position.distanceToSquared(pet.home);
@@ -4645,7 +4654,11 @@ function updateMounts(dt,mounted){
     pet.root.scale.setScalar(on?CUB_SIZE:1.19);
     pet.lod?.(d,on);
     const bob=pet.tick(dt,on?moveAmt:0,on&&airborne(),on&&kind==='fox'?Math.max(0,Math.cos(player.rotation.y-yaw)):0);
-    if(on)seatRider(bob,isT,kind==='fox');
+    if(on&&kind==='nimbus'){
+      // Đứng trên mây, giữ nguyên tư thế chân của từng mẫu nhân vật.
+      cub.rider=hero.object;cub.origin=hero.object.position.clone();
+      hero.object.position.y+=bob*CUB_SIZE;
+    }else if(on)seatRider(bob,isT,kind==='fox');
   }
   const timer=$('turtleClock');
   if(timer&&!$('quest').classList.contains('hidden')){
@@ -6173,8 +6186,9 @@ function fmAnimals(){ FM.anim.forEach(A=>{ world.remove(A.m); }); FM.anim = []; 
 
 /* ---------- tương tác ---------- */
 function farmNear(){ if(!FM.it.length || LAB.on || SN.on || VIEW.on) return null; const P = player.position; let best = null, bd = 1e9;
-  for(const it of FM.it){ if((it.kind==="cub"||it.kind==="turtle"||it.kind==="phoenix"||it.kind==="fox")&&activeMount()===it.kind)continue; const d = Math.hypot(P.x - it.x, P.z - it.z); if(d < it.r && d < bd){ bd = d; best = it; } } return best; }
-function farmTxt(it){ if(it.kind==='fox')return mountOwned('fox',grade)?'🦊 Cưỡi hồ ly':'🦊 Thuần hóa Hồ Ly Tuyết Chín Đuôi';
+  for(const it of FM.it){ if((it.kind==="cub"||it.kind==="turtle"||it.kind==="phoenix"||it.kind==="fox"||it.kind==="nimbus")&&activeMount()===it.kind)continue; const d = Math.hypot(P.x - it.x, P.z - it.z); if(d < it.r && d < bd){ bd = d; best = it; } } return best; }
+function farmTxt(it){ if(it.kind==='nimbus')return mountOwned('nimbus',grade)?'☁️ Cưỡi Cân Đẩu Vân':'☁️ Thuần hóa Cân Đẩu Vân';
+  if(it.kind==='fox')return mountOwned('fox',grade)?'🦊 Cưỡi hồ ly':'🦊 Thuần hóa Hồ Ly Tuyết Chín Đuôi';
   if(it.kind==='phoenix')return mountOwned('phoenix',grade)?'🔥 Cưỡi phượng hoàng':'🔥 Thuần hóa phượng hoàng';
   if(it.kind==='turtle')return mountOwned('turtle',grade)||turtleLeft(grade)?'🐢 Cưỡi rùa':'🐢 Thuê hoặc thuần hóa rùa';
   if(it.kind==='cub')return mountOwned('cub',grade)?'🐯 Cưỡi hổ':'🐯 Thuần hóa Hổ Con Ham Học'; const F = fmGet();
@@ -6189,7 +6203,7 @@ function farmTxt(it){ if(it.kind==='fox')return mountOwned('fox',grade)?'🦊 C�
   if(it.kind === 'view') return '🌅 Ngắm cảnh';
   return '✋'; }
 function farmAct(it){ if(!$('farm').classList.contains('hidden')) return; auInit();
-  if(it.kind==='cub'||it.kind==='turtle'||it.kind==='phoenix'||it.kind==='fox')return toggleMount(it.kind);
+  if(it.kind==='cub'||it.kind==='turtle'||it.kind==='phoenix'||it.kind==='fox'||it.kind==='nimbus')return toggleMount(it.kind);
   if(it.kind === 'plot') return fmPlotAct(it);
   if(it.kind === 'tree') return fmTreeAct(it);
   if(it.kind === 'well') return fmWell(it);
@@ -6437,8 +6451,8 @@ function farmUpd(dt, t){ if(LAB.on || SN.on) return; fmFlush();
     if(!running)viewExit();
   }
 }
-function fmMini(P){ const ICO = {fox:'🦊',phoenix:'🔥',turtle:'🐢',cub:'🐯',wish:'🌙',well:'🪣', shop:'🛒', coop:'🐔', view:'🌅'}; mx.font = '14px sans-serif'; mx.textAlign = 'center'; mx.textBaseline = 'middle';
-  for(const it of FM.it){ if((it.kind==="cub"||it.kind==="turtle"||it.kind==="phoenix"||it.kind==="fox")&&activeMount()===it.kind)continue; const ic = ICO[it.kind]; if(!ic) continue; const [x, y] = P(it.x, it.z); if(Math.hypot(x, y) > mini.width/2) continue; mx.save(); mx.translate(x, y); mx.rotate(-(yaw + Math.PI)); mx.fillText(ic, 0, 0); mx.restore(); } }
+function fmMini(P){ const ICO = {nimbus:'☁️',fox:'🦊',phoenix:'🔥',turtle:'🐢',cub:'🐯',wish:'🌙',well:'🪣', shop:'🛒', coop:'🐔', view:'🌅'}; mx.font = '14px sans-serif'; mx.textAlign = 'center'; mx.textBaseline = 'middle';
+  for(const it of FM.it){ if((it.kind==="cub"||it.kind==="turtle"||it.kind==="phoenix"||it.kind==="fox"||it.kind==="nimbus")&&activeMount()===it.kind)continue; const ic = ICO[it.kind]; if(!ic) continue; const [x, y] = P(it.x, it.z); if(Math.hypot(x, y) > mini.width/2) continue; mx.save(); mx.translate(x, y); mx.rotate(-(yaw + Math.PI)); mx.fillText(ic, 0, 0); mx.restore(); } }
 const fmGuide = ()=> FM.it.find(x=> x.kind === 'well') || zones[0];
 function fmEnter(){ fmGet(); fmHud(); if(save.eqNew && save.eqNew.length){ const n = save.eqNew.length; save.eqNew = save.eqNew.filter(id=>{ const x = eqItem(id); return x && x.s === 'acc'; }); if(n !== save.eqNew.length){ persist(); eqBadge(); } }
   $('zone').textContent = WORLDS[grade].name; inZone = null; VU.g = null; VU.d = {}; fmPull(true); if(txOn()) META[grade].forEach((c, ci)=>{ if(c.n && !chLock(grade, ci)) txCheck(ci); }); }
