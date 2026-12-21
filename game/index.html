@@ -483,11 +483,12 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-const [{valleyTree},{floweringTree},{makeSnowFox},{makeNimbus}]=await Promise.all([
+const [{valleyTree},{floweringTree},{makeSnowFox},{makeNimbus},{makeDragon}]=await Promise.all([
   import('./valley-trees.js').catch(()=>({})),
   import('./campus-bloom.js').catch(()=>({})),
   import('./snow-fox.js').catch(()=>({})),
-  import('./nimbus.js').catch(()=>({}))
+  import('./nimbus.js').catch(()=>({})),
+  import('./dragon.js').catch(()=>({}))
 ]);
 import {createHero as create3DHero} from './hero.js';
 import {drawnHero, DRAWN_STYLES} from './drawn.js';
@@ -668,7 +669,7 @@ function chRec(g, ci){ save.ch = save.ch || {}; const G = save.ch[g] = save.ch[g
    (tổng sau n lần = 0,1·n·(n+1)). R.po: số lần ở chương (trừ điểm chuyên cần); X.po: số lần lúc thách đấu Hộ vệ (trừ điểm thường xuyên) */
 const PEN_STEP = 0.2;
 const penOf = n=> Math.round(PEN_STEP*(n || 0)*((n || 0) + 1)/2*10)/10;
-const txFinal = X=> Math.max(0, Math.round(((X.b || 0) - penOf(X.po))*10)/10);
+const txFinal = X=> Math.max(0, Math.round(((X.b || 0) - penOf(X.po))*100)/100);
 /* ----- làm lại để gỡ điểm trừ: bài 5 câu của chương (1 NB · 2 TH · 2 VD, chế độ thi), đúng ≥ 4 và không rời màn hình
    → bớt 1 lần bị trừ (chuyên cần, và thường xuyên nếu có). Tối đa 2 lượt mỗi chương, 1 lượt mỗi ngày. ----- */
 const REDO_MAX = 2, REDO_PASS = 4;
@@ -782,7 +783,7 @@ async function txWin(M){
 }
 function recAnswer(q, ok, sec, kind){ const R = chRec(grade, q.c); R.n++; R.r = (R.r + (ok ? '1' : '0')).slice(-30);
   // mốc luyện tập riêng (không tính lượt Hộ vệ, Trùm, Thầy Định, làm lại) để thầy/cô đối chiếu khi đánh Hộ vệ: theo mức độ [đúng, tổng, tổng giây các câu đúng]
-  if(sec != null && !['guard', 'boss', 'wb', 'redo', 'market'].includes(kind)){ const m = q.m || 'TH'; R.lq = R.lq || {}; const L = R.lq[m] = R.lq[m] || [0, 0, 0]; L[1]++; if(ok){ L[0]++; L[2] += Math.min(sec, 300); } }
+  if(sec != null && !['guard', 'boss', 'wb', 'dragon', 'redo', 'market'].includes(kind)){ const m = q.m || 'TH'; R.lq = R.lq || {}; const L = R.lq[m] = R.lq[m] || [0, 0, 0]; L[1]++; if(ok){ L[0]++; L[2] += Math.min(sec, 300); } }
   if(ok){ R.c++; if(q.k != null) R.d[q.k] = 1; if(q.m === 'VD') R.vd++; if(q.m === 'TH') R.th++; R.st++; R.best = Math.max(R.best, R.st); } else R.st = 0;
   const t = today(); R.days[t] = (R.days[t] || 0) + 1; const ks = Object.keys(R.days).sort(); while(ks.length > 60) delete R.days[ks.shift()];
   R.t = Date.now(); checkLevel(q.c); syncSoon(); eqCheck(); if(FARM) txCheck(q.c); }
@@ -2141,7 +2142,7 @@ function textSprite(text, opt = {}){
   if(opt.screen) s.scale.set(c.width/c.height*opt.screen*lines.length, opt.screen*lines.length, 1); else { const k = (opt.scale || 1)/90; s.scale.set(c.width*k, c.height*k, 1); } s.renderOrder = 5; return s;
 }
 function disposeObj(o){ o.traverse(n=>{ if(n.isInstancedMesh) n.dispose(); if(n.geometry && !n.geometry.userData.keep) n.geometry.dispose(); if(n.material){ (Array.isArray(n.material) ? n.material : [n.material]).forEach(m=>{ if(m.userData.keep) return; if(m.map && m.map !== DOT_TEX && m.map !== SHADOW_TEX) m.map.dispose(); m.dispose(); }); } }); }
-function clearWorld(){ if(VIEW.on&&VIEW.it?.id==='ferris')viewExit(); FAIR.site=null;brook=null; skyMat.uniforms.moon.value=0; skyMat.uniforms.sunDir.value.copy(SUN_DIR); FM.batches.length=0; FM.wild.length=0; nextMini=0; PEER.ghosts.forEach(G=>{ if(G.hero) G.hero.dispose(); }); PEER.ghosts.clear(); while(world.children.length){ const o = world.children.pop(); disposeObj(o); } monsters = []; zones = []; keepers = []; WBo = null; TIGER = null; clouds = []; water = null; amb = null; if(stars){ scene.remove(stars); disposeObj(stars); stars = null; } }
+function clearWorld(){ if(VIEW.on&&VIEW.it?.id==='ferris')viewExit(); FAIR.site=null;RAID.site=null;brook=null; skyMat.uniforms.moon.value=0; skyMat.uniforms.sunDir.value.copy(SUN_DIR); FM.batches.length=0; FM.wild.length=0; nextMini=0; PEER.ghosts.forEach(G=>{ if(G.hero) G.hero.dispose(); }); PEER.ghosts.clear(); while(world.children.length){ const o = world.children.pop(); disposeObj(o); } monsters = []; zones = []; keepers = []; WBo = null; TIGER = null; clouds = []; water = null; amb = null; if(stars){ scene.remove(stars); disposeObj(stars); stars = null; } }
 
 /* ---------- cây cỏ riêng từng vùng đất (gộp khối + vẽ hàng loạt) ---------- */
 const Cy = (rt, rb, h, s = 6)=> new THREE.CylinderGeometry(rt, rb, h, s), Co = (r, h, s = 7)=> new THREE.ConeGeometry(r, h, s), Ic = (r, d = 0)=> new THREE.IcosahedronGeometry(r, d), Oc = r=> new THREE.OctahedronGeometry(r, 0), Do = r=> new THREE.DodecahedronGeometry(r, 0), Sp = (r, a = 10, b = 8)=> new THREE.SphereGeometry(r, a, b);
@@ -3647,7 +3648,7 @@ function gainXp(n){ save.xp += n; let up = false; while(save.xp >= xpNeed(save.l
 /* ======================= CÂU ĐỐ ======================= */
 const used = new Set();
 function pickQuestion(M){
-  if(M.kind==='cub')return M.deck[M._qi];
+  if(M.kind==='cub'||M.kind==='dragon')return M.deck[M._qi];
   if(M.kind === 'wb'){ const all = PACK[grade], open = new Set(zones.filter(z=> !z.lock).map(z=> z.ci)); M.seen = M.seen || new Set();
     let cand = all.map((q, i)=> [q, i]).filter(([q, i])=> open.has(q.c) && !q.bad && !M.seen.has(i)); if(!cand.length){ M.seen.clear(); cand = all.map((q, i)=> [q, i]).filter(([q])=> open.has(q.c) && !q.bad); }
     const [q, i] = cand[Math.floor(Math.random()*cand.length)]; M.seen.add(i); const Q = qMake(q); if(!Q){ q.bad = 1; return pickQuestion(M); } return Object.assign({}, Q, {rv:false}); }
@@ -3715,14 +3716,14 @@ function renderMath(el){ try{ if(window.renderMathInElement) renderMathInElement
 function fitFigs(root){ root.querySelectorAll('.fig').forEach(f=>{ const inner = f.firstElementChild; if(!inner) return; inner.style.zoom = ''; const w = Math.max(inner.scrollWidth, inner.firstElementChild ? inner.firstElementChild.scrollWidth : 0), avail = f.clientWidth; if(w > avail && avail > 0) inner.style.zoom = (avail/w).toFixed(3); }); }
 function askQuiz(M){
   return new Promise(res=>{
-    let step = 0, right = 0, rvOk = 0, offN = 0, wrong = 0, stopped = false; const tms = [], det = [], WBK = M.kind === 'wb'; const RDO = M.kind === 'redo', MKT = M.kind === 'market', CUB = M.kind === 'cub', big = CUB || M.kind === 'boss' || M.kind === 'guard' || RDO || MKT, total = CUB ? M.deck.length : WBK ? Infinity : M.kind === 'guard' || RDO || MKT ? 5 : big ? 3 : 1;
+    let step = 0, right = 0, rvOk = 0, offN = 0, wrong = 0, stopped = false; const tms = [], det = [], WBK = M.kind === 'wb'; const RDO = M.kind === 'redo', MKT = M.kind === 'market', DRAGON = M.kind === 'dragon', CUB = DRAGON || M.kind === 'cub', big = CUB || M.kind === 'boss' || M.kind === 'guard' || RDO || MKT, total = CUB ? M.deck.length : WBK ? Infinity : M.kind === 'guard' || RDO || MKT ? 5 : big ? 3 : 1;
     const one = ()=>{
       M._qi = step; const q = shuffleQ(pickQuestion(M)); curQ = q; const tq = Date.now(); QZ.kind = M.kind; const fig = /class="fig"/.test(q.q), secs = qSecs(q, fig); let left = secs, done = false;
-      $('quiz').classList.remove('hidden'); $('qFace').textContent = CUB ? (M.pet==='nimbus'?'☁️':M.pet==='fox'?'🦊':M.pet==='phoenix'?'🔥':M.pet==='turtle'?'🐢':'🐯') : M.kind === 'snow' ? '❄️' : M.kind === 'well' ? '🪣' : MKT ? '🏪' : RDO ? '📝' : WBK ? '👨‍🏫' : M.kind === 'boss' ? '👹' : M.kind === 'guard' ? '🛡' : {slime:'🟢', golem:'🗿', bat:'🦇', spirit:'👻', spider:'🕷'}[M.type];
-      $('qSay').innerHTML = (CUB ? `Chặng ${M.stage+1}/${mountSteps(M.pet).length} · Câu ${step+1}/5 · Đã đúng ${right}/${M.need}` : WBK ? `Thầy Định hỏi em! Câu ${step + 1} <span style="font-size:15px;letter-spacing:2px">${'❤️'.repeat(WB_LIVES - wrong)}${'🤍'.repeat(wrong)}</span>` : big ? `${RDO ? '🔁 Bài làm lại gỡ điểm trừ' : MKT ? '🏪 Phiên chợ cuối chương' : M.kind === 'guard' ? 'Hộ vệ chương' : 'Trùm'}${RDO || MKT ? '' : ' đố bạn!'} (câu ${step + 1}/${total})` : M.kind === 'snow' ? 'Ông già Noel đố em! Đúng thì được cầu tuyết ❄️' : M.kind === 'well' ? 'Giếng toán đố em! Đúng thì được nước tưới cây 💧' : 'Quái vật đố bạn!') + (q.rv ? `<span class="tag">${FARM ? '🔁 Dạng từng sai' : '🔁 Câu báo thù'}</span>` : '') + (isWordQ(q) ? `<span class="tag" style="background:#7fd1ff">📝 Lời văn · ${mmss(secs)}</span>` : q.m === 'VD' ? `<span class="tag" style="background:#c9b8ff">⏳ Vận dụng · ${mmss(secs)}</span>` : '') + (eqStat('time') ? `<span class="tag" style="background:#ffe08a">⌛ +${eqStat('time')}% thời gian</span>` : '') + ((save.streak || 0) >= 2 ? `<span class="tag" style="background:#ffd23a">🔥 ${save.streak}</span>` : '');
+      $('quiz').classList.remove('hidden'); $('qFace').textContent = DRAGON ? '🐲' : CUB ? (M.pet==='nimbus'?'☁️':M.pet==='fox'?'🦊':M.pet==='phoenix'?'🔥':M.pet==='turtle'?'🐢':'🐯') : M.kind === 'snow' ? '❄️' : M.kind === 'well' ? '🪣' : MKT ? '🏪' : RDO ? '📝' : WBK ? '👨‍🏫' : M.kind === 'boss' ? '👹' : M.kind === 'guard' ? '🛡' : {slime:'🟢', golem:'🗿', bat:'🦇', spirit:'👻', spider:'🕷'}[M.type];
+      $('qSay').innerHTML = (DRAGON ? `Long Vương · Lượt ${M.stage+1} · Câu ${step+1}/5 · ${offN?0:right*10} sát thương` : CUB ? `Chặng ${M.stage+1}/${mountSteps(M.pet).length} · Câu ${step+1}/5 · Đã đúng ${right}/${M.need}` : WBK ? `Thầy Định hỏi em! Câu ${step + 1} <span style="font-size:15px;letter-spacing:2px">${'❤️'.repeat(WB_LIVES - wrong)}${'🤍'.repeat(wrong)}</span>` : big ? `${RDO ? '🔁 Bài làm lại gỡ điểm trừ' : MKT ? '🏪 Phiên chợ cuối chương' : M.kind === 'guard' ? 'Hộ vệ chương' : 'Trùm'}${RDO || MKT ? '' : ' đố bạn!'} (câu ${step + 1}/${total})` : M.kind === 'snow' ? 'Ông già Noel đố em! Đúng thì được cầu tuyết ❄️' : M.kind === 'well' ? 'Giếng toán đố em! Đúng thì được nước tưới cây 💧' : 'Quái vật đố bạn!') + (q.rv ? `<span class="tag">${FARM ? '🔁 Dạng từng sai' : '🔁 Câu báo thù'}</span>` : '') + (isWordQ(q) ? `<span class="tag" style="background:#7fd1ff">📝 Lời văn · ${mmss(secs)}</span>` : q.m === 'VD' ? `<span class="tag" style="background:#c9b8ff">⏳ Vận dụng · ${mmss(secs)}</span>` : '') + (eqStat('time') ? `<span class="tag" style="background:#ffe08a">⌛ +${eqStat('time')}% thời gian</span>` : '') + ((save.streak || 0) >= 2 ? `<span class="tag" style="background:#ffd23a">🔥 ${save.streak}</span>` : '');
       $('qMeta').innerHTML = `${M.name}${WBK || RDO || M.lvl === '' ? '' : ' · Lv' + M.lvl} · ${META[grade][q.c].ten} · ${({NB:'Nhận biết', TH:'Thông hiểu', VD:'Vận dụng'})[q.m] || ''}<br><span style="color:#ffb0a0">🔒 Rời màn hình / chuyển tab khi đang trả lời = câu sai + trừ điểm chương (tăng dần)</span>${M.kind === 'guard' && !FARM ? `<span id="qCap" style="color:#ffd76a">${QZ.cap ? '<br>' + QZ.cap : ''}</span>` : ''}`;
       let lock = fastQ() ? 0 : LOCK_S[q.m] + (fig ? 3 : 0) || 0; const lock0 = lock;
-      const exam = M.kind === 'guard' || WBK || RDO || MKT; $('qText').innerHTML = (exam ? `<div class="aiw">${AI_WARN}</div>` : '') + q.q + `<div class="wm">${(wmText(exam) + ' · ').repeat(14)}</div>`; $('qRes').innerHTML = (lock ? `<div class="hint" id="qLock">🤔 Đọc kỹ đề, tự nháp — đáp án hiện sau <b id="qLockN">${lock}</b> giây<div class="lockbar"><div id="qLockB" style="width:0%"></div></div></div>` : '') + (q.rv ? (FARM ? '<div class="hint">🔁 Dạng bài em từng làm sai, lần này làm cho đúng nhé!</div>' : '<div class="hint">🔁 Dạng bài em từng làm sai — trả lời đúng để <b>báo thù</b> và nhận thêm kinh nghiệm!</div>') : '') + (tut && !FARM && tut.i <= 4 ? '<div class="hint">💡 Trả lời <b>đúng</b>: quái choáng, yếu đi một nửa và hạ được nhiều kinh nghiệm. Trả lời <b>sai</b> hoặc hết giờ: quái <b>biến hình</b> và hạ nó cũng <b>không được kinh nghiệm</b>!</div>' : '');
+      const exam = DRAGON || M.kind === 'guard' || WBK || RDO || MKT; $('qText').innerHTML = (exam ? `<div class="aiw">${AI_WARN}</div>` : '') + q.q + `<div class="wm">${(wmText(exam) + ' · ').repeat(14)}</div>`; $('qRes').innerHTML = (lock ? `<div class="hint" id="qLock">🤔 Đọc kỹ đề, tự nháp — đáp án hiện sau <b id="qLockN">${lock}</b> giây<div class="lockbar"><div id="qLockB" style="width:0%"></div></div></div>` : '') + (q.rv ? (FARM ? '<div class="hint">🔁 Dạng bài em từng làm sai, lần này làm cho đúng nhé!</div>' : '<div class="hint">🔁 Dạng bài em từng làm sai — trả lời đúng để <b>báo thù</b> và nhận thêm kinh nghiệm!</div>') : '') + (tut && !FARM && tut.i <= 4 ? '<div class="hint">💡 Trả lời <b>đúng</b>: quái choáng, yếu đi một nửa và hạ được nhiều kinh nghiệm. Trả lời <b>sai</b> hoặc hết giờ: quái <b>biến hình</b> và hạ nó cũng <b>không được kinh nghiệm</b>!</div>' : '');
       const TL = q.t === 'n'; let typed = ''; $('qOpts').classList.toggle('n', TL);
       $('qOpts').innerHTML = TL ? `<div class="tlnD" id="qIn"></div><div class="kp">${['7','8','9','⌫','4','5','6','−','1','2','3',',','0'].map(c=> `<button class="opt" data-k="${c}"${lock ? ' disabled' : ''}>${c}</button>`).join('')}<button class="opt kOk" data-k="ok"${lock ? ' disabled' : ''}>✔ Trả lời</button></div><div class="tlnH">Trả lời ngắn: ghi số nguyên hoặc số thập phân, dấu phẩy thập phân (vd -2,5)</div>`
         : q.o.map((o, i)=> `<button class="opt" data-i="${i}"${lock ? ' disabled' : ''}><b>${'ABCD'[i]}</b><span>${String(o).replace(/\.\s*$/, '')}</span></button>`).join('');
@@ -3742,7 +3743,7 @@ function askQuiz(M){
         else { save.streak = 0; if(q.k != null && !R.retry.includes(q.k)){ R.retry.push(q.k); if(R.retry.length > 12) R.retry.shift(); } }
         hero.emote(ok ? 'happy' : 'sad', ok ? 1.8 : 2.4); persist(); refreshFlags(); updHud();
         step++; if(!ok) wrong++; const more = WBK ? wrong < WB_LIVES : step < total;
-        const sk = save.streak || 0, fin = CUB ? right>=M.need && !offN : RDO ? right >= REDO_PASS : MKT ? right >= 4 : M.kind === 'guard' ? right >= 3 : big ? right >= 2 : right === 1;
+        const sk = save.streak || 0, fin = DRAGON ? right>0 && !offN : CUB ? right>=M.need && !offN : RDO ? right >= REDO_PASS : MKT ? right >= 4 : M.kind === 'guard' ? right >= 3 : big ? right >= 2 : right === 1;
         $('qRes').innerHTML = (away ? '<div class="res bad" style="margin-bottom:8px">⚠ <b>Em đã rời màn hình trò chơi khi đang trả lời</b> — câu này tính <b>sai</b>, bị <b>trừ ' + fmtS((PEN_STEP*(chRec(grade, q.c).po || 1)).toFixed(1)) + ' điểm chuyên cần</b> chương này (lần ' + (chRec(grade, q.c).po || 1) + ' — mỗi lần sau trừ nặng hơn)' + ((QZ.kind === 'guard' || QZ.kind === 'market') && txOn() ? ' và điểm thường xuyên' : '') + '.</div>' : '') + `<div class="res ${ok ? 'ok' : 'bad'}">${ok ? '✅ <b>Chính xác!</b> ' + (more ? 'Tiếp câu sau…' : big ? '' : M.kind === 'snow' ? `Giếng cho em <b>+${M.drop} ❄️</b> cầu tuyết!` : M.kind === 'well' ? `Giếng cho em <b>+${M.drop} 💧</b>!` : 'Quái vật choáng váng và yếu đi một nửa — hạ nó nhanh lên!') + rvTxt + (sk >= 2 ? (FARM ? `<br>🔥 Chuỗi đúng <b>${sk}</b>` : `<br>🔥 Chuỗi đúng <b>${sk}</b> — kinh nghiệm ×${streakMul(sk).toFixed(1)}`) : '') : (typeof i === 'number' && i < 0 ? '⏰ <b>Hết giờ!</b> ' : '❌ <b>Sai rồi!</b> ') + (TL ? `Đáp số đúng là <b>${q.a}</b>. ` : '') + (FARM ? (more ? 'Chuỗi đúng bị mất.' : M.kind === 'snow' ? 'Lần này chưa được cầu tuyết.' : M.kind === 'well' ? 'Lần này giếng chưa cho nước.' : '') + (!more && !fin && (M.kind === 'well' || M.kind === 'snow') ? '<br>Dạng này sẽ quay lại để em làm lại nhé.' : '') : (more ? 'Chuỗi đúng bị mất.' : 'Quái vật nổi giận và <b>biến hình</b>!') + (!more && !fin ? '<br>⚠ Hạ nó cũng <b>không được kinh nghiệm</b> — dạng này sẽ quay lại làm <b>câu báo thù</b>.' : ''))}
           ${!ok && q.s ? `<div class="sol"><b>Lời giải:</b> ${q.s}</div>` : ''}</div><button class="go">${more ? 'Câu tiếp theo ➜' : WBK || MKT || CUB ? '📊 Xem kết quả' : FARM ? '👍 Tiếp tục' : '⚔ Vào trận!'}</button>${WBK && more ? '<button class="go" id="qStop" style="background:#3a4470;color:#e8ecff;margin-top:8px">🏳 Dừng thử thách (mất các tim còn lại)</button>' : ''}`;
         renderMath($('qRes'));
@@ -4808,7 +4809,7 @@ function openQuest(cubMessage="",petKind="cub"){ auInit(); sfx('click'); const b
         <div class="pbar" style="height:12px;margin-top:6px"><div style="width:${100*v/Q.need}%;background:${done ? 'var(--green)' : R.c}"></div><span style="line-height:12px">${v}/${Q.need}</span></div></div>
         <div style="text-align:center;min-width:120px"><div style="width:44px;height:44px;margin:0 auto 4px;border-radius:12px;display:grid;place-items:center;font-size:24px;${eqTint(it)}">${it.ic}</div><div style="font-size:12px;color:${R.c};font-weight:700">${it.n}</div><div style="font-size:11px;opacity:.8">${Object.entries(it.st).map(([k, x])=> '+' + x + '% ' + EQ_ST[k][0]).join(' · ')}</div>
           ${done ? '<div style="font-size:12px;color:var(--green);margin-top:4px">✓ Đã nhận</div>' : `<button class="go2" data-q="${Q.id}" style="margin-top:6px;padding:7px 12px;font-size:13px;background:linear-gradient(180deg,#ffd76a,#f2a93b);color:#2b1a00;border:none;border-radius:10px;font-weight:800;cursor:pointer${ready ? '' : ';opacity:.45;cursor:default'}"${ready ? '' : ' disabled'}>🎁 Nhận thưởng</button>`}</div></div>`; }).join('')}</div>`;
-  if(FARM){ fmQuestTop(box); cubPanel(box,cubMessage,petKind); fairButton(box); box.scrollTop=0; }
+  if(FARM){ fmQuestTop(box); cubPanel(box,cubMessage,petKind); fairButton(box); raidButton(box); box.scrollTop=0; }
   box.querySelectorAll('[data-q]').forEach(b=> b.onclick = ()=> qClaim(b.dataset.q)); $('quest').classList.remove('hidden'); }
 function qClaim(id){ const Q = QUESTS.find(x=> x.id === id); if(!qReady(Q)) return; save.qd = save.qd || {}; save.qd[id] = today(); const it = eqItem(Q.item);
   save.eqSeen = save.eqSeen || []; if(!save.eqSeen.includes(it.id)){ save.eqSeen.push(it.id); save.eqNew = (save.eqNew || []).concat(it.id); }
@@ -5554,6 +5555,188 @@ function fairRide(preview=false){
   player.visible=false;nameTag.visible=false;site.update(0);
 }
 
+// Một bảng cho mỗi khối, ngày tính theo giờ Việt Nam.
+const RAID={x:-76,z:-42,site:null,busy:false,settling:false,practice:0};
+const podium=[.75,.5,.25];
+const podiumText=()=>['Nhất','nhì','ba'].map((name,i)=>name+' +'+fmtS(podium[i])).join(', ')+' điểm thường xuyên';
+const raidDay=()=>Math.floor((snNow()+7*3600e3)/86400000);
+const raidEnd=d=>d*86400000+48000000;
+const raidLive=d=>snNow()>=raidEnd(d)-1200000&&snNow()<raidEnd(d);
+const raidId=a=>a.ma+'_'+a.sbd;
+const raidPath=(g,d)=>'game/dragon/'+g+'/d'+d;
+const raidLog=a=>'game/kq/'+a.ma+'/'+a.sbd+'/dragonLog';
+const raidEligible=()=>!GUEST&&txOn()&&!save.acct.lockOther;
+function raidRanks(hits){
+  const rows=[];
+  for(const [id,shots] of Object.entries(hits||{})){
+    let score=0,last=0,name='',cls='';
+    for(const v of Object.values(shots||{})){
+      if(!v||snIsTester(v.ma,v.s)||raidId({ma:v.ma,sbd:v.s})!==id||!Number.isInteger(v.r)||v.r<1||v.r>5)continue;
+      score+=10*v.r;last=Math.max(last,v.ts);name=v.n;cls=v.l;
+    }
+    if(score)rows.push({id,score,last,name,cls});
+  }
+  return rows.sort((a,b)=>b.score-a.score||a.last-b.last||(a.id<b.id?-1:1));
+}
+function raidModel(){
+  const {x,z}=RAID,y=height(x,z);
+  const dragon=makeDragon?.(THREE);
+  if(dragon){
+    const m=dragon.root;m.scale.setScalar(1.38);m.position.set(x,y+4.4,z);world.add(m);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(5.8,6,48),new THREE.MeshBasicMaterial({color:0xffca60,transparent:true,opacity:.7,side:THREE.DoubleSide}));
+    ring.rotation.x=-Math.PI/2;ring.position.set(x,y+.09,z);world.add(ring);
+    RAID.site=dragon;
+  }
+  fmLabel('🐲 Long Vương · 20:00',x,y+9,z,.84,'rgba(8,44,57,.94)');
+  FM.it.push({farm:true,kind:'dragon',x,z,r:14});
+}
+function raidButton(box){
+  const b=document.createElement('button');
+  b.className='ibtn';b.style.cssText='width:100%;margin-top:10px;padding:12px;background:linear-gradient(115deg,#123d54,#166355);color:#ffe7ad';
+  b.textContent='🐲 Boss thế giới · Long Vương · '+(raidLive(raidDay())?'Đang đấu':'20:00');
+  b.onclick=()=>{$('quest').classList.add('hidden');raidOpen();};
+  box.firstElementChild.after(b);
+}
+function raidStrike(at,r){
+  const from=player.position.clone();from.y+=1.7;
+  const bolt=new THREE.Mesh(new THREE.IcosahedronGeometry(.39,1),new THREE.MeshBasicMaterial({color:r?0x65ffff:0xff7a32}));
+  if(r)hero.attack();
+  sfx('swing');
+  bolt.position.copy(r?from:at);
+  const site=RAID.site;
+  addFx(bolt,.42,f=>{
+    const t=Math.min(1,1-f.life/f.max);
+    bolt.position.lerpVectors(r?from:at,r?at:from,t);bolt.position.y+=Math.sin(t*Math.PI)*1.45;
+    if(t>.85&&!f.impact&&site===RAID.site){
+      f.impact=true;
+      if(r)site?.strike();
+      burst(r?at:from,r?0xffbf52:0xff6633,r?2:1,22);
+      floatText(r?at:from,r?'-'+10*r+' HP':'Chặn đòn',r?'#ffe494':'#ffc19e',true);
+    }
+  });
+}
+async function raidOpen(note=''){
+  const a=save.acct,g=grade,d=raidDay(),id=a&&raidId(a),base=raidPath(g,d);
+  fmOpen(fmHd('🐲 Long Vương','Boss khối '+g+' · 20:00 – 20:20 hằng ngày')+'<section id="raidPanel" aria-live="polite">Đang gọi rồng…</section>');
+  const box=$('raidPanel');
+  let hits={},online=false;
+  if(raidEligible())try{
+    await ensureWho();
+    hits=await snFbT(base+'/hits',6500)||{};online=true;
+  }catch{note+=' Chưa kết nối được bảng xếp hạng. Chỉ có thể luyện tập.';}
+  if(box!==$('raidPanel')||save.acct!==a||g!==grade)return;
+  if(online&&hits[id]){(save.dragonLog??={})['d'+d]=+g;persist();}
+  const live=online&&raidLive(d),rows=raidRanks(hits),mine=rows.findIndex(r=>r.id===id);
+  const dmg=rows.reduce((s,v)=>s+v.score,0),hp=500-dmg%500,phase=1+Math.floor(dmg/500);
+  const n=Object.keys(hits[id]||{}).length;
+  const ready=cubReady()&&!airborne()&&!RAID.busy;
+  const line=(v,i)=>fmRow(['🥇','🥈','🥉'][i]||'#'+(i+1),escHtml(v.name)+' · '+escHtml(v.cls)+(v.id===id?' (em)':''),v.score+' sát thương'+(i<3?' · +'+fmtS(podium[i])+' điểm TX':''));
+  box.innerHTML=`
+    <div style="background:linear-gradient(115deg,#10364c,#13544c);border-radius:15px;padding:14px;color:#fff3d5;margin:10px 0">
+      <b>Đợt ${phase} · ${hp} / 500 HP</b> · Đã hạ ${phase-1} rồng
+      <div style="background:#102335;height:10px;border-radius:8px;margin:8px 0;overflow:hidden"><div style="background:linear-gradient(90deg,#e77748,#ffcf63);width:${hp/5}%;height:100%"></div></div>
+      Cả khối cùng đánh. Mỗi câu đúng gây 10 sát thương. Hết 500 HP, rồng mới xuất hiện.
+    </div>
+    <b>${escHtml(note)}</b>
+    <p>3 lượt, mỗi lượt 5 câu tăng dần độ khó. Nộp trước 20:20. Rời màn hình mất điểm cả lượt. Bằng sát thương thì ai đạt trước xếp trên.</p>
+    <p>🏆 ${podiumText()}. Chốt theo tổng sát thương lúc 20:20.</p>
+    ${ready?(live&&n>=3?'Đã hết 3 lượt.':fmB('id="raidFight"',live?'⚔ Đến đấu · Lượt '+(n+1)+'/3':'Đến luyện tập · Không xếp hạng')):'Hãy hạ cánh hoặc đợi lượt đánh kết thúc.'}
+    ${fmB('id="raidReload"','↻ Cập nhật')}
+    <h4>${snNow()>=raidEnd(d)?'Kết quả hôm nay':'Xếp hạng tạm thời'} · ${dmg} sát thương</h4>
+    <div class="fmList">${rows.slice(0,10).map(line).join('')||'Chưa có ai gây sát thương.'}${mine>=10?line(rows[mine],mine):''}</div>`;
+  $('raidReload').onclick=()=>raidOpen();
+  if(live)setTimeout(()=>{
+    if(box===$('raidPanel')&&!$('farm').classList.contains('hidden')&&!RAID.busy&&!document.hidden&&g===grade&&a===save.acct)raidOpen();
+  },15000);
+  if($('raidFight'))$('raidFight').onclick=async()=>{
+    if(!cubReady()||airborne()||RAID.busy||save.acct!==a||grade!==g)return;
+    if(live&&!raidLive(d))return raidOpen('Đã hết giờ.');
+    const stage=live?n:RAID.practice%3,deck=cubDeck(stage*2);
+    if(!deck)return toast('Chưa đủ 5 câu trong các chương đã mở.',2800);
+    const {x,z}=RAID;
+    if(!validSpot(x,z+11))return toast('Lối đến Long Vương đang bị khóa.',2500);
+    RAID.busy=true;fmClose();player.position.set(x,height(x,z+11),z+11);yaw=Math.PI;pitch=.18;dist=14;
+    const at=new THREE.Vector3(x,height(x,z)+4.4,z);
+    let msg='';
+    try{
+      const q=await fmQuiz({kind:'dragon',stage,deck,name:'Long Vương',lvl:''},at);
+      if(save.acct!==a||grade!==g)return;
+      const r=q.off?0:q.right;
+      msg=q.off?'Rời màn hình · 0 sát thương.':r+'/5 câu đúng · '+r*10+' sát thương.';
+      raidStrike(at,r);
+      if(live){
+        const patch={};
+        patch[base.slice(5)+'/hits/'+id+'/'+(n+1)]={ma:a.ma,s:String(a.sbd),n:(peerName()||'Em').slice(0,50),l:String(a.lop||a.ma).slice(0,20),day:d,r,ts:{'.sv':'timestamp'}};
+        patch[raidLog(a).slice(5)+'/d'+d]=+g;
+        await snFbT('game',9000,'PATCH',patch,'&print=silent');
+        (save.dragonLog??={})['d'+d]=+g;persist();
+      }else{RAID.practice++;msg+=' Luyện tập, không tính điểm.';}
+      await new Promise(done=>setTimeout(done,950));
+    }catch{msg='Chưa xác nhận được lượt đánh. Kiểm tra kết nối, thời gian và số lượt đã lưu.';}
+    finally{RAID.busy=false;}
+    if(cubReady()&&save.acct===a&&grade===g&&$('farm').classList.contains('hidden')&&$('quest').classList.contains('hidden'))raidOpen(msg);
+  };
+}
+// Chỉ đọc bảng cuối sau khi máy chủ đã cho phép đóng ngày.
+// Mỗi tài khoản có một chương nhận thưởng cố định cho mỗi ngày trên cả hai máy.
+async function raidSeal(base,d){
+  if(await snFbT(base+'/seal'))return;
+  try{await snFbT(base+'/seal',7000,'PUT',d);}
+  catch(err){if(!await snFbT(base+'/seal'))throw err;}
+}
+function raidApply(g,key,ci,points){
+  const x=txRec(g,ci);
+  if(x.dragon?.[key]||chot(g,ci)||chLock(g,ci))return false;
+  (x.dragon??={})[key]=points;
+  const sc=txSc(x,fmTaskN(x)),t=today();
+  x.n=Math.max(x.n,1);x.h.push(sc+'@'+t);x.h=x.h.slice(-8);
+  if(sc>x.b){x.b=sc;x.d=t;}
+  return true;
+}
+async function raidSettle(refresh=false){
+  if(!running||!raidEligible()||!META?.[grade]||RAID.settling||SN.on||LAB.on)return;
+  const a=save.acct,g=grade,id=raidId(a),current=()=>save.acct===a&&grade===g&&raidEligible();
+  RAID.settling=true;
+  try{
+    if(refresh||RAID.logOwner!==a){
+      const log=await snFbT(raidLog(a));
+      if(!current())return;
+      Object.assign(save.dragonLog??={},log||{});RAID.logOwner=a;persist();
+    }
+    for(const [key,k] of Object.entries(save.dragonLog||{})){
+      const d=Number(key.slice(1));
+      if(+k!==+g||!/^d[0-9]+$/.test(key)||snNow()<raidEnd(d)||save.dragonMiss?.[key]||
+         Object.values(save.tx?.[g]||{}).some(x=>x?.dragon?.[key]))continue;
+      const base=raidPath(g,d);
+      await ensureWho();await raidSeal(base,d);
+      const rows=raidRanks(await snFbT(base+'/hits'));
+      if(!current())return;
+      const rank=rows.findIndex(v=>v.id===id),points=podium[rank];
+      if(!points){(save.dragonMiss??={})[key]=true;persist();continue;}
+      const path=base+'/chapter/'+id;
+      let ci=await snFbT(path);
+      if(!current())return;
+      if(ci==null){
+        ci=META[g].map((_,i)=>i).reverse().find(i=>{
+          if(!META[g][i]?.n||chLock(g,i)||chot(g,i))return false;
+          const x=txRec(g,i);
+          return Math.max(x.b,txSc(x,fmTaskN(x)))+points<=10;
+        });
+        if(ci==null)continue;
+        try{await snFbT(path,7000,'PUT',ci);}
+        catch{ci=await snFbT(path);}
+      }
+      if(!current())return;
+      if(Number.isInteger(ci)&&META[g][ci]&&raidApply(g,key,ci,points)){
+        persist();syncSoon();sfx('lvl');
+        toast('🐲 Long Vương · Hạng '+(rank+1)+' · +'+fmtS(points)+' điểm thường xuyên · '+shortCh(META[g][ci].ten),5000);
+      }
+    }
+  }catch(e){console.warn('Chưa chốt được Long Vương',e.message);}
+  finally{RAID.settling=false;}
+}
+setInterval(()=>{if(running&&(RAID.logOwner!==save.acct||save.dragonLog))raidSettle();},60000);
+
 const MEADOW_R=16,MEADOW_GATE=2.15;
 function meadowBlocked(x,z){
   const field=W._fm?.field;
@@ -5570,6 +5753,7 @@ function fmSpots(gA){ const S = W._fm = {gA}, av = W._fmAv = [];
   av.push([...S.moon,6.4]);
   av.push([...S.shop, 5], [...S.coop, 7.5], [...S.mill, 3.5], [...S.snow, 6.6]);
   // Đồng hoa lớp 10 giữ cùng vị trí và cao độ khi đổi khối.
+  FLAT.push({x:RAID.x,z:RAID.z,r:13,blend:5,y:.412});av.push([RAID.x,RAID.z,10]);
   S.fair=[FAIR.x,FAIR.z];
   FLAT.push({x:FAIR.x,z:FAIR.z,r:14,blend:5,y:.412});
   av.push([...S.fair,10]);
@@ -6463,7 +6647,7 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
   const S = W._fm; if(!S) return;
   const gy0 = height(0, 0);
   try{if(localStorage.getItem('mbp_ferris_built')==='1')fairProgress(FAIR.goal);}catch{}
-  fairModel();
+  fairModel();raidModel();
   const [wx,wz]=S.moon,wy=height(wx,wz),tree=moonTree();
   tree.root.position.set(wx,wy,wz);tree.root.rotation.y=Math.atan2(Math.cos(S.gA),Math.sin(S.gA));
   world.add(tree.root);
@@ -6544,7 +6728,7 @@ function fmAnimals(){ FM.anim.forEach(A=>{ world.remove(A.m); }); FM.anim = []; 
 /* ---------- tương tác ---------- */
 function farmNear(){ if(!FM.it.length || LAB.on || SN.on || VIEW.on) return null; const P = player.position; let best = null, bd = 1e9;
   for(const it of FM.it){ if((it.kind==="cub"||it.kind==="turtle"||it.kind==="phoenix"||it.kind==="fox"||it.kind==="nimbus")&&activeMount()===it.kind)continue; const d = Math.hypot(P.x - it.x, P.z - it.z); if(d < it.r && d < bd){ bd = d; best = it; } } return best; }
-function farmTxt(it){ if(it.kind==='ferris')return fairStage()===4?'🎡 Lên đu quay':'🎡 Xây đu quay';
+function farmTxt(it){ if(it.kind==='dragon')return '🐲 Long Vương'; if(it.kind==='ferris')return fairStage()===4?'🎡 Lên đu quay':'🎡 Xây đu quay';
   if(it.kind==='nimbus')return mountOwned('nimbus',grade)?'☁️ Cưỡi Cân Đẩu Vân':'☁️ Thuần hóa Cân Đẩu Vân';
   if(it.kind==='fox')return mountOwned('fox',grade)?'🦊 Cưỡi hồ ly':'🦊 Thuần hóa Hồ Ly Tuyết Chín Đuôi';
   if(it.kind==='phoenix')return mountOwned('phoenix',grade)?'🔥 Cưỡi phượng hoàng':'🔥 Thuần hóa phượng hoàng';
@@ -6566,6 +6750,7 @@ function farmAct(it){ if(!$('farm').classList.contains('hidden')) return; auInit
   if(it.kind === 'tree') return fmTreeAct(it);
   if(it.kind === 'well') return fmWell(it);
   if(it.kind === 'stall') return fmStall(it);
+  if(it.kind==='dragon')return raidOpen();
   if(it.kind==='ferris')return fairOpen();
   if(it.kind==='wish')return moonOpen(it);
   if(it.kind === 'shop') return fmShop('seed');
@@ -6690,7 +6875,7 @@ const FM_TASKS = [
 function fmTaskState(g, ci){ const C = META[g][ci], R = ((save.ch || {})[g] || {})[ci] || {}, X = ((save.tx || {})[g] || {})[ci] || {}, D = Math.min(C.nd || 1, 50), cov = Math.min(1, Object.keys(R.d || {}).length/D), d5 = Object.values(R.days || {}).filter(v=> v >= 5).length;
   return FM_TASKS.map(T=>{ const need = T.need(C), v = T.v(R, C, X, cov, d5); return {T, need, v:Math.min(v, need), d:T.d(C), ok:!!(X.k && X.k[T.id]) || v >= need, rec:!!(X.k && X.k[T.id])}; }); }
 const fmTaskN = X=> X && X.k ? FM_TASKS.filter(T=> X.k[T.id]).length : 0;
-const txSc = (X, n)=> Math.min(10, 2*n + ((X && X.sn) || 0));   // X.sn: điểm thưởng sân ném tuyết cộng vào chương
+const txSc = (X, n)=> Math.min(10, 2*n + ((X && X.sn) || 0) + Object.values(X?.dragon||{}).reduce((a,b)=>a+b,0));   // X.sn: điểm thưởng sân ném tuyết cộng vào chương
 function txCheck(ci){ if(!FARM || !META || !META[grade] || !META[grade][ci] || !txOn() || chot(grade, ci)) return; if(inQuiz){ FM.pend.add(ci); return; }
   const X = txRec(grade, ci), t = today(); X.k = X.k || {}; const fresh = fmTaskState(grade, ci).filter(s=> !s.rec && s.v >= s.need); if(!fresh.length) return;
   fresh.forEach(s=> X.k[s.T.id] = t); const n = fmTaskN(X), sc = txSc(X, n);
@@ -6776,6 +6961,11 @@ function fmShot(){ VIEW.shot = false; let url = ''; try{ url = renderer.domEleme
 
 /* ---------- vòng lặp, bản đồ nhỏ, hướng dẫn ---------- */
 function farmUpd(dt, t){ if(LAB.on || SN.on) return; fmFlush();
+  if(RAID.site){
+    const m=RAID.site.root,dx=player.position.x-RAID.x,dz=player.position.z-RAID.z;
+    m.visible=dx*dx+dz*dz<10000;
+    if(m.visible){m.rotation.y=Math.atan2(dx,dz);RAID.site.tick(dt,RAID.busy);}
+  }
   if(FAIR.site){
     if(FAIR.total<FAIR.goal&&Date.now()>=FAIR.next&&!document.hidden)fairPull();
     FAIR.site.update(dt);
@@ -6820,10 +7010,10 @@ function farmUpd(dt, t){ if(LAB.on || SN.on) return; fmFlush();
     if(!running)viewExit();
   }
 }
-function fmMini(P){ const ICO = {ferris:'🎡',nimbus:'☁️',fox:'🦊',phoenix:'🔥',turtle:'🐢',cub:'🐯',wish:'🌙',well:'🪣', shop:'🛒', coop:'🐔', view:'🌅'}; mx.font = '14px sans-serif'; mx.textAlign = 'center'; mx.textBaseline = 'middle';
+function fmMini(P){ const ICO = {dragon:'🐲',ferris:'🎡',nimbus:'☁️',fox:'🦊',phoenix:'🔥',turtle:'🐢',cub:'🐯',wish:'🌙',well:'🪣', shop:'🛒', coop:'🐔', view:'🌅'}; mx.font = '14px sans-serif'; mx.textAlign = 'center'; mx.textBaseline = 'middle';
   for(const it of FM.it){ if((it.kind==="cub"||it.kind==="turtle"||it.kind==="phoenix"||it.kind==="fox"||it.kind==="nimbus")&&activeMount()===it.kind)continue; const ic = ICO[it.kind]; if(!ic) continue; const [x, y] = P(it.x, it.z); if(Math.hypot(x, y) > mini.width/2) continue; mx.save(); mx.translate(x, y); mx.rotate(-(yaw + Math.PI)); mx.fillText(ic, 0, 0); mx.restore(); } }
 const fmGuide = ()=> FM.it.find(x=> x.kind === 'well') || zones[0];
-function fmEnter(){ fmGet(); fmHud(); if(save.eqNew && save.eqNew.length){ const n = save.eqNew.length; save.eqNew = save.eqNew.filter(id=>{ const x = eqItem(id); return x && x.s === 'acc'; }); if(n !== save.eqNew.length){ persist(); eqBadge(); } }
+function fmEnter(){ setTimeout(()=>raidSettle(true),3500); fmGet(); fmHud(); if(save.eqNew && save.eqNew.length){ const n = save.eqNew.length; save.eqNew = save.eqNew.filter(id=>{ const x = eqItem(id); return x && x.s === 'acc'; }); if(n !== save.eqNew.length){ persist(); eqBadge(); } }
   $('zone').textContent = WORLDS[grade].name; inZone = null; VU.g = null; VU.d = {}; fmPull(true); if(txOn()) META[grade].forEach((c, ci)=>{ if(c.n && !chLock(grade, ci)) txCheck(ci); }); }
 const FARM_TUT = [
   {t:()=> mobile ? 'Dùng <b>cần điều khiển</b> bên trái để di chuyển.' : 'Dùng phím <b>W A S D</b> (hoặc mũi tên) để di chuyển.', ok:()=> moveAcc > 4},
@@ -7306,7 +7496,7 @@ function labWire(){
    (Dễ +3 · Vừa +4 · Khó +5, mang tối đa 10). Ném trúng bạn đội kia: bạn ấy đóng băng 3 giây, đội mình +1 điểm, em +1 lượt trúng.
    Ném trúng pháo đài đội kia: pháo đài mất 1 máu, em +1 lượt trúng. Đội phá đổ pháo đài đội kia trước thì thắng; hết giờ thì
    đội nhiều điểm hơn thắng. Xếp hạng cá nhân cả sân theo số lượt trúng (bằng nhau: ai đạt trước xếp trên).
-   Thưởng: nhất +2, nhì +1, ba +1 điểm thường xuyên (cộng vào chương đang học); đội thắng mỗi bạn có ném trúng +30 xu.
+   Thưởng: nhất +0,75, nhì +0,5, ba +0,25 điểm thường xuyên (cộng vào chương đang học); đội thắng mỗi bạn có ném trúng +30 xu.
    Máy chủ (đọc nhanh hơn bình thường trong giờ đấu: 1 giây/lần, từ 17 bạn trở lên 1,5 giây/lần; ngoài giờ không gửi gì):
    game/tuyet/{khối}/{ngày}/i/{uid} = {n, l, ma, s, c, h, k, nh, tm}  — danh sách người chơi trong ngày, tm là đội (không đổi được)
    game/tuyet/{khối}/{ngày}/p/{uid} = {x, z, r, q?, t}               — vị trí; q = các cú ném trong 3 giây gần nhất
@@ -7317,7 +7507,7 @@ const SN_OPEN = 20*60 + 25, SN_START = 20*60 + 30, SN_END = 21*60, SN_CAP = 30, 
 const snSafe = (x, z)=> Math.hypot(x, z) < SN_SAFE;
 const SN_TEAM = [{n:'Đỏ', ic:'🔴', c:0xff5a4a, css:'#ff9a8a'}, {n:'Xanh', ic:'🔵', c:0x3fa0ff, css:'#9fd0ff'}];
 const SN_FORT = [{x:0, z:33}, {x:0, z:-33}], SN_FR = 4, SN_W = 24, SN_L = 40, SN_XU = 30;
-const SN_BALLS = {NB:3, TH:4, VD:5}, SN_PRIZE = [2, 1, 1];
+const SN_BALLS = {NB:3, TH:4, VD:5}, SN_PRIZE = podium;
 // kỹ năng trong sân: tốc biến (lướt tới trước tối đa d mét, gặp vật cản thì dừng; hồi cd ms), chạy nhanh (nhanh gấp k lần trong t ms; hồi cd ms tính từ lúc bấm)
 const SN_BLINK = {d:7, cd:8000}, SN_RUN = {k:1.6, t:3000, cd:12000};
 // vật cản để nấp (chặn người và chặn cầu tuyết): nửa sân đội Đỏ (z > 0), nửa kia đối xứng qua tâm cho công bằng
@@ -7766,7 +7956,7 @@ function snRules(){ return `<div class="fmList">${fmRow('⏰', 'Cổng mở 20:2
   ${fmRow('🧱', 'Nấp sau vật cản', 'Tường tuyết, khối băng, nhà tuyết, thùng gỗ chặn được cầu tuyết. Nấp sau đó để tránh bị ném trúng.')}
   ${fmRow('🎯', 'Ném trúng bạn đội kia', 'Bạn ấy đóng băng 3 giây, đội em +1 điểm. Bị ném trúng không mất điểm.')}
   ${fmRow('🏰', 'Ném vào pháo đài đội kia', 'Phá đổ pháo đài trước thì đội em thắng. Hết giờ thì đội nhiều điểm hơn thắng.')}
-  ${fmRow('🏆', 'Nhất +2, nhì +1, ba +1 điểm thường xuyên', `Xếp theo số lần ném trúng (bạn và pháo đài) của cả sân. Đội thắng: mỗi bạn có ném trúng +${SN_XU} 🪙.`)}</div>`; }
+  ${fmRow('🏆', podiumText(), `Xếp theo số lần ném trúng (bạn và pháo đài) của cả sân. Đội thắng: mỗi bạn có ném trúng +${SN_XU} 🪙.`)}</div>`; }
 function snInfo(msg){ const ph = snPhase(), wait = ph === 'pre' ? snLeft('o') : 0;
   fmOpen(fmHd('❄️ Sân ném tuyết', msg || (wait ? `Cổng mở lúc 20:25, còn ${wait >= 3600 ? Math.floor(wait/3600) + ' giờ ' + Math.floor(wait % 3600/60) + ' phút' : mmss(wait)} nữa.` : '')) + snRules()); }
 // Không dùng bản ghi thử từ các phiên cũ để tính quân số, máu, điểm hay thưởng.
@@ -8850,7 +9040,7 @@ function snEndShow(){ const R = snResult(SN.I, SN.K), w = SN.end && SN.end.win !
   fmOpen(fmHd('❄️ Hết ván', head) + snBoard(R) + `<p style="font-size:13px;opacity:.85;margin:8px 0 0">${SN.watching?'Bạn đã quan sát ván này.':snTst() ? 'Sân thử không có thưởng. Vào lại là có pháo đài mới.' : `Phần thưởng được cộng sau ${SN.win && SN.win.man ? 'khi hết giờ' : '21:00'}, khi bảng điểm cả sân đã chốt.`}</p><div style="margin-top:10px"><button class="ibtn" id="snBack">🏡 Về nhà</button></div>`);
   const b = $('snBack'); if(b) b.onclick = snExit; }
 function snBoard(R){ const me = snUid();
-  return `<p style="text-align:center;font-weight:700">🔴 ${R.pts[0]} điểm · ${snSculptText(R.sculpt[0])} &nbsp; | &nbsp; 🔵 ${R.pts[1]} điểm · ${snSculptText(R.sculpt[1])}</p><div class="fmList">${R.rank.slice(0, 10).map((x, i)=> fmRow(x.t ? '🧪' : i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}.`, `<span style="color:${SN_TEAM[x.tm].css}">${SN_TEAM[x.tm].ic}</span> ${escHtml(x.n)} · ${escHtml(x.l)}${x.t ? ' (thử)' : ''}${x.u === me ? ' (em)' : ''}`, `${x.sc} lần trúng: ${x.h} bạn, ${x.f} pháo đài${i < 3 && !x.t ? ` · +${SN_PRIZE[i]} điểm thường xuyên` : ''}`)).join('') || '<p style="opacity:.75">Chưa có ai ném trúng.</p>'}</div>`; }
+  return `<p style="text-align:center;font-weight:700">🔴 ${R.pts[0]} điểm · ${snSculptText(R.sculpt[0])} &nbsp; | &nbsp; 🔵 ${R.pts[1]} điểm · ${snSculptText(R.sculpt[1])}</p><div class="fmList">${R.rank.slice(0, 10).map((x, i)=> fmRow(x.t ? '🧪' : i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}.`, `<span style="color:${SN_TEAM[x.tm].css}">${SN_TEAM[x.tm].ic}</span> ${escHtml(x.n)} · ${escHtml(x.l)}${x.t ? ' (thử)' : ''}${x.u === me ? ' (em)' : ''}`, `${x.sc} lần trúng: ${x.h} bạn, ${x.f} pháo đài${i < 3 && !x.t ? ` · +${fmtS(SN_PRIZE[i])} điểm thường xuyên` : ''}`)).join('') || '<p style="opacity:.75">Chưa có ai ném trúng.</p>'}</div>`; }
 
 /* ---------- chốt thưởng sau 21:00 ---------- */
 async function snSettle(dk, k){ const S = save.sn = save.sn || {}; S.aw = S.aw || {}; if(S.aw[dk] || !snUid()) return null;
@@ -8871,13 +9061,13 @@ async function snSettleAll(){ if(isGameTest())return; const S = save.sn; if(!S |
   for(const [dk, k] of Object.entries(S.pend)){ const day = dk.slice(0, 10), mw = snManual(); let pe = S.pe && S.pe[dk]; if(pe && mw && mw.dk === dk) pe = Math.min(pe, mw.e); if(day > tdy || (pe ? snNow() < pe + 60000 : day === tdy && snMin() < SN_END + 1)) continue;   /* chờ 1 phút sau 21:00 cho bảng điểm chốt */ const r = await snSettle(dk, k); if(r && (r.A.b || r.A.x)) snPrize(dk, r); }
   if(S.du) snBonus(); }
 function snPrize(dk, {A, R}){ const d = dk.slice(8, 10) + '/' + dk.slice(5, 7), m = dk.match(/-m(\d\d)(\d\d)$/);
-  toast(`❄️ Sân ném tuyết ${m ? `ván ${m[1]}:${m[2]} ngày` : 'tối'} ${d}: ${A.b ? `em hạng <b>${A.r}</b> cả sân, <b>+${A.b}</b> điểm thường xuyên` : ''}${A.b && A.x ? ' · ' : ''}${A.x ? `đội em thắng, <b>+${A.x}</b> 🪙` : ''}`, 5200, true); sfx('lvl'); }
+  toast(`❄️ Sân ném tuyết ${m ? `ván ${m[1]}:${m[2]} ngày` : 'tối'} ${d}: ${A.b ? `em hạng <b>${A.r}</b> cả sân, <b>+${fmtS(A.b)}</b> điểm thường xuyên` : ''}${A.b && A.x ? ' · ' : ''}${A.x ? `đội em thắng, <b>+${A.x}</b> 🪙` : ''}`, 5200, true); sfx('lvl'); }
 async function snResultDlg(dk, k, W, thu){ const man = W && W.man, again = man ? '' : 'Sân mở lại 20:25 tối mai.'; let I, K; try{ [I, K] = await Promise.all([fb(`game/tuyet/${k}/${dk}/i`), fb(`game/tuyet/${k}/${dk}/k`)]); }catch(e){ return snInfo(); }
   const go = ()=>{ const b = $('snThu'); if(b) b.onclick = ()=>{ fmClose(); snEnterAsk('thu'); }; }, tb = thu ? '<div style="margin-top:10px"><button class="ibtn" id="snThu">❄️ Vào sân chơi thử</button></div>' : '';
   I=snRoster(I);
   if(!Object.keys(I).length){ snInfo((man ? 'Ván thầy/cô mở chưa có bạn nào vào chơi.' : 'Tối nay chưa có ván nào. Sân mở lại từ 20:25 tối mai.') + tb); go(); return; }
   const R = snResult(I, K || {}), w = R.win; fmOpen(fmHd(man ? '❄️ Kết quả ván thầy/cô mở' : '❄️ Kết quả tối nay', w < 0 ? '🤝 Hai đội hoà.' : `${SN_TEAM[w].ic} Đội ${SN_TEAM[w].n} thắng ${R.pts[0]}–${R.pts[1]} điểm${R.how === 'fort' ? ', phá đổ pháo đài đội kia' : ''}.`) + snBoard(R) + (again ? `<p style="font-size:13px;opacity:.85">${again}</p>` : '') + tb); go(); snSettleAll(); }
-setInterval(()=>{ if(running && !SN.on && save.sn && save.sn.pend && Object.keys(save.sn.pend).length) snSettleAll(); }, 60000);
+setInterval(()=>{ if(running && !SN.on && save.sn && (save.sn.du || Object.keys(save.sn.pend||{}).length)) snSettleAll(); }, 60000);
 
 let nextMini = 0, lastT = 0, near = null, lastFps = 0; const perfM = {t:0, n:0, skip:1}; const tmp = new THREE.Vector3(), camTarget = new THREE.Vector3(), fpos = new THREE.Vector3();
 function loop(t){
