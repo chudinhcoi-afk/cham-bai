@@ -483,12 +483,13 @@ body.scenic #hud, body.scenic #topR, body.scenic #challenge, body.scenic #joy, b
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-const [{valleyTree},{floweringTree},{makeSnowFox},{makeNimbus},{makeDragon}]=await Promise.all([
+const [{valleyTree},{floweringTree},{makeSnowFox},{makeNimbus},{makeDragon},{farmPart}]=await Promise.all([
   import('./valley-trees.js').catch(()=>({})),
   import('./campus-bloom.js').catch(()=>({})),
   import('./snow-fox.js').catch(()=>({})),
   import('./nimbus.js').catch(()=>({})),
-  import('./dragon.js').catch(()=>({}))
+  import('./dragon.js').catch(()=>({})),
+  import('./harvest.js').catch(()=>({}))
 ]);
 import {createHero as create3DHero} from './hero.js';
 import {drawnHero, DRAWN_STYLES} from './drawn.js';
@@ -5747,18 +5748,18 @@ function meadowBlocked(x,z){
   return d>(MEADOW_R-.55)**2&&d<(MEADOW_R+.51)**2;
 }
 function fmSpots(gA){ const S = W._fm = {gA}, av = W._fmAv = [];
-  S.shop = fmAt(gA + Math.PI/2-.2, 14.5); S.coop = fmAt(gA - Math.atan2(PEN_SIDE,PEN_FRONT), Math.hypot(PEN_SIDE,PEN_FRONT)); S.mill = fmAt(gA + 0.95, 13.6);
+  S.shop = fmAt(gA + Math.PI/2-.2, 14.5); S.coop = fmAt(gA - Math.atan2(PEN_SIDE,PEN_FRONT), Math.hypot(PEN_SIDE,PEN_FRONT)); S.mill = fmAt(gA + Math.atan2(27,11), Math.hypot(27,11));
   // Bãi bên trái trục chính, cách chuồng và lối vào vườn. Cửa vẫn hướng về tâm bản đồ.
   S.snow = fmAt(gA - Math.PI/2, 23);
-  // Chừa thêm đường chéo một ô lưới để cả sàn chợ và chân người tuyết nằm ngang trên máy cấu hình thấp.
+  // Chừa thêm đường chéo một ô lưới để sàn chợ, cối xay và chân người tuyết nằm ngang trên máy cấu hình thấp.
   const pad = Math.SQRT2*SIZE/TIERS.low.seg;
-  for(const [[x,z],radius] of [[S.shop,5.5],[S.snow,7]]){
+  for(const [[x,z],radius] of [[S.shop,5.5],[S.snow,7],[S.mill,4]]){
     FLAT.push({x,z,r:radius+pad+5,blend:5,y:FLAT[0].y});
   }
   const c=Math.cos(gA),s=Math.sin(gA);
   S.moon=[c*(GATE_R+MOON_Z)+s*MOON_X,s*(GATE_R+MOON_Z)-c*MOON_X];
   av.push([...S.moon,6.4]);
-  av.push([...S.shop, 5.5], [...S.coop, 7.5], [...S.mill, 3.5], [...S.snow, 9]);
+  av.push([...S.shop, 5.5], [...S.coop, 7.5], [...S.mill, 7], [...S.snow, 9]);
   // Đồng hoa lớp 10 giữ cùng vị trí và cao độ khi đổi khối.
   FLAT.push({x:RAID.x,z:RAID.z,r:13,blend:5,y:.412});av.push([RAID.x,RAID.z,10]);
   S.fair=[FAIR.x,FAIR.z];
@@ -6016,6 +6017,14 @@ function marketParts(small,arm){
 }
 function makeMarket(small){
   const group=new THREE.Group();
+  if(!small && farmPart){
+    const hall=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide});
+    const hand=farmPart(THREE,'hand',FM.mat,0,!!tier.shadow);
+    hand.rotation.set(-.555,0,.46);
+    group.add(farmPart(THREE,'hall',hall,0,!!tier.shadow),
+      farmPart(THREE,'vendor',FM.mat,0,!!tier.shadow),hand);
+    return {group,hand,wave:0};
+  }
   const part=arm=>{
     const g=fmGeo('market_'+small+'_'+arm,()=>marketParts(small,arm));
     const mesh=new THREE.Mesh(g,FM.mat);mesh.castShadow=!!tier.shadow;group.add(mesh);
@@ -6103,6 +6112,16 @@ function coopParts(){
   return P;
 }
 function penAnimal(k,i){
+  if(farmPart){
+    const m=new THREE.Group();
+    const add=suffix=>{
+      const part=farmPart(THREE,k+suffix,FM.mat,i%3,!!tier.shadow);
+      m.add(part);
+      return part;
+    };
+    add('');
+    return {m,k,head:add('Head'),tail:k==='bo'?add('Tail'):null,left:add('L'),right:add('R')};
+  }
   const m=new THREE.Group(),hen=k==='ga',ivory=0xfff6dc,ink=0x302634,rose=0xff9a85,gold=0xffae23;
   const coat=hen?[ivory,0xef9948,0xffda92][i%3]:ivory,spot=hen?[0xe5c491,0xa54524,0xc97531][i%3]:[0x39303a,0x94502f,0x403337][i%3];
   function part(name,x,y,z,build){
@@ -6167,6 +6186,18 @@ function penAnimal(k,i){
 }
 function penPose(A,t,walk){
   const u=t*.001+A.m.id,hen=A.k==='ga';
+  if(A.left){
+    const phase=u*(hen?14:6);
+    const step=walk?Math.sin(phase)*(hen?.49:.134):0;
+    const lift=walk?Math.cos(phase)*(hen?.062:.054):0;
+    // Chân bò đi theo cặp chéo. Tịnh tiến để hai móng cùng chạm mặt đất.
+    if(!hen){ A.left.position.z=step; A.right.position.z=-step; }
+    A.left.position.y=(hen?.184:.56)+Math.max(0,lift);
+    A.right.position.y=(hen?.184:.56)+Math.max(0,-lift);
+    if(hen){
+      A.left.rotation.x=-step; A.right.rotation.x=step;
+    }
+  }
   A.head.rotation.x=walk?.085*Math.sin(u*9):Math.pow(Math.max(0,Math.sin(u*(hen?5:1.55))),2)*(hen?1.67:.88);
   A.head.rotation.y=.19*Math.sin(u*2);
   if(A.tail)A.tail.rotation.z=.57*Math.sin(u*3.17);
@@ -6663,7 +6694,9 @@ function fmBuild(chs, zc){ fmGet(); FM.it = []; FM.anim = []; FM.dec = null; FM.
   // 🛒 chợ ở nhà
   { const [x, z] = S.shop, y = height(x, z), ry = Math.atan2(-x, -z), market=makeMarket(false);
     market.group.position.set(x,y,z); market.group.rotation.y=ry; world.add(market.group);
-    fmLabel('🛒 Chợ', x, y + 4.3, z, 0.75); FM.it.push({farm:true, kind:'shop', market, x:x - Math.sin(ry)*1.2, z:z - Math.cos(ry)*1.2, r:3.6}); }
+    fmLabel('🛒 Chợ', x, y + (farmPart?6.65:4.3), z, 0.75);
+    const front=farmPart?1.15:-1.2;
+    FM.it.push({farm:true, kind:'shop', market, x:x + Math.sin(ry)*front, z:z + Math.cos(ry)*front, r:farmPart?4.2:3.6}); }
   // 🐔 chuồng gà, bò
   { const [x, z] = S.coop, y = height(x, z), ry = Math.atan2(-x, -z), P = []; fmPut(P, coopParts(), 0, 0, 0); const m = fmMesh(P); m.position.set(x, y, z); m.rotation.y = ry; world.add(m); outline(m, 0.014, true);
     fmLabel('🐔 Chuồng', x - Math.sin(ry)*2.2, y + 3.4, z - Math.cos(ry)*2.2, 0.7); FM.coop = {x, z, ry}; FM.it.push({farm:true, kind:'coop', x, z, r:5.35}); }
@@ -6724,7 +6757,7 @@ function fmDecor(){ const S = W._fm, F = fmGet(); if(!S) return; if(FM.dec){ wor
     fmPut(P, decorParts(k), x, height(x, z) - y0, z, Math.atan2(-x, -z) + (k === 'den' ? Math.PI/2 : 0)); } });
   if(P.length){ const m = fmMesh(P); m.position.set(0, y0, 0); world.add(m); outline(m, 0.03, true); FM.dec = m; }
   if(fmN(F.dc, 'coi')){ const [x, z] = S.mill, y = height(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(-x, -z);
-    const t = new THREE.Mesh(fmGeo('mill', millParts), FM.mat); const b = new THREE.Mesh(fmGeo('blades', bladeParts), FM.mat); b.position.set(0, 4.37, 1.72); b.rotation.z = .57; t.castShadow = b.castShadow = !!tier.shadow; g.add(t, b); outline(t, 0.018, true); world.add(g); FM.mill = {g, b}; } }
+    const t = new THREE.Mesh(fmGeo('mill', millParts), FM.mat); const b = new THREE.Mesh(fmGeo('blades', bladeParts), FM.mat); g.scale.setScalar(1.6); b.position.set(0, 4.37, 1.72); b.rotation.z = .57; t.castShadow = b.castShadow = !!tier.shadow; g.add(t, b); outline(t, 0.018, true); world.add(g); FM.mill = {g, b}; } }
 function fmAnimals(){ FM.anim.forEach(A=>{ world.remove(A.m); }); FM.anim = []; const F = fmGet(), C = FM.coop; if(!C) return;
   Object.keys(ANIMALS).forEach(k=>{ for(let i = 0; i < Math.min(ANIMALS[k].max, fmN(F.an, k)); i++){ const A=penAnimal(k,i),m=A.m;
     const [x,z]=penPoint(C,k,i);
@@ -6993,11 +7026,11 @@ function farmUpd(dt, t){ if(LAB.on || SN.on) return; fmFlush();
       }
     } }
   for(const A of FM.anim){ const m = A.m, C = FM.coop; if(!C) break;
-    penPose(A,t,A.wait<=0);
+    if(Math.hypot(player.position.x-m.position.x,player.position.z-m.position.z)<42) penPose(A,t,A.wait<=0);
     if(A.wait>0){A.wait-=dt;continue;}
     const dx = A.tx - m.position.x, dz = A.tz - m.position.z, d = Math.hypot(dx, dz), sp = (A.k === 'ga' ? 1.1 : 0.55)*dt;
     if(d < 0.08){ A.wait = 1 + Math.random()*3; [A.tx,A.tz]=penPoint(C,A.k); continue; }
-    m.position.x += dx/d*Math.min(sp, d); m.position.z += dz/d*Math.min(sp, d); m.position.y = height(m.position.x, m.position.z) + Math.abs(Math.sin(t*0.012 + m.id))*0.05; m.rotation.y = Math.atan2(dx, dz); }
+    m.position.x += dx/d*Math.min(sp, d); m.position.z += dz/d*Math.min(sp, d); m.position.y = height(m.position.x, m.position.z) + (A.left?0:Math.abs(Math.sin(t*0.012 + m.id))*0.05); m.rotation.y = Math.atan2(dx, dz); }
   if(FM.mill) FM.mill.b.rotation.z -= dt*0.9;
   const hill=W._tgr;
   if(hill?.lookout){
