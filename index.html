@@ -49,6 +49,9 @@ textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px
 .miss .mb{flex:1;height:9px;border-radius:5px;background:#eef0f5;overflow:hidden}
 .miss .mb i{display:block;height:100%}
 .miss .mp{width:42px;text-align:right;font-weight:800;font-size:.9rem}
+.miss.dang{flex-wrap:wrap;row-gap:4px}
+.miss.dang .ml{flex:0 0 100%}
+.miss.dang .ml b{font-size:.86rem;font-weight:700;line-height:1.3}
 .titem{padding:10px 11px;border:1px solid var(--line);border-radius:12px;margin-top:8px;background:#fff;box-shadow:0 1px 2px rgba(20,28,58,.05);cursor:pointer}
 .titem.cur{border-color:var(--gold);background:#fff7ef}
 .titem .test{padding:0;border:0;gap:8px}
@@ -290,6 +293,7 @@ details.fold summary small{margin-left:auto;color:var(--mut);font-weight:600;fon
       <div class="lhd" id="wHd" style="display:none"><b>Danh sách bài</b><small id="wHint"></small></div>
       <div class="grid" id="resGrid"></div>
       <details class="fold" id="fSum"><summary><span>📊 Nhận xét chung cả lớp</span><small id="fSumS"></small></summary><div id="gSum"></div><div id="gCmp"></div></details>
+      <details class="fold" id="fDang"><summary><span>📚 Dạng sai nhiều</span><small id="fDangS"></small></summary><div id="gDang"></div></details>
       <details class="fold" id="fMiss"><summary><span>🔍 Câu sai nhiều</span><small id="fMissS"></small></summary><div id="gMiss"></div></details>
     </div>
   </section>
@@ -1383,12 +1387,13 @@ function wsCmtInfo(test, picks){ const Q = {}, qn = lab=> parseInt(String(lab)) 
 /* thông tin từng câu cho nhận xét — bài định kỳ (phiếu trả lời đề thi); dạng, mức độ lấy theo câu tương ứng của đề gốc */
 function examCmtInfo(ex, r, g){ const v = g.v, M = v.map || null, Qm = M && ex.qmeta ? ex.qmeta[M.root] : null, cont = ex.cont !== 0, out = []; let n = 0;
   const meta = (part, i)=>{ if(!Qm) return {}; if(part === 'TN') return (Qm.tn||[])[(M.tn[i]||0) - 1] || {}; if(part === 'DS') return (Qm.ds||[])[((M.ds[i]||{}).q||0) - 1] || {}; return (Qm.tln||[])[(M.tln[i]||0) - 1] || {}; };
-  [...v.tn].forEach((k, i)=>{ n++; out.push(Object.assign({n, part:'TN', ok:g.tn[i], blank:!r.tn[i] || r.tn[i] === '?', pt:ex.p.TN, got:g.tn[i] ? ex.p.TN : 0, key:k}, meta('TN', i))); });
+  const rk = (part, i)=> !M ? '' : part === 'TN' ? (M.tn[i] ? 'Phần I · câu ' + M.tn[i] : '') : part === 'DS' ? (M.ds[i] ? 'Phần II · câu ' + M.ds[i].q : '') : (M.tln[i] ? 'Phần III · câu ' + M.tln[i] : '');   // V22.9: câu của đề gốc (thống kê dạng)
+  [...v.tn].forEach((k, i)=>{ n++; out.push(Object.assign({n, part:'TN', ok:g.tn[i], blank:!r.tn[i] || r.tn[i] === '?', pt:ex.p.TN, got:g.tn[i] ? ex.p.TN : 0, key:k, rk:rk('TN', i)}, meta('TN', i))); });
   if(!cont) n = 0;
   for(let q = 0; q < v.ds.length/4; q++){ n++; const bad = [0, 1, 2, 3].filter(j=> !g.ds[q*4 + j]).length, bl = [0, 1, 2, 3].every(j=> !r.ds[q*4 + j] || r.ds[q*4 + j] === '?');
-    out.push(Object.assign({n, part:'DS', ok:!bad, blank:bl, sub:4, subBad:bad, pt:4*ex.p.DSy, got:(4 - bad)*ex.p.DSy, key:[0, 1, 2, 3].map(j=> 'abcd'[j] + ') ' + (v.ds[q*4 + j] || '?')).join(', ')}, meta('DS', q))); }
+    out.push(Object.assign({n, part:'DS', ok:!bad, blank:bl, sub:4, subBad:bad, pt:4*ex.p.DSy, got:(4 - bad)*ex.p.DSy, key:[0, 1, 2, 3].map(j=> 'abcd'[j] + ') ' + (v.ds[q*4 + j] || '?')).join(', '), rk:rk('DS', q)}, meta('DS', q))); }
   if(!cont) n = 0;
-  v.tln.forEach((k, i)=>{ n++; out.push(Object.assign({n, part:'TLN', ok:g.tl[i], blank:!String((r.tln||[])[i]||'').trim(), pt:ex.p.TLN, got:g.tl[i] ? ex.p.TLN : 0, key:String(k || '')}, meta('TLN', i))); });
+  v.tln.forEach((k, i)=>{ n++; out.push(Object.assign({n, part:'TLN', ok:g.tl[i], blank:!String((r.tln||[])[i]||'').trim(), pt:ex.p.TLN, got:g.tl[i] ? ex.p.TLN : 0, key:String(k || ''), rk:rk('TLN', i)}, meta('TLN', i))); });
   return out; }
 /* ===== Ảnh gửi phụ huynh: cắt đúng phần bài làm, nắn thẳng (theo khung đã nhận khi chấm), làm trắng giấy; trên cùng ghi tên + điểm to, dưới là nhận xét ===== */
 function warpCrop(src, map, x0, y0, x1, y1, outW){   // map(x mm, y mm) → [x, y] trên ảnh src; trả về ảnh chữ nhật thẳng (x0..x1, y0..y1 mm)
@@ -1772,12 +1777,15 @@ function tlMaxOf(r){ if(!r || !(r.max < 9.999)) return 0;
   const t = pickTest(r.id); return t && (t.qs || []).some(q=> q.k === 'TL') ? r2(10 - r.max) : 0; }
 const recTot = r=>{ const m = tlMaxOf(r), b = m ? r.thuong || 0 : 0; if(!m || (r.tl == null && !b)) return {pts:r.pts, max:r.max}; const cap = r2(r.max + m); return {pts:Math.min(r2(r.pts + (r.tl || 0) + b), cap), max:cap}; };   // điểm tổng = chấm máy + tự luận + điểm thưởng (thầy tự nhập), không vượt thang điểm
 const avgOf = a=> a.length ? Math.round(100*a.reduce((s,r)=> s + recTot(r).pts, 0)/a.length)/100 : 0;
-function recAutoCm(rec){ let qs = null;   // nhận xét tự động tính lại theo điểm tổng (có tự luận)
+function recQs(rec){ let qs = null;   // V22.9: từng câu của một bài đã lưu (đúng/sai, dạng, mức độ) — dùng cho nhận xét và thống kê dạng
   if(rec.kind === 'exam'){ const ex = exams.find(e=> e.id === rec.exId), g = ex ? gradeExam(ex, rec) : null; if(!g) return null; qs = examCmtInfo(ex, rec, g); }
-  else { const t = pickTest(rec.id); if(!t || !rec.qa) return null; qs = wsCmtInfo(t, t.rows.map((row, k)=> ({k, ok:rec.qa[k] === 'o', pk:{state:rec.qa[k] === '-' ? 'blank' : 'ok'}}))); }
-  const tm = tlMaxOf(rec), has = tm > 0 && rec.tl != null, T = recTot(rec);
+  else { const t = pickTest(rec.id); if(!t || !rec.qa) return null; qs = wsCmtInfo(t, t.rows.map((row, k)=> ({k, ok:rec.qa[k] === 'o', pk:{state:rec.qa[k] === '-' ? 'blank' : 'ok'}}))); qs.forEach(q=> q.rk = 'Câu ' + q.n); }
+  const tm = tlMaxOf(rec), has = tm > 0 && rec.tl != null;
   if(has){ const t = rec.kind === 'exam' ? null : pickTest(rec.id), q0 = ((t && t.qs) || []).find(q=> q.k === 'TL') || {};   // câu tự luận tính như một câu: chưa trọn điểm thì vào “cần xem lại”, lời khuyên phụ huynh
-    qs = qs.concat([{n:'tự luận', part:'TL', ok:rec.tl >= tm - 1e-9, blank:false, pt:tm, got:rec.tl, md:q0.md || '', dg:q0.dg || ''}]); }
+    qs = qs.concat([{n:'tự luận', part:'TL', ok:rec.tl >= tm - 1e-9, blank:false, pt:tm, got:rec.tl, md:q0.md || '', dg:q0.dg || '', rk:'Tự luận'}]); }
+  return qs; }
+function recAutoCm(rec){ const qs = recQs(rec); if(!qs) return null;   // nhận xét tự động tính lại theo điểm tổng (có tự luận)
+  const tm = tlMaxOf(rec), has = tm > 0 && rec.tl != null, T = recTot(rec);
   const cm = cmtRich(qs, T.pts, T.max, {tl:tm > 0 && !has, name:rec.kind === 'exam' ? rec.name : rec.hs ? rec.hs.ten : ''}); if(!cm) return null;
   if(has){ const q = rec.tl/tm, sc = fmtVN(rec.tl) + '/' + fmtVN(tm) + ' điểm';
     cm.lines[0].t += '\n✍️ Tự luận ' + sc + (q >= 0.8 ? ': trình bày tốt.' : q >= 0.5 ? ': cần trình bày đủ các bước.' : ': còn yếu, cần xem lại lời giải mẫu.');
@@ -1915,6 +1923,37 @@ function missHtml(list, ex){
     + a.slice(0, 12).map(o=>{ const pc = Math.round(100*(o.wrong + o.blank)/o.n); return '<div class="miss"><div class="ml"><b>' + esc(o.label) + '</b><small>sai ' + o.wrong + (o.blank ? ' · trống ' + o.blank : '') + ' / ' + o.n + ' bài</small></div><div class="mb"><i style="width:' + pc + '%;background:' + (pc >= 50 ? '#d0302b' : pc >= 30 ? '#e08a00' : '#b8892b') + '"></i></div><div class="mp">' + pc + '%</div></div>'; }).join('')
     + (a.length > 12 ? '<p class="mut" style="margin:6px 0 0">… và ' + (a.length - 12) + ' câu khác có học sinh sai.</p>' : '');
 }
+/* V22.9 (thầy yêu cầu 22/12): DẠNG SAI NHIỀU — gom các câu theo tên dạng, xếp dạng cả lớp sai nhiều nhất lên đầu.
+   Mỗi lượt = một bài × một câu thuộc dạng; Đ–S tính theo ý (4 ý mỗi câu). Tỉ lệ = (sai + bỏ trống)/số lượt.
+   Tên dạng nằm ở ≥ 2 câu khác nhau mà chỉ là phần đầu của tên dạng khác trong bài (vd “Ôn cuối kỳ” do MathBank bản cũ cắt mất tên) thì tách theo câu. */
+function dangStats(list){
+  const recs = []; list.forEach(r=>{ const qs = recQs(r); if(qs && qs.length) recs.push(qs); });
+  const all = recs.flat(), named = all.filter(q=> String(q.dg || '').trim()).length, gen = new Set(), at = {};
+  all.forEach(q=>{ const d = String(q.dg || '').trim(); if(!d) return; (at[d] = at[d] || new Set()).add(q.rk || q.n); });
+  const ds0 = Object.keys(at); ds0.forEach(d=>{ if(at[d].size >= 2 && ds0.some(e=> e.length > d.length + 1 && e.startsWith(d) && /^[\s(:]/.test(e.slice(d.length)))) gen.add(d); });   // tên bị cắt: là phần đầu của tên dạng khác trong cùng bài
+  const M = {};
+  all.forEach(q=>{ const d = String(q.dg || '').trim(), rk = q.rk || ('Câu ' + q.n), key = !d ? '#' + rk : gen.has(d) ? d + '#' + rk : d;
+    const o = M[key] || (M[key] = {dg:d, gen:!d || gen.has(d), qs:new Set(), md:'', n:0, bad:0, blank:0, y:0, yBad:0, ds:true, bai:0, baiBad:0});
+    o.qs.add(rk); if(q.md && !o.md) o.md = q.md; o.bai++; if(!q.ok) o.baiBad++; if(q.blank) o.blank++;
+    if(q.part === 'DS'){ const k = q.sub || 4, b = q.blank ? k : (q.subBad || (q.ok ? 0 : 1)); o.y += k; o.yBad += b; } else o.ds = false; });
+  const pre = (()=>{ const ns = Object.values(M).filter(o=> !o.gen).map(o=> o.dg).filter(Boolean); if(ns.length < 2) return ''; let p = ns[0]; ns.forEach(d=>{ while(p && !d.startsWith(p)) p = p.slice(0, -1); });
+    const i = p.lastIndexOf(': '); return i > 0 && ns.every(d=> d.length > i + 2) ? p.slice(0, i + 2) : ''; })();
+  const out = Object.values(M).map(o=>{ const byY = o.ds && o.y > 0, n = byY ? o.y : o.bai, bad = byY ? o.yBad : o.baiBad, qs = [...o.qs];
+    const nm0 = (pre && o.dg.startsWith(pre) ? o.dg.slice(pre.length) : o.dg) || '', nm = nm0.charAt(0).toUpperCase() + nm0.slice(1);
+    return {name:o.gen ? qs.join(', ') + (nm ? ' · ' + nm : '') + ' (thiếu tên dạng)' : nm, gen:o.gen, qs:o.gen ? [] : qs, md:o.md, unit:byY ? 'ý' : qs.length > 1 ? 'lượt' : 'bài', n, bad, blank:o.blank, rate:n ? bad/n : 0}; })
+    .filter(o=> o.bad > 0).sort((a, b)=> b.rate - a.rate || b.bad - a.bad || a.name.localeCompare(b.name, 'vi'));
+  return {rows:out, nRec:recs.length, named, total:all.length, pre:pre.replace(/:\s*$/, '')}; }
+function dangHtml(list){
+  if(!list.length) return ''; const S = dangStats(list);
+  if(!S.nRec) return '<p class="mut" style="margin:0">Các bài này chấm từ bản cũ, chưa lưu chi tiết từng câu nên chưa thống kê được dạng.</p>';
+  if(!S.named) return '<p class="mut" style="margin:0">Đề này chưa có tên dạng của từng câu (đề nạp từ bản cũ hoặc nhập tay) — xem mục 🔍 Câu sai nhiều.</p>';
+  if(!S.rows.length) return '<p class="mut" style="margin:0">Không có dạng nào bị sai. 👏</p>';
+  const MDS = {NB:'NB', TH:'TH', VD:'VD', VDC:'VDC'}, top = S.rows.slice(0, 15), col = pc=> pc >= 50 ? '#d0302b' : pc >= 30 ? '#e08a00' : '#b8892b';
+  return '<p class="mut" style="margin:0 0 8px">Tính trên ' + S.nRec + ' bài' + (S.pre ? ' · <b>' + esc(S.pre) + '</b>' : '') + '. Tỉ lệ = sai + bỏ trống; câu đúng – sai tính theo ý. Dạng đứng đầu là dạng cả lớp còn yếu nhất.</p>'
+    + top.map((o, i)=>{ const pc = Math.round(100*o.rate);
+      return '<div class="miss dang"><div class="ml"><b>' + (i + 1) + '. ' + esc(o.name) + '</b><small>' + (o.qs.length ? esc(o.qs.join(', ')) + ' · ' : '') + (o.md && MDS[o.md] ? MDS[o.md] + ' · ' : '') + 'sai ' + o.bad + '/' + o.n + ' ' + o.unit + (o.blank ? ' · ' + o.blank + ' bài bỏ trống' : '') + '</small></div><div class="mb"><i style="width:' + pc + '%;background:' + col(pc) + '"></i></div><div class="mp">' + pc + '%</div></div>'; }).join('')
+    + (S.rows.length > 15 ? '<p class="mut" style="margin:6px 0 0">… và ' + (S.rows.length - 15) + ' dạng khác có học sinh sai.</p>' : '')
+    + (S.rows.some(o=> o.gen) ? '<p class="mut" style="margin:6px 0 0">Dạng ghi theo số câu: phiếu in từ bản MathBank cũ bị cắt mất tên dạng, các đề in từ bản mới sẽ có đủ tên.</p>' : ''); }
 /* ===== NHẬN XÉT CHUNG CẢ LỚP (ảnh gửi kèm cuối lượt gửi): chất lượng chung, phân bố điểm, câu sai nhiều, câu dễ nhưng vẫn sai, hướng khắc phục — không ghi tên học sinh ===== */
 let sumSent = ls('mbpscan_sumsent', {});
 function sumMark(sm){ sumSent[sm.key] = sm.n; lsSet('mbpscan_sumsent', sumSent); }
@@ -2058,13 +2097,14 @@ function drawResults(){
     if(navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e=>{ const d = $('dataInfo'); if(d && e.usage != null) d.insertAdjacentText('beforeend', ' · dữ liệu ' + Math.round(e.usage/1048576) + ' MB'); }).catch(()=>{});
     $('resList').querySelectorAll('[data-orph]').forEach(el=> el.onclick = ev=>{ ev.stopPropagation(); xRescue(el.dataset.orph); });
     $('resList').querySelectorAll('.rrow[data-i]').forEach(el=> el.onclick = ev=>{ const g = list[+el.dataset.i], wb = ev.target.closest('[data-w]'), sc = $('v-res').parentElement;
-      rScroll = sc.scrollTop; rv = {kind:g.kind, key:g.key}; $('fSum').open = $('fMiss').open = false; drawResults(); sc.scrollTop = 0;
+      rScroll = sc.scrollTop; rv = {kind:g.kind, key:g.key}; $('fSum').open = $('fMiss').open = $('fDang').open = false; drawResults(); sc.scrollTop = 0;
       if(wb){ const i = curList().indexOf(M.get(g)[+wb.dataset.w]); if(i >= 0) zoom(i); } });
     return;
   }
   const g = gs.find(x=> x.kind===rv.kind && x.key===rv.key), list = curList(), pts = list.map(r=> recTot(r).pts), mx = list.length ? list[0].max : 0, ex = rvExam();
   $('gTitle').textContent = g.title; $('gSub').textContent = dayVN(dayKey(g.at)) + ' · ' + g.sub;
   $('gStats').innerHTML = [[ex ? g.n + '/' + g.total : g.n, 'đã chấm'], [fmtVN(g.avg), 'trung bình'], [fmtVN(Math.max(...pts)), 'cao nhất'], [fmtVN(Math.min(...pts)), 'thấp nhất']].map(x=> '<div><b>' + x[0] + '</b><small>' + x[1] + '</small></div>').join('');
+  $('gDang').innerHTML = dangHtml(list); $('fDang').style.display = $('gDang').innerHTML ? '' : 'none'; { const d = list.length ? dangStats(list).rows.length : 0; $('fDangS').textContent = d ? d + ' dạng' : ''; }
   $('gMiss').innerHTML = missHtml(list, ex); $('fMiss').style.display = $('gMiss').innerHTML ? '' : 'none'; { const m = missStats(list, ex).length; $('fMissS').textContent = m ? m + ' câu' : ''; }
   const tlN = list.filter(r=> tlMaxOf(r) > 0), tlDone = tlN.filter(r=> r.tl != null).length, tlLeft = tlN.length - tlDone;
   const gk = rv.kind + rv.key, CS = list.length >= 5 ? cmpStats(list, gk) : null, needName = CS && !list.some(r=> r.kind === 'exam');
