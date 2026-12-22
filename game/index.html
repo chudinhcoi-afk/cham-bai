@@ -5747,11 +5747,18 @@ function meadowBlocked(x,z){
   return d>(MEADOW_R-.55)**2&&d<(MEADOW_R+.51)**2;
 }
 function fmSpots(gA){ const S = W._fm = {gA}, av = W._fmAv = [];
-  S.shop = fmAt(gA + Math.PI/2-.2, 14.5); S.coop = fmAt(gA - Math.atan2(PEN_SIDE,PEN_FRONT), Math.hypot(PEN_SIDE,PEN_FRONT)); S.mill = fmAt(gA + 0.95, 13.6); S.snow = fmAt(gA - 0.76, 14.2);
+  S.shop = fmAt(gA + Math.PI/2-.2, 14.5); S.coop = fmAt(gA - Math.atan2(PEN_SIDE,PEN_FRONT), Math.hypot(PEN_SIDE,PEN_FRONT)); S.mill = fmAt(gA + 0.95, 13.6);
+  // Bãi bên trái trục chính, cách chuồng và lối vào vườn. Cửa vẫn hướng về tâm bản đồ.
+  S.snow = fmAt(gA - Math.PI/2, 23);
+  // Chừa thêm đường chéo một ô lưới để cả sàn chợ và chân người tuyết nằm ngang trên máy cấu hình thấp.
+  const pad = Math.SQRT2*SIZE/TIERS.low.seg;
+  for(const [[x,z],radius] of [[S.shop,5.5],[S.snow,7]]){
+    FLAT.push({x,z,r:radius+pad+5,blend:5,y:FLAT[0].y});
+  }
   const c=Math.cos(gA),s=Math.sin(gA);
   S.moon=[c*(GATE_R+MOON_Z)+s*MOON_X,s*(GATE_R+MOON_Z)-c*MOON_X];
   av.push([...S.moon,6.4]);
-  av.push([...S.shop, 5], [...S.coop, 7.5], [...S.mill, 3.5], [...S.snow, 6.6]);
+  av.push([...S.shop, 5.5], [...S.coop, 7.5], [...S.mill, 3.5], [...S.snow, 9]);
   // Đồng hoa lớp 10 giữ cùng vị trí và cao độ khi đổi khối.
   FLAT.push({x:RAID.x,z:RAID.z,r:13,blend:5,y:.412});av.push([RAID.x,RAID.z,10]);
   S.fair=[FAIR.x,FAIR.z];
