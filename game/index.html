@@ -1794,6 +1794,7 @@ function schoolLayout(a){
   return {c,s,boxes};
 }
 function schoolSolid(A,x,z){
+  if(FARM && W._fm?.garden && Math.hypot(x*SCHOOL_SCALE+MOON_X,(z-SCHOOL_FRONT)*SCHOOL_SCALE-LOTUS_Z)<2.47)return true;
   if(FARM && Math.hypot(x*SCHOOL_SCALE-MOON_X,(z-SCHOOL_FRONT)*SCHOOL_SCALE-MOON_Z)<1.42*MOON_SCALE+.2)return true;
   if(Math.abs(x)>SCHOOL_HALF+1||z<SCHOOL_BACK-1||z>SCHOOL_FRONT+1.2)return false;
   for(const b of A.boxes)if(x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])return true;
@@ -5014,7 +5015,7 @@ const CROPS = {cai:{n:'Cải', ic:'🥬', seed:2, w:1, gh:24, y:2, sell:4, col:0
 const GOODS = Object.assign({},lake?.species,orchard?.fruit, ...Object.entries(CROPS).map(([k, c])=> ({[k]:{n:c.n, ic:c.ic, sell:c.sell}})), {cam:{n:'Cam', ic:'🍊', sell:6}, trung:{n:'Trứng', ic:'🥚', sell:9}, sua:{n:'Sữa', ic:'🥛', sell:30}});
 const ANIMALS = {ga:{n:'Gà', ic:'🐔', cost:30, max:6, eat:1, sec:90, give:'trung', gn:'trứng'}, bo:{n:'Bò', ic:'🐄', cost:120, max:3, eat:2, sec:120, give:'sua', gn:'sữa'}};
 const FEED = ['cai', 'ngo', 'carot', 'cachua', 'dua'];
-const DECOR = {hoa:{n:'Bồn hoa', ic:'🌷', cost:15, max:8}, rao:{n:'Hàng rào hoa', ic:'🌼', cost:25, max:4}, den:{n:'Đèn lồng', ic:'🏮', cost:30, max:4}, ghe:{n:'Ghế gỗ', ic:'🪑', cost:40, max:2}, coi:{n:'Cối xay gió', ic:'🌬', cost:150, max:1}};
+const DECOR = {hoa:{n:'Bồn hoa Nguyệt Liên', ic:'🌷', cost:15, max:8}, rao:{n:'Hàng rào hoa', ic:'🌼', cost:25, max:4}, den:{n:'Đèn lồng', ic:'🏮', cost:30, max:4}, ghe:{n:'Ghế gỗ', ic:'🪑', cost:40, max:2}, coi:{n:'Cối xay gió', ic:'🌬', cost:150, max:1}};
 const WELLS = [['NB', 'Gáo nhỏ', 1, '🥄', 'câu Nhận biết'], ['TH', 'Xô nước', 2, '🪣', 'câu Thông hiểu'], ['VD', 'Thùng lớn', 3, '🛢', 'câu Vận dụng']];
 const TREE_W = 3, ORANGE_N = 3;
 const FM = {wild:[], batches:[], it:[], anim:[], dec:null, home:null, mill:null, pend:new Set(), last:null};
@@ -5128,7 +5129,7 @@ const fmVeg = ()=> FEED.reduce((t, k)=> t + fmN(fmGet().pr, k), 0);
 /* ---------- vị trí: nhà (trại) và khu vườn mỗi chương ---------- */
 const fmAt = (a, r)=> [Math.cos(a)*r, Math.sin(a)*r];
 // Cây Nguyệt Ước. Tọa độ tính từ cổng, đối diện vị trí đứng của Thầy Định.
-const MOON_X=-8.4,MOON_Z=3.35,MOON_SCALE=1.5;
+const MOON_X=-8.4,MOON_Z=3.35,MOON_SCALE=1.5,LOTUS_Z=4.85;
 function moonTree(){
   const root=new THREE.Group(),P=[],lit=[],cards=[],spark=[],anchors=[];
   const V=(...v)=>new THREE.Vector3(...v),tau=Math.PI*2;
@@ -5876,6 +5877,8 @@ function fmSpots(gA){ const S = W._fm = {gA}, av = W._fmAv = [];
   const c=Math.cos(gA),s=Math.sin(gA);
   S.moon=[c*(GATE_R+MOON_Z)+s*MOON_X,s*(GATE_R+MOON_Z)-c*MOON_X];
   av.push([...S.moon,6.4]);
+  S.lotus=[c*(GATE_R+LOTUS_Z)-s*MOON_X,s*(GATE_R+LOTUS_Z)+c*MOON_X];
+  av.push([...S.lotus,3.4]);
   av.push([...S.shop, 5.5], [...S.coop, 7.5], [...S.mill, 7], [...S.snow, 9]);
   // Đồng hoa lớp 10 giữ cùng vị trí và cao độ khi đổi khối.
   FLAT.push({x:RAID.x,z:RAID.z,r:13,blend:5,y:.412});av.push([RAID.x,RAID.z,10]);
@@ -6428,9 +6431,160 @@ function cropParts(t,s){
 const cropGeo = (t, s)=> fmGeo('crop_' + t + s, ()=> cropParts(t, s));
 // Giữ mã giai đoạn 0–3 trong bản lưu. Mỗi giai đoạn dùng chung một lưới cho mọi vườn.
 const treeGeo = s=> valleyTree ? geo('fm_tree'+s,()=>valleyTree(THREE,'orange',s)) : fmGeo('tree' + s, ()=> treeParts(s));
+// Bồn hoa Nguyệt Liên. Dùng chung bảng màu của Cây Nguyệt Ước.
+function moonGarden(count){
+  const root=new THREE.Group(),solid=[],light=[],detail=[],tau=2*Math.PI;
+  const rnd=fmRng(4271),low=tierName==='low';
+  const gold=0xf5b14c,ivory=0xffebc3,jade=0x156264;
+  const greens=[0x236357,0x378261,0x589549,0x91bb54,0xc5d86a];
+  const pink=[0xef537b,0xff8ba3,0xffc2c8,0xfff2db];
+  const V=(...p)=>new THREE.Vector3(...p);
+  function add(list,g,c,x,y,z,w=1,h=1,d=1,a=0,lean=0){
+    list.push({g,c,m:M4(x,y,z,w,h,d,0,-a,lean)});
+  }
+  function band(top,base,y,h,c){
+    add(solid,Cy(top,base,h,32),c,0,y,0);
+  }
+  // Mép đá giật cấp, dải men xanh khảm vàng.
+  band(2.14,2.26,.05,.24,0xa77456);
+  band(2.08,2.19,.195,.12,ivory);
+  band(2.04,2.01,.35,.21,jade);
+  band(2.08,2.05,.274,.044,gold);
+  band(2.16,2.05,.488,.11,ivory);
+  band(2.14,2.17,.552,.038,gold);
+  band(2.01,2.04,.59,.06,0x366d4a);
+  band(1.18,1.39,.816,.45,jade);
+  band(1.26,1.22,1.04,.084,gold);
+  band(1.23,1.27,1.111,.066,ivory);
+  for(let i=0;i<32;i++){
+    const a=tau*(i+.5)/32;
+    add(light,Oc(1),0xffdb79,2.046*Math.cos(a),.368,2.046*Math.sin(a),.042,.064,.103,a);
+  }
+  function bloom(list,x,y,z,r,palette,n,rows){
+    for(let j=0;j<rows;j++){
+      const size=r*(1-j*.19);
+      for(let i=0;i<n;i++){
+        const a=(i+.5*j)*tau/n;
+        add(list,Ic(1),palette[j%palette.length],x+size*.57*Math.cos(a),y+j*r*.20,z+size*.57*Math.sin(a),
+          size*.63,size*.197,size*(n<7?.39:.31),a,.29+j*.33);
+      }
+    }
+    add(light,Ic(1),0xffdb60,x,y+r*(.19*rows+.02),z,r*.32,r*.26,r*.32);
+  }
+  function leaves(list,x,y,z,r,n,phase){
+    for(let i=0;i<n;i++){
+      const a=phase+tau*i/n;
+      add(list,Oc(1),greens[(i+1)%5],x+r*.46*Math.cos(a),y+r*.18,z+r*.46*Math.sin(a),r*.66,r*.15,r*.29,a,.18+rnd()*.8);
+    }
+  }
+  for(let i=0;i<30;i++){
+    const a=i*tau/30,x=Math.cos(a),z=Math.sin(a);
+    add(solid,Ic(1),greens[i%3],1.59*x,.696,1.59*z,.58,.28+rnd()*.21,.36,a);
+    leaves(detail,1.78*x,.74,1.78*z,.466,low?3:6,a);
+    if(i%3===0){
+      // Cẩm tú cầu gồm nhiều cụm hoa con.
+      const cx=1.73*x,cz=1.73*z;
+      add(solid,Ic(1),0x8268bc,cx,1.114,cz,.36,.327,.36);
+      for(let j=0;j<(low?6:11);j++){
+        const b=j*2.4,dist=.31*Math.sqrt(j/(low?6:11));
+        bloom(detail,cx+dist*Math.cos(b),1.433-dist*dist*2.34,cz+dist*Math.sin(b),.119,
+          [[0xc4acff,0x8681e9,0xffc9ea,0xafaafa][j%4]],4,1);
+      }
+    }else{
+      bloom(solid,1.79*x,1.074+.086*Math.cos(5*a),1.79*z,.286,i%3===1?pink:[0xffac45,0xffe896],7,2);
+    }
+    if(i%2===0){
+      const r=2.29+rnd()*.14;
+      add(detail,Ic(1),greens[i%3],r*x,.12,r*z,.38,.184,.33,a);
+      leaves(detail,r*x,.145,r*z,.43,5,a);
+      bloom(detail,r*x,.371,r*z,.14,i%4?[0xffb0c9]:[ivory],5,1);
+    }
+  }
+  for(let i=0;i<13;i++){
+    const a=tau*i/13,x=1.028*Math.cos(a),z=1.028*Math.sin(a);
+    leaves(solid,x,1.11,z,.56,6,a);
+    bloom(solid,x,1.388+.072*Math.sin(4*a),z,.277,i%3?[ivory]:pink,6,1);
+  }
+  // Mỗi bồn mua thêm cho một khóm sen nhỏ ở vòng ngoài.
+  for(let i=1;i<count;i++){
+    const a=1.58+(i-1)*2.6928,x=2.63*Math.cos(a),z=2.63*Math.sin(a);
+    leaves(detail,x,.08,z,.53,8,a);
+    bloom(detail,x,.356,z,.338,pink,8,2);
+  }
+  // Sen hồng đỡ vầng trăng. Hai cung tròn gặp nhau tại hai đầu lưỡi liềm.
+  bloom(solid,0,1.618,.16,1.116,pink,11,4);
+  const R=1.62,shift=.68,cut=.53,tip=Math.sqrt(R*R-cut*cut);
+  const inner=Math.hypot(tip,cut-shift),a0=Math.atan2(tip,cut),a1=Math.atan2(tip,cut-shift);
+  function crescent(list,scale,depth,z,c){
+    const path=new THREE.Shape();
+    path.absarc(0,0,R,a0,tau-a0,false);
+    path.absarc(shift,0,inner,tau-a1,a1,true);
+    const g=new THREE.ExtrudeGeometry(path,{depth,bevelEnabled:true,bevelThickness:.034,bevelSize:.034,bevelSegments:2,curveSegments:18});
+    add(list,g,c,0,3.595,z,scale,scale,1);
+  }
+  crescent(solid,1,.263,-.279,gold);
+  crescent(light,.965,.307,-.301,0xffdf76);
+  // Dây thả sao pha lê, tua ngọc và hạt sáng.
+  function star(x,y,z,r,c){
+    const shape=new THREE.Shape();
+    for(let j=0;j<8;j++){
+      const a=tau*j/8,d=r*(j%2?.32:1);
+      const u=d*Math.cos(a)*.78,v=d*Math.sin(a);
+      if(j===0)shape.moveTo(u,v);else shape.lineTo(u,v);
+    }
+    shape.closePath();
+    add(light,new THREE.ExtrudeGeometry(shape,{depth:.066,bevelEnabled:false}),c,x,y,z-.033);
+  }
+  add(solid,Cy(.015,.015,1.32),gold,.49,4.456,-.13);
+  star(.49,3.683,-.13,.42,0xffde66);
+  star(.49,3.69,-.042,.238,0xfff9c9);
+  for(const y of [4.81,4.53,4.26,3.048])add(light,Oc(1),0x71f5d6,.49,y,-.13,.091,.145,.091);
+  for(let i=0;i<10;i++){
+    const a=2.32+i*.221;
+    add(light,Oc(1),ivory,1.31*Math.cos(a),3.595+1.31*Math.sin(a),.073,.065,.094,.038,a);
+  }
+  for(const side of [-1,1]){
+    const x=1.63*side;
+    add(solid,Cy(.043,.082,1.46),jade,x,1.43,0);
+    add(light,Sp(.214,8,5),0xffbf62,x,2.198,0,1,1.32,1);
+    for(const j of [-1,1])add(solid,Cy(.17,.205,.087,8),gold,x,2.198+j*.228,0);
+    add(solid,Co(.251,.224,8),jade,x,2.561,0);
+    add(light,Oc(.089),ivory,x,2.736,0);
+  }
+  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.76,emissive:0x541933});
+  const base=new THREE.Mesh(sceneGeometry(solid),mat);
+  const fine=new THREE.Mesh(sceneGeometry(detail),mat);
+  const lit=new THREE.Mesh(sceneGeometry(light),new THREE.MeshBasicMaterial({vertexColors:true}));
+  root.add(base,fine,lit);
+  // Hạt sáng di chuyển trong một lượt vẽ, không tạo thêm đèn chiếu cảnh.
+  const n=low?14:32,pg=new THREE.BufferGeometry();
+  const pos=new THREE.Float32BufferAttribute(new Float32Array(n*3),3).setUsage(THREE.DynamicDrawUsage);
+  pg.setAttribute('position',pos);
+  pg.boundingSphere=new THREE.Sphere(V(0,2,0),4.5);
+  const dust=new THREE.Points(pg,new THREE.PointsMaterial({map:DOT_TEX,color:0xffe879,size:.26,
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  root.add(dust);
+  let last=-100;
+  function tick(t,d,night){
+    root.visible=d<80;
+    if(!root.visible)return;
+    mat.emissiveIntensity=.05+night*.52;
+    fine.visible=d<36;dust.visible=d<28;
+    if(!dust.visible||t-last<50)return;
+    last=t;
+    const u=t*.001;
+    for(let i=0;i<n;i++){
+      const a=i*2.4+u*(i%2?.29:-.34),r=1.2+.91*Math.sin(i*3.1+u*.41);
+      pos.setXYZ(i,Math.cos(a)*r,1.04+(i%7)*.47+.32*Math.cos(a*3+u),Math.sin(a)*r);
+    }
+    pos.needsUpdate=true;
+    dust.material.opacity=.62+night*.32;
+  }
+  tick(0,0,0);
+  return {root,tick};
+}
 function decorParts(k){ const P = [];
-  if(k === 'hoa'){ P.push({g:Cy(0.75, 0.8, 0.35, 10), m:M4(0, 0.17, 0), c:0xb8b4a6}, {g:Cy(0.68, 0.68, 0.06, 10), m:M4(0, 0.34, 0), c:0x6e4a2e}); for(let i = 0; i < 9; i++){ const a = i*2.4, r = i ? 0.45 : 0; P.push({g:Cy(0.02, 0.02, 0.3, 3), m:M4(Math.cos(a)*r, 0.5, Math.sin(a)*r), c:0x3f8a3a}, {g:Do(0.11), m:M4(Math.cos(a)*r, 0.68, Math.sin(a)*r), c:[0xf06a8a, 0xffd23a, 0xffffff, 0xc77dff][i % 4]}); } }
-  else if(k === 'rao'){ for(let i = 0; i < 4; i++){ const x = -0.9 + i*0.6; P.push({g:BX(0.1, 0.7, 0.1), m:M4(x, 0.35, 0), c:0xfaf2e0}, {g:Do(0.12), m:M4(x, 0.78, 0), c:i % 2 ? 0xffd23a : 0xf6a0c0}); } P.push({g:BX(2.0, 0.08, 0.06), m:M4(0, 0.5, 0), c:0xfaf2e0}, {g:BX(2.0, 0.08, 0.06), m:M4(0, 0.25, 0), c:0xfaf2e0}); }
+  if(k === 'rao'){ for(let i = 0; i < 4; i++){ const x = -0.9 + i*0.6; P.push({g:BX(0.1, 0.7, 0.1), m:M4(x, 0.35, 0), c:0xfaf2e0}, {g:Do(0.12), m:M4(x, 0.78, 0), c:i % 2 ? 0xffd23a : 0xf6a0c0}); } P.push({g:BX(2.0, 0.08, 0.06), m:M4(0, 0.5, 0), c:0xfaf2e0}, {g:BX(2.0, 0.08, 0.06), m:M4(0, 0.25, 0), c:0xfaf2e0}); }
   else if(k === 'den'){ P.push({g:Cy(0.05, 0.07, 1.8, 6), m:M4(0, 0.9, 0), c:0x5a3a22}, {g:BX(0.5, 0.05, 0.05), m:M4(0.22, 1.78, 0), c:0x5a3a22}, {g:Sp(0.2, 8, 6), m:M4(0.42, 1.48, 0, 1, 1.2, 1), c:0xe0402e}, {g:Cy(0.12, 0.12, 0.06, 6), m:M4(0.42, 1.73, 0), c:0xf2c14e}, {g:Cy(0.12, 0.12, 0.06, 6), m:M4(0.42, 1.24, 0), c:0xf2c14e}); }
   else if(k === 'ghe'){ P.push({g:BX(1.5, 0.08, 0.45), m:M4(0, 0.45, 0), c:0xc48a4a}, {g:BX(1.5, 0.35, 0.06), m:M4(0, 0.72, -0.22, 1, 1, 1, -0.15, 0, 0), c:0xc48a4a}); [[-0.65, 0.17], [0.65, 0.17], [-0.65, -0.17], [0.65, -0.17]].forEach(([x, z])=> P.push({g:BX(0.07, 0.45, 0.07), m:M4(x, 0.22, z), c:0x7a5232})); }
   return P; }
@@ -7041,14 +7195,25 @@ function fmRefresh(it){
       if(key){ it.lab = textSprite(key, {scale:0.4, bg:fmMine(p) ? 'rgba(40,90,40,.85)' : 'rgba(70,46,24,.85)', color:'#ffe6a3'}); it.lab.position.set(it.x, height(it.x, it.z) + 2.3, it.z); it.lab.visible = false; world.add(it.lab); } } }
   if(it.kind === 'tree'){ const g = treeGeo(fmTree(grade, it.Z.ci)); if(it.mesh.geometry !== g){ it.mesh.geometry = g; if(it.mesh.children.length){ const o = it.mesh.children[0]; it.mesh.remove(o); outline(it.mesh, valleyTree ? .014 : .04, true); } } } }
 function fmDecor(){ const S = W._fm, F = fmGet(); if(!S) return; if(FM.dec){ world.remove(FM.dec); disposeObj(FM.dec); FM.dec = null; } if(FM.mill){ world.remove(FM.mill.g); disposeObj(FM.mill.g); FM.mill = null; }
+  if(S.garden){
+    world.remove(S.garden.root);disposeObj(S.garden.root);S.garden=null;
+  }
+  const flowers=Math.min(DECOR.hoa.max,fmN(F.dc,'hoa'));
+  if(flowers){
+    const [x,z]=S.lotus;
+    const garden=moonGarden(flowers);
+    garden.root.position.set(x,height(x,z),z);
+    garden.root.rotation.y=Math.atan2(Math.cos(S.gA),Math.sin(S.gA))-.32;
+    world.add(garden.root);S.garden=garden;
+  }
   const gA = S.gA, slots = [], dA = (a, b)=> Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   [9.6, 11.2].forEach((r, ri)=>{ for(let k = 0; k < 30; k++){ const a = gA + (k + ri*0.5)/30*Math.PI*2;
     if(dA(a, gA) < 0.62 || dA(a, gA + Math.PI) < 0.95 || dA(a, gA + Math.PI/2) < 0.42 || dA(a, gA - Math.PI/2) < 0.45 || dA(a, gA + 0.95) < 0.36 || dA(a, gA - 0.95) < 0.4) continue;
-    const [x, z] = fmAt(a, r); if((brook && brook.distance(x,z)<3.6) || pathDist(x, z) < 2.4 || Math.hypot(x-S.moon[0],z-S.moon[1])<5.7) continue; slots.push([x, z, a]); } });
+    const [x, z] = fmAt(a, r); if((flowers && Math.hypot(x-S.lotus[0],z-S.lotus[1])<3.6) || (brook && brook.distance(x,z)<3.6) || pathDist(x, z) < 2.4 || Math.hypot(x-S.moon[0],z-S.moon[1])<5.7) continue; slots.push([x, z, a]); } });
   // xếp xen kẽ hai vòng cho đều
   slots.sort((p, q)=> p[2] - q[2]);
   const P = [], y0 = height(0, 0); let si = 0;
-  ['hoa', 'rao', 'den', 'ghe'].forEach(k=>{ for(let n = 0; n < Math.min(DECOR[k].max, fmN(F.dc, k)); n++){ if(!slots.length) return; const [x, z, a] = slots[(si*7) % slots.length]; slots.splice((si*7) % slots.length, 1); si++;
+  ['rao', 'den', 'ghe'].forEach(k=>{ for(let n = 0; n < Math.min(DECOR[k].max, fmN(F.dc, k)); n++){ if(!slots.length) return; const [x, z, a] = slots[(si*7) % slots.length]; slots.splice((si*7) % slots.length, 1); si++;
     fmPut(P, decorParts(k), x, height(x, z) - y0, z, Math.atan2(-x, -z) + (k === 'den' ? Math.PI/2 : 0)); } });
   if(P.length){ const m = fmMesh(P); m.position.set(0, y0, 0); world.add(m); outline(m, 0.03, true); FM.dec = m; }
   if(fmN(F.dc, 'coi')){ const [x, z] = S.mill, y = height(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(-x, -z);
@@ -7159,7 +7324,7 @@ function fmShop(tab){ const F = fmGet(); FM.tab = tab = tab || FM.tab || 'seed';
   let list = '';
   if(tab === 'seed') list = Object.entries(CROPS).map(([k, C])=> fmRow(C.ic, `Hạt ${C.n.toLowerCase()} <span style="opacity:.7;font-weight:400">· ${C.seed} xu · đang có ${fmN(F.sd, k)}</span>`, `Mỗi lần tưới ${C.w}💧 · lớn trong ${C.gh} giờ · thu ${C.y} ${C.ic}, bán ${C.sell} xu/quả`, fmB(`data-b="sd:${k}:1"`, 'Mua 1', F.x >= C.seed) + ' ' + fmB(`data-b="sd:${k}:5"`, 'Mua 5', F.x >= C.seed*5))).join('');
   if(tab === 'an') list = Object.entries(ANIMALS).map(([k, A])=> fmRow(A.ic, `${A.n} <span style="opacity:.7;font-weight:400">· ${A.cost} xu · đang có ${fmN(F.an, k)}/${A.max}</span>`, `Mỗi con ăn ${A.eat} rau, sau ${A.sec/60 >= 1 ? fmtS((A.sec/60).toFixed(1)).replace(',0', '') + ' phút' : A.sec + ' giây'} cho 1 ${A.gn} (bán ${GOODS[A.give].sell} xu)`, fmB(`data-b="an:${k}:1"`, 'Mua', F.x >= A.cost && fmN(F.an, k) < A.max))).join('');
-  if(tab === 'dc') list = Object.entries(DECOR).map(([k, D])=> fmRow(D.ic, `${D.n} <span style="opacity:.7;font-weight:400">· ${D.cost} xu · ${fmN(F.dc, k)}/${D.max}</span>`, 'Đặt quanh nhà cho đẹp', fmB(`data-b="dc:${k}:1"`, 'Mua', F.x >= D.cost && fmN(F.dc, k) < D.max))).join('');
+  if(tab === 'dc') list = Object.entries(DECOR).map(([k, D])=> fmRow(D.ic, `${D.n} <span style="opacity:.7;font-weight:400">· ${D.cost} xu · ${fmN(F.dc, k)}/${D.max}</span>`, k==='hoa'?'Bên cổng trường · Bồn đầu mở vườn, mỗi bồn sau thêm một khóm sen.':'Đặt quanh nhà cho đẹp', fmB(`data-b="dc:${k}:1"`, 'Mua', F.x >= D.cost && fmN(F.dc, k) < D.max))).join('');
   if(tab === 'sell'){ const own = Object.keys(GOODS).filter(k=> fmN(F.pr, k)); list = own.length ? own.map(k=>{ const G = GOODS[k], n = fmN(F.pr, k); return fmRow(G.ic, `${G.n} <span style="opacity:.7;font-weight:400">· có ${n}</span>`, `${G.sell} xu/${lake?.species[k]?"con":orchard?.fruit[k]?"quả":"đơn vị"} · bán hết được ${G.sell*n} xu`, fmB(`data-s="${k}:1"`, 'Bán 1') + ' ' + fmB(`data-s="${k}:${n}"`, 'Bán hết')); }).join('') : '<p style="opacity:.8">Kho chưa có gì để bán. Thu hoạch rau, hái cam, nhặt trứng, vắt sữa rồi quay lại nhé.</p>'; }
   fmOpen(fmHd('🛒 Chợ', 'Mua hạt giống, vật nuôi, đồ trang trí. Bán trái cây, cá và nông sản lấy xu 🪙.') + `<div class="fmTabs">${tabs}</div><div class="fmList">${list}</div>`);
   const box = $('farmBox'); box.querySelectorAll('[data-t]').forEach(b=> b.onclick = ()=>{ sfx('click'); fmShop(b.dataset.t); });
@@ -7303,6 +7468,11 @@ function fmShot(){ VIEW.shot = false; let url = ''; try{ url = renderer.domEleme
 
 /* ---------- vòng lặp, bản đồ nhỏ, hướng dẫn ---------- */
 function farmUpd(dt, t){ if(LAB.on || SN.on) return; fmFlush();groveUpdate();
+  const garden=W._fm?.garden;
+  if(garden){
+    const p=garden.root.position;
+    garden.tick(t,Math.hypot(player.position.x-p.x,player.position.z-p.z),skyMat.uniforms.moon.value);
+  }
   if(RAID.site){
     const m=RAID.site.root,dx=player.position.x-RAID.x,dz=player.position.z-RAID.z;
     m.visible=dx*dx+dz*dz<10000;
