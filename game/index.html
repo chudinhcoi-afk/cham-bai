@@ -561,13 +561,57 @@ const AUTH_KEY = 'mbp_game_auth';
 let fbAuth = loadSave(AUTH_KEY);
 const saveAuth = ()=>{ try{ localStorage.setItem(AUTH_KEY, JSON.stringify(fbAuth)); }catch(e){} };
 // học sinh đăng nhập ẩn danh (không cần tài khoản); quyền ghi do quy tắc Firebase giới hạn đúng SBD của mình
-async function fbToken(){
-  if(fbAuth && fbAuth.id && fbAuth.exp > Date.now() + 60000) return fbAuth.id;
-  if(fbAuth && fbAuth.rt){ try{ const r = await fetch('https://securetoken.googleapis.com/v1/token?key=' + FB.key, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'grant_type=refresh_token&refresh_token=' + encodeURIComponent(fbAuth.rt)}); const d = await r.json();
-    if(r.ok){ fbAuth = {uid:d.user_id, id:d.id_token, rt:d.refresh_token, exp:Date.now() + (+d.expires_in)*1000}; saveAuth(); return fbAuth.id; } }catch(e){} }
-  let r, d; try{ r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + FB.key, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({returnSecureToken:true})}); d = await r.json(); }catch(e){ throw new Error('Không kết nối được máy chủ — kiểm tra mạng.'); }
-  if(!r.ok) throw new Error(/OPERATION_NOT_ALLOWED|ADMIN_ONLY/.test(d.error && d.error.message || '') ? 'Máy chủ chưa bật đăng nhập cho học sinh — báo thầy/cô.' : 'Không đăng nhập được máy chủ.');
-  fbAuth = {uid:d.localId, id:d.idToken, rt:d.refreshToken, exp:Date.now() + (+d.expiresIn)*1000}; saveAuth(); return fbAuth.id;
+// Mọi yêu cầu trong một trang dùng chung một lần cấp hoặc làm mới phiên.
+let fbPending=null;
+const fbFresh=a=>a?.uid && a.id && a.exp>Date.now()+60000;
+const FB_EXPIRED='Phiên trên máy đã hết hiệu lực. Em thoát tài khoản rồi đăng nhập lại nhé.';
+function fbToken(){
+  if(fbFresh(fbAuth))return Promise.resolve(fbAuth.id);
+  if(!fbPending){
+    const renew=()=>fbRenew();
+    const task=globalThis.navigator?.locks?.request
+      ? navigator.locks.request(AUTH_KEY,renew) : renew();
+    fbPending=task.finally(()=>{fbPending=null;});
+  }
+  return fbPending;
+}
+async function fbSessionRequest(url,headers,body){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+  try{
+    const r=await fetch(url,{method:'POST',headers,body,signal:controller.signal});
+    return {ok:r.ok,status:r.status,data:await r.json()};
+  }catch{ throw new Error('NET'); }
+  finally{ clearTimeout(timer); }
+}
+async function fbRenew(){
+  // Tab khác có thể đã làm mới xong trong lúc chờ khoá.
+  const stored=loadSave(AUTH_KEY);
+  if(stored?.uid && fbAuth?.uid && stored.uid!==fbAuth.uid)
+    throw new Error('Phiên đã đổi ở tab khác. Em tải lại trang nhé.');
+  if(stored?.rt && (!fbAuth || stored.exp>=fbAuth.exp))fbAuth=stored;
+  if(fbFresh(fbAuth))return fbAuth.id;
+  let next;
+  if(fbAuth){
+    if(!fbAuth.rt)throw new Error(FB_EXPIRED);
+    const {ok,status,data:d}=await fbSessionRequest('https://securetoken.googleapis.com/v1/token?key='+FB.key,
+      {'Content-Type':'application/x-www-form-urlencoded'},'grant_type=refresh_token&refresh_token='+encodeURIComponent(fbAuth.rt));
+    if(!ok){
+      if(status===400 && /^(INVALID_REFRESH_TOKEN|TOKEN_EXPIRED|USER_NOT_FOUND|INVALID_GRANT)$/.test(d?.error?.message))
+        throw new Error(FB_EXPIRED);
+      throw new Error('NET');
+    }
+    if(!d?.user_id || d.user_id!==fbAuth.uid)throw new Error('NET');
+    next={uid:d.user_id,id:d.id_token,rt:d.refresh_token,exp:Date.now()+Number(d.expires_in)*1000};
+  }else{
+    const {ok,data:d}=await fbSessionRequest('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+FB.key,
+      {'Content-Type':'application/json'},JSON.stringify({returnSecureToken:true}));
+    if(!ok)throw new Error(/OPERATION_NOT_ALLOWED|ADMIN_ONLY/.test(d?.error?.message||'')?'Máy chủ chưa bật đăng nhập cho học sinh — báo thầy/cô.':'Không đăng nhập được máy chủ.');
+    next={uid:d?.localId,id:d?.idToken,rt:d?.refreshToken,exp:Date.now()+Number(d?.expiresIn)*1000};
+  }
+  if(!next.uid || !next.id || !next.rt || !Number.isFinite(next.exp) || !fbFresh(next))throw new Error('NET');
+  fbAuth=next;
+  saveAuth();
+  return next.id;
 }
 async function fb(path, method = 'GET', body, q = ''){
   const t = await fbToken(); let r;
@@ -605,11 +649,25 @@ async function deviceClaim(ma,sbd,join){
 async function login(ma, sbd, ten){
   ma = ma.trim().toUpperCase(); sbd = String(sbd).replace(/\D/g, '');
   if(!ma || !sbd || !ten.trim()) throw new Error('Nhập đủ mã lớp, số báo danh và họ tên.');
+  // Chỉ thay phiên đã bị thu hồi khi học sinh chủ động đăng nhập và xác nhận.
+  try{ await fbToken(); }catch(e){
+    if(e.message==='NET')throw new Error('Không kết nối được máy chủ — kiểm tra mạng.');
+    if(e.message!==FB_EXPIRED)throw e;
+    if(!confirm('Phiên cũ đã hết hiệu lực. Đăng nhập bằng phiên mới có thể cần thầy/cô mở khoá máy nếu đã đủ 2 thiết bị. Tiếp tục?'))
+      throw new Error('Đã hủy đăng nhập.');
+    const stored=loadSave(AUTH_KEY);
+    if(stored && stored.uid===fbAuth?.uid && stored.rt===fbAuth.rt)localStorage.removeItem(AUTH_KEY);
+    fbAuth=null;
+    whoOk=false;
+  }
   let lop; try{ lop = await fb('game/lop/' + ma); }catch(e){ throw new Error(e.message === 'DENIED' ? 'Máy chủ chưa cho phép học sinh truy cập — báo thầy/cô.' : e.message === 'NET' ? 'Không kết nối được máy chủ — kiểm tra mạng.' : e.message); }
   if(!lop) throw new Error('Không tìm thấy lớp có mã ' + ma + '.');
   const hs = lop.hs && lop.hs[sbd]; if(!hs) throw new Error('Số báo danh ' + sbd + ' không có trong danh sách lớp ' + (lop.ten || '') + '.');
   if(!nameOk(ten, hs.ten)) throw new Error('Họ tên không khớp với số báo danh này.');
-  const status=await deviceClaim(ma,sbd,true);
+  const status=await deviceClaim(ma,sbd,true).catch(e=>{
+    if(e.message==='NET')throw new Error('Chưa xác nhận được máy. Em kiểm tra mạng rồi đăng nhập lại nhé.');
+    throw e;
+  });
   if(status!=='ok')throw new Error(status==='other'?DEVICE_FULL:DEVICE_RULE);
   whoOk=false;
   const kq = snIsTester(ma,sbd)?{}:await fb(`game/kq/${ma}/${sbd}`) || {};
@@ -4966,7 +5024,7 @@ function fmInfo(){ const F = fmGet(), nTitle = Object.values(save.tx || {}).redu
    Tưới xong đất ẩm WET_H giờ (cây lớn); khô thì cây héo, héo quá WILT_H giờ thì chết; chín mà để quá RIPE_H giờ thì hỏng.
    Máy chưa vào lớp (máy thử, thực hành): luống riêng trên máy (save.fm.lp), không thấy luống của bạn. */
 const HR = 3600e3, WET_H = 24, WILT_H = 24, RIPE_H = 48, FREE_H = 24, MY_MAX = 4;
-const VU = {g:null, d:{}, at:0, rt:0, busy:false, pulling:false, noRule:false};
+const VU = {g:null, d:{}, at:0, rt:0, busy:false, pulling:null, failed:false};
 const fmNow = ()=> Date.now();
 const fmOnline = ()=> !isGameTest() && !!(save.acct && !GUEST);
 function fmPS(p, now = fmNow()){ const C = CROPS[p.t], G = C.gh*HR, g0 = Math.max(0, +p.g || 0), wEnd = p.w + WET_H*HR,
@@ -4984,24 +5042,58 @@ function fmPlot(ci, i){ const p = fmPlotRaw(ci, i); return p && fmNow() < (+p.f 
 function fmMyN(){ const now = fmNow(); let n = 0; const add = v=>{ if(v && typeof v === 'object' && CROPS[v.t] && +v.w && fmMine(v) && now < (+v.f || fmFreeAt(v)) && fmPS(v, now).st !== 'dead') n++; };
   if(fmOnline()){ if(VU.g === grade) Object.values(VU.d).forEach(add); } else Object.values(fmLocal(grade)).forEach(r=> r && typeof r === 'object' && Object.values(r).forEach(add)); return n; }
 const fmRefreshPlots = ()=> FM.it.forEach(it=>{ if(it.kind === 'plot') fmRefresh(it); });
-async function fmPull(force){ if(!fmOnline() || VU.pulling) return; if(!force && VU.g === grade && fmNow() - VU.at < 20000) return;
-  VU.pulling = true; const g = grade;
-  try{ const d = await fb('game/vuon/' + g) || {}, o = {};
-    Object.keys(d).forEach(ci=>{ const r = d[ci]; if(r && typeof r === 'object') Object.keys(r).forEach(i=>{ if(r[i] && typeof r[i] === 'object') o[ci + '/' + i] = r[i]; }); });
-    if(g === grade){ VU.g = g; VU.d = o; VU.noRule = false; } }
-  catch(e){ if(e.message === 'DENIED') VU.noRule = true; }
-  VU.at = fmNow(); VU.pulling = false; fmRefreshPlots(); }
+function fmPull(force){
+  if(!fmOnline())return;
+  if(VU.pulling && VU.requestGrade===grade && VU.requestAcct===save.acct)return VU.pulling;
+  if(!force && VU.requestAcct===save.acct && VU.requestGrade===grade && fmNow()-VU.at<(VU.failed?5000:20000))return;
+  VU.requestGrade=grade; VU.requestAcct=save.acct;
+  const g=grade,A=save.acct;
+  const pull=(async()=>{
+    try{
+      let d;
+      try{ d=await fb('game/vuon/'+g); }
+      catch(e){
+        // Có thể lần ghi game/who khi vào lớp chưa xong hoặc gặp lỗi mạng.
+        if(e.message!=='DENIED' || save.acct!==A)throw e;
+        const state=await acctBind(false);
+        if(state!=='ok')return state;
+        d=await fb('game/vuon/'+g);
+      }
+      if(g!==grade || save.acct!==A || VU.pulling!==pull)return 'changed';
+      const o={};
+      Object.entries(d||{}).forEach(([ci,r])=>{
+        if(r && typeof r==='object')Object.entries(r).forEach(([i,p])=>{
+          if(p && typeof p==='object')o[ci+'/'+i]=p;
+        });
+      });
+      VU.g=g; VU.d=o;
+      fmRefreshPlots();
+      return 'ok';
+    }catch(e){return e.message;}
+  })();
+  VU.pulling=pull;
+  pull.then(state=>{
+    if(VU.pulling!==pull)return;
+    VU.failed=state!=='ok';
+    VU.at=fmNow(); VU.pulling=null;
+  });
+  return pull;
+}
+function fmGardenError(state){
+  if(state==='other')toast(DEVICE_FULL,4000);
+  else if(state==='free'||state==='available')toast('Em đăng nhập lại để dùng thiết bị này.',3200);
+  else if(state===FB_EXPIRED)toast(FB_EXPIRED,4200);
+  else if(state==='DENIED'||state==='ok')toast('⚠ Chưa truy cập được luống này. Em báo thầy/cô kiểm tra quyền vườn chung.',3600);
+  else toast('⚠ Chưa tải được vườn. Em kiểm tra mạng rồi thử lại nhé.',3200);
+}
 async function fmPlotPut(ci, i, v){
   if(!fmOnline()){ const L = fmLocal(grade), r = L[ci] = L[ci] && typeof L[ci] === 'object' ? L[ci] : {}; if(v) r[i] = v; else delete r[i]; fmSave(); return true; }
   try{ await fb(`game/vuon/${grade}/${ci}/${i}`, v ? 'PUT' : 'DELETE', v || undefined); if(VU.g === grade){ if(v) VU.d[ci + '/' + i] = v; else delete VU.d[ci + '/' + i]; } return true; }
   catch(e){ if(e.message === 'DENIED'){ await fmPull(true); const p = fmPlot(ci, i); if(p && !fmMine(p)) toast(`🔒 <b>${fmOwner(p)}</b> vừa gieo vào luống này rồi.<br><span style="font-size:.62em">Em tìm luống trống khác nhé.</span>`, 2800);
       else {
-        const state=await acctBind(false);
-        if(state==='other')toast(DEVICE_FULL,4000);
-        else if(state==='free'||state==='available')toast('Em đăng nhập lại để dùng thiết bị này.',3200);
-        else if(state==='ok'){ VU.noRule=true; toast('⚠ Chưa ghi được luống này. Em báo thầy/cô kiểm tra quyền vườn chung.',3600); }
-        else toast('Chưa xác nhận được thiết bị. Em thử lại nhé.',3200);
+        fmGardenError(await acctBind(false));
       } }
+    else if(e.message===FB_EXPIRED)toast(FB_EXPIRED,4200);
     else toast('⚠ Chưa lưu được luống — kiểm tra mạng rồi thử lại.', 2600);
     return false; } }
 const fmTree = (g, ci)=>{ const G = fmGet().tr[g]; return Math.min(3, Math.max(0, +(G && G[ci]) || 0)); };
@@ -6833,7 +6925,11 @@ function fmSeedPick(it){ const F = fmGet(), own = Object.keys(CROPS).filter(k=> 
   $('farmBox').querySelectorAll('[data-s]').forEach(b=> b.onclick = async ()=>{ const k = b.dataset.s, C = CROPS[k]; if(VU.busy) return; fmClose();
     if(!fmN(F.sd, k)) return; if(F.w < C.w) return fmNoWater(C.w);
     VU.busy = true;
-    try{ if(fmOnline()) await fmPull(true);
+    try{ if(fmOnline()){
+        const g=grade,A=save.acct,state=await fmPull(true);
+        if(g!==grade || A!==save.acct || !fmOnline())return;
+        if(state!=='ok')return fmGardenError(state);
+      }
       if(fmPlot(it.Z.ci, it.i)){ const o = fmPlot(it.Z.ci, it.i); fmRefresh(it); if(!fmMine(o)){ sfx('bad'); toast(`🔒 <b>${fmOwner(o)}</b> vừa gieo vào luống này rồi.`, 2600); } return; }
       if(!isGameTest() && fmMyN() >= MY_MAX){ sfx('bad'); toast(`🌱 Mỗi bạn chăm tối đa ${MY_MAX} luống cùng lúc.`, 2600); return; }
       const A = save.acct, now = fmNow(), q = {t:k, ma:A ? A.ma : '', s:A ? String(A.sbd) : '', n:fmShort(), l:A ? String(A.lop || A.ma).slice(0, 20) : '', p:now, w:now, g:0}; q.f = fmFreeAt(q);
