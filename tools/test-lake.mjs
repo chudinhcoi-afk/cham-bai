@@ -42,7 +42,7 @@ for(let i=0;i<100;i++){
   counts[k]=(counts[k]||0)+1;
 }
 for(const [k,f] of Object.entries(lake.species))assert.equal(counts[k],f.weight);
-const run=Function('lake','THREE','player','hero','assert',`
+const run=Function('lake','orchard','THREE','player','hero','assert',`
 const save={fm:{ini:1,mg:1,x:20,pr:{}}},isGameTest=()=>false;
 const noop=()=>{},persist=noop,syncSoon=noop,fmHud=noop,toast=noop,sfx=noop,faceTo=noop,
   burst=noop,floatText=noop,activeMount=()=>null,airborne=()=>false,cubReady=()=>true;
@@ -71,5 +71,5 @@ day++;catchOne();assert.equal(fishProgress(),1);assert.equal(F.x,30);
 fmShop('sell');button.dataset.s='caVang:1';button.onclick();assert.equal(F.x,65);
 button.dataset.s='caVang:4';button.onclick();button.onclick();assert.equal(F.x,205);assert(!F.pr.caVang);
 `);
-run(lake,THREE,player,hero,assert);
+run(lake,null,THREE,player,hero,assert);
 console.log('PASS lake, rig, timing, cancel, odds, daily reset and shop');
