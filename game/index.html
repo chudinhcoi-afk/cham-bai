@@ -1500,9 +1500,22 @@ function bedHeight(x,z){
     h=THREE.MathUtils.lerp(brook.level+.25,h,THREE.MathUtils.smoothstep(d,3,10));
   }
   const rise=lakeLift(x,z,d);
-  if(d>=5.8)return h+rise;
-  const depth=d<0?.76+Math.min(.62,-d*.1):.76*(1-THREE.MathUtils.smoothstep(d,1.1,2.85));
-  return rise+THREE.MathUtils.lerp(brook.level-depth,h,THREE.MathUtils.smoothstep(d,3,5.8));
+  let ground=h+rise;
+  if(d<5.8){
+    const depth=d<0?.76+Math.min(.62,-d*.1):.76*(1-THREE.MathUtils.smoothstep(d,1.1,2.85));
+    ground=rise+THREE.MathUtils.lerp(brook.level-depth,h,THREE.MathUtils.smoothstep(d,3,5.8));
+  }
+  // Nâng hai vườn sau trường và bờ hồ lên sát sàn chòi, giữ nguyên lòng suối và đập.
+  if(z<=47 || z>=167 || x<=-53 || x>=54 || d<=1.8)return ground;
+  const {smoothstep,lerp}=THREE.MathUtils;
+  const rim=smoothstep(z,88,108);
+  const width=lerp(40,35,rim);
+  const west=smoothstep(x,-53,-width);
+  const east=1-smoothstep(x,width-3*rim,54-12*rim);
+  const bank=smoothstep(d,1.8,4.6);
+  const blend=west*east*bank*smoothstep(z,47,65)*(1-smoothstep(z,151,167));
+  const terrace=brook.level+HEAD+.38;
+  return lerp(ground,terrace,blend);
 }
 function height(x,z){
   if(brook && lake && lake.onPier(x,z))return lake.deckY(brook.level);
@@ -1512,7 +1525,8 @@ function height(x,z){
   const {s,c}=W._school, v=(x*c+z*s+CAMPUS_R)/SCHOOL_SCALE;
   if(v<SCHOOL_BACK||v>SCHOOL_FRONT)return ground;
   const u=(x*s-z*c)/SCHOOL_SCALE;
-  return Math.abs(u)>SCHOOL_HALF ? ground : ground+schoolLevel(v,u)*SCHOOL_SCALE;
+  // Sân lát gạch có nền riêng, đất đắp dưới dãy A không nâng sàn lớp học.
+  return Math.abs(u)>SCHOOL_HALF ? ground : FLAT[0].y+schoolLevel(v,u)*SCHOOL_SCALE;
 }
 // Chia đôi các cạnh gần suối. Hai tam giác kề nhau dùng chung đỉnh giữa.
 // Giữ nguyên lưới gốc để tra cao độ hoa dại ở xa bờ.
