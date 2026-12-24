@@ -5123,7 +5123,7 @@ function fmPlot(ci, i){ const p = fmPlotRaw(ci, i); return p && fmNow() < (+p.f 
 function fmMyN(){ const now = fmNow(); let n = 0; const add = v=>{ if(v && typeof v === 'object' && CROPS[v.t] && +v.w && fmMine(v) && now < (+v.f || fmFreeAt(v)) && fmPS(v, now).st !== 'dead') n++; };
   if(fmOnline()){ if(VU.g === grade) Object.values(VU.d).forEach(add); } else Object.values(fmLocal(grade)).forEach(r=> r && typeof r === 'object' && Object.values(r).forEach(add)); return n; }
 const fmRefreshPlots = ()=> FM.it.forEach(it=>{ if(it.kind === 'plot') fmRefresh(it); });
-function fmPull(force){
+function fmPull(force, giu){   // giu = true khi em bấm (gieo, tưới…): chỗ giữ máy còn trống thì nhận luôn cho máy này, khỏi bắt đăng nhập lại
   if(!fmOnline())return;
   if(VU.pulling && VU.requestGrade===grade && VU.requestAcct===save.acct)return VU.pulling;
   if(!force && VU.requestAcct===save.acct && VU.requestGrade===grade && fmNow()-VU.at<(VU.failed?5000:20000))return;
@@ -5136,7 +5136,7 @@ function fmPull(force){
       catch(e){
         // Có thể lần ghi game/who khi vào lớp chưa xong hoặc gặp lỗi mạng.
         if(e.message!=='DENIED' || save.acct!==A)throw e;
-        const state=await acctBind(false);
+        const state=await acctBind(!!giu);
         if(state!=='ok')return state;
         d=await fb('game/vuon/'+g);
       }
@@ -5172,7 +5172,10 @@ async function fmPlotPut(ci, i, v){
   try{ await fb(`game/vuon/${grade}/${ci}/${i}`, v ? 'PUT' : 'DELETE', v || undefined); if(VU.g === grade){ if(v) VU.d[ci + '/' + i] = v; else delete VU.d[ci + '/' + i]; } return true; }
   catch(e){ if(e.message === 'DENIED'){ await fmPull(true); const p = fmPlot(ci, i); if(p && !fmMine(p)) toast(`🔒 <b>${fmOwner(p)}</b> vừa gieo vào luống này rồi.<br><span style="font-size:.62em">Em tìm luống trống khác nhé.</span>`, 2800);
       else {
-        fmGardenError(await acctBind(false));
+        // máy chưa giữ số báo danh (thầy/cô vừa mở khoá máy, hoặc trình duyệt đổi phiên): em đang bấm nên nhận chỗ trống rồi ghi lại một lần
+        const st = await acctBind(true);
+        if(st === 'ok'){ try{ await fb(`game/vuon/${grade}/${ci}/${i}`, v ? 'PUT' : 'DELETE', v || undefined); if(VU.g === grade){ if(v) VU.d[ci + '/' + i] = v; else delete VU.d[ci + '/' + i]; } return true; }catch(e2){} }
+        fmGardenError(st);
       } }
     else if(e.message===FB_EXPIRED)toast(FB_EXPIRED,4200);
     else toast('⚠ Chưa lưu được luống — kiểm tra mạng rồi thử lại.', 2600);
@@ -7351,7 +7354,8 @@ function fmSeedPick(it){ const F = fmGet(), own = Object.keys(CROPS).filter(k=> 
     if(!fmN(F.sd, k)) return; if(F.w < C.w) return fmNoWater(C.w);
     VU.busy = true;
     try{ if(fmOnline()){
-        const g=grade,A=save.acct,state=await fmPull(true);
+        const g=grade,A=save.acct;let state=await fmPull(true, true);
+        if((state==='free'||state==='available') && (await acctBind(true))==='ok')state=await fmPull(true, true);   // lần tải chạy nền đang dở không nhận chỗ: nhận rồi tải lại
         if(g!==grade || A!==save.acct || !fmOnline())return;
         if(state!=='ok')return fmGardenError(state);
       }

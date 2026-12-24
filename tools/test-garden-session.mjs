@@ -87,4 +87,24 @@ for(const id of [null,'A'])for(const lock of [true,false]){
   await Promise.all(Array.from({length:20},(_,i)=>(i%2?a:b).token()));
   assert.equal(env.state.signup,id?0:1);assert.equal(env.state.refresh,id?1:0);
 }
-console.log('PASS: two devices, third blocked, six failure modes, retry and concurrent tabs');
+// Chỗ giữ máy trống (thầy/cô vừa mở khoá máy) hoặc còn một máy cũ: em bấm Gieo thì máy tự nhận chỗ và gieo được, không phải đăng nhập lại
+for(const init of [null,'OLD']){
+  let claim=init,writes=0,claimPuts=0;const id='A';
+  const stored=JSON.stringify({uid:id,rt:'old',exp:1});
+  const store={getItem:()=>stored,setItem:()=>{}};
+  const reply=(data,status=200)=>({ok:status===200,status,json:async()=>data});
+  const has=u=>claim===u||claim?.first===u||claim?.second===u;
+  const fetch=async(url,opts={})=>{
+    if(url.includes('securetoken'))return reply({user_id:id,refresh_token:'r',id_token:id,expires_in:3600});
+    if(url.includes('game/claim/')){ if(opts.method==='PUT'){claimPuts++;claim=JSON.parse(opts.body);} return reply(claim); }
+    if(url.includes('game/who/'))return reply({});
+    if(url.includes('game/vuon/10.json'))return has(id)?reply({}):reply({},403);
+    if(url.includes('game/vuon/10/0/17.json')&&opts.method==='PUT'){ if(!has(id))return reply({},403); writes++;return reply({}); }
+    throw Error('unexpected request');
+  };
+  const tab=makeTab(fetch,store,{navigator:{}});
+  await tab.sow();
+  assert.equal(writes,1);assert.equal(claimPuts,1);assert.equal(tab.F.sd.cai,1);
+  if(init)assert.deepEqual(claim,{first:'OLD',second:'A'}); else assert.equal(claim,'A');
+}
+console.log('PASS: two devices, third blocked, six failure modes, retry and concurrent tabs, free slot claimed on sow');
